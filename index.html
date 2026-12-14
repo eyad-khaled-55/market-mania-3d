@@ -332,6 +332,9 @@ const till2W = (lx, lz) => { const c = Math.cos(TILL_ROT), sn = Math.sin(TILL_RO
 const SERVICE2 = till2W(0, -0.87);
 const TILL2_SPOT = till2W(0, 0.89);
 const TABLE = [-20 * SC, 2 * SC];
+// محطة مستقلة تمامًا للتطويرات والإدارة شرق البوابة، بعيدًا عن كاونتر الكاشير
+const MGMT_X = 5.45, MGMT_Z = -13.72, MGMT_W = 2.45, MGMT_D = 0.82;
+const MGMT_SPOT = [MGMT_X, -12.12];
 const HELPER_SPOT = [2.2, -24.5 * SC];
 const GUARD_SPOT = [3.6, -27.5 * SC];
 const FRIDGE = { x: 8 * SC, z: -29.1 * SC, fix: [8 * SC, -27.9 * SC] };
@@ -1274,11 +1277,39 @@ function drawIcon(c, id, cx, cy, r) {
 }
 
 function label3(p, text, sizeWorld, color, opt) {
+  opt = opt || {};
+  const tfA = TF ? TF.a : 0;
   if (TF) { const _q = tfp(p[0], p[2]); p = [_q[0], p[1], _q[1]]; }
   const q = projPt(p);
   if (q.d < NEAR) return;
-  if (GLR.on) { GLR.label({ x: q.x, y: q.y, text: text, size: Math.max(7, sizeWorld * q.s), color: color || '#3a2a1c', bold: !opt || opt.bold !== false, kind: (opt && opt.kind) || 'text', alpha: (opt && opt.alpha) || 1 }, q.d - 0.12, baseMode); return; }
-  curList.push({ d: baseMode ? 1e9 : q.d - 0.12, txt: { x: q.x, y: q.y, text: text, size: Math.max(7, sizeWorld * q.s), color: color || '#3a2a1c', bold: !opt || opt.bold !== false, kind: (opt && opt.kind) || 'text', pat: opt && opt.pat, qty: opt && opt.qty, alpha: (opt && opt.alpha) || 1 } });
+  const kind = opt.kind || 'text', bold = opt.bold !== false;
+  let pts = null, localW = 0, localH = 0, fontWorld = sizeWorld;
+  if (opt.plane) {
+    // لافتة حقيقية: أربع زوايا على سطح واحد، مقاسها محسوب من اللوحة والنص،
+    // وتختفي من ضهرها بدل ما تلف مع الكاميرا أو تعوم قدامها.
+    const yaw = (opt.yaw || 0) + tfA, c = Math.cos(yaw), sn = Math.sin(yaw);
+    const axis = [c, 0, -sn], normal = [sn, 0, c];
+    if (dot(normal, sub(cam.p, p)) <= 0.015) return;
+    const boardW = opt.w || 1, boardH = opt.h || 0.4;
+    if (kind === 'icon') {
+      fontWorld = Math.min(sizeWorld, boardW / 1.3, boardH / 1.3);
+      localW = localH = 130;
+    } else {
+      const ratio = textRatio(String(text), bold) + 0.4;
+      fontWorld = Math.min(sizeWorld, boardW / ratio, boardH / 1.5);
+      localW = ratio * 100; localH = 150;
+    }
+    const ww = kind === 'icon' ? fontWorld * 1.3 : fontWorld * localW / 100;
+    const hh = kind === 'icon' ? fontWorld * 1.3 : fontWorld * 1.5;
+    const corner = (sx, sy) => [p[0] + axis[0] * sx * ww / 2, p[1] + sy * hh / 2, p[2] + axis[2] * sx * ww / 2];
+    // ترتيب TRIANGLE_STRIP: شمال-فوق، يمين-فوق، شمال-تحت، يمين-تحت
+    const world = [corner(-1, 1), corner(1, 1), corner(-1, -1), corner(1, -1)];
+    pts = world.map(projPt);
+    if (pts.some((v) => v.d <= NEAR * 0.72)) return;
+  }
+  const t = { x: q.x, y: q.y, text: text, size: Math.max(7, fontWorld * q.s), color: color || '#3a2a1c', bold: bold, kind: kind, pat: opt.pat, qty: opt.qty, alpha: opt.alpha || 1, pts: pts, localW: localW, localH: localH };
+  if (GLR.on) { GLR.label(t, q.d - 0.025, baseMode); return; }
+  curList.push({ d: baseMode ? 1e9 : q.d - 0.025, txt: t });
 }
 
 // قياس عرض النص بنفس الخط اللي بيتّرسم بيه (عشان نحسب حجم خط يدخل جوه اللوحة)
@@ -1298,87 +1329,108 @@ function tillQuad() {
   return [R(-hw, cy + hh, -tl2), R(hw, cy + hh, -tl2), R(hw, cy - hh, tl2), R(-hw, cy - hh, tl2)];
 }
 
-const PC_X = -0.8, REG_X = 1.75, BELT_X0 = -0.1, BELT_X1 = 1.35;
+// إحداثيات عالمية صريحة: لا تحويل دوران حوالين الكاونتر يزوّح الأجهزة بعيدًا عنه.
+const PC_X = MGMT_X, REG_X = -4.45, BELT_X0 = -6.85, BELT_X1 = -5.35, SCAN_X = -5.02;
 function pcQuad() {
-  const zs = TILL_Z + 0.1 + 0.046, xp = PC_X;
-  return [[xp - 0.44, 1.74, zs], [xp + 0.44, 1.74, zs], [xp + 0.44, 1.19, zs], [xp - 0.44, 1.19, zs]];
+  const zs = MGMT_Z - 0.035, xp = PC_X;
+  return [[xp - 0.47, 1.76, zs], [xp + 0.47, 1.76, zs], [xp + 0.47, 1.20, zs], [xp - 0.47, 1.20, zs]];
 }
 function regQuad() {
-  const zs = TILL_Z - 0.02 + 0.046, xr = REG_X;
-  return [[xr - 0.5, 1.98, zs], [xr + 0.5, 1.98, zs], [xr + 0.5, 1.355, zs], [xr - 0.5, 1.355, zs]];
+  // الشاشة وشها للكاشير شمال الكاونتر؛ شمال الصورة من مكانه هو +x
+  const zs = TILL_Z + 0.18, xr = REG_X;
+  return [[xr + 0.47, 1.92, zs], [xr - 0.47, 1.92, zs], [xr - 0.47, 1.34, zs], [xr + 0.47, 1.34, zs]];
+}
+function drawManagement(g) {
+  const x = MGMT_X, z = MGMT_Z;
+  // مكتب إدارة كامل ملتصق بالحيطة الشمالية، منفصل عن الكاشير والبوابة
+  box(x, 0.45, z, MGMT_W, 0.9, MGMT_D, 0, '#6f4a2d', { grad: true });
+  box(x, 0.94, z, MGMT_W + 0.14, 0.09, MGMT_D + 0.14, 0, '#b9824a', { grad: true });
+  box(x - 0.82, 0.48, z + MGMT_D / 2 + 0.018, 0.68, 0.68, 0.035, 0, '#54351f', {});
+  box(x + 0.82, 0.48, z + MGMT_D / 2 + 0.018, 0.68, 0.68, 0.035, 0, '#54351f', {});
+  shadowEllipse(x, z + 0.15, 1.35, 0.58, 0.18);
+  // شاشة على قاعدة فوق سطح المكتب مباشرة + كيبورد وماوس وكيسة
+  box(x, 1.48, z - 0.10, 1.04, 0.68, 0.08, 0, '#20262e', { grad: true });
+  box(x, 1.10, z - 0.10, 0.18, 0.24, 0.13, 0, '#39424c', {});
+  box(x, 1.005, z - 0.08, 0.52, 0.045, 0.30, 0, '#39424c', {});
+  pushFace(pcQuad(), [0, 0, 1], [10, 20, 30], [1, 1, 1], {});
+  box(x, 1.01, z + 0.24, 0.72, 0.035, 0.24, 0, '#252b32', {});
+  for (let k = 0; k < 3; k++) box(x, 1.035, z + 0.17 + k * 0.07, 0.64, 0.012, 0.032, 0, '#4b5662', { noedge: true });
+  box(x + 0.52, 1.02, z + 0.24, 0.11, 0.05, 0.17, 0, '#39424c', {});
+  box(x - 0.92, 1.22, z - 0.08, 0.24, 0.46, 0.38, 0, '#242b33', { grad: true });
+  box(x - 0.92, 1.34, z + 0.12, 0.05, 0.05, 0.012, 0, '#6fe3a0', { noedge: true, emis: 0.5 });
+  box(x + 0.92, 1.03, z + 0.05, 0.34, 0.07, 0.42, 0.08, '#f2ead8', {});
+  // لافتة على الحيطة نفسها، مش نص طاير
+  box(x, 2.48, Z0 + 0.055, 2.25, 0.48, 0.07, 0, '#173d5c', { grad: true });
+  label3([x, 2.48, Z0 + 0.098], 'التطويرات والإدارة', 0.29, '#ffffff', { plane: true, yaw: 0, w: 2.08, h: 0.40 });
+  box(x, 2.08, Z0 + 0.045, 1.55, 0.24, 0.05, 0, '#12877a', {});
+  label3([x, 2.08, Z0 + 0.078], 'كمبيوتر الإدارة', 0.16, '#ffffff', { plane: true, yaw: 0, w: 1.42, h: 0.20 });
 }
 function drawTill(g) {
-  const T = g.till, tx = TILL_X, tz = TILL_Z, fz = tz - TILL_D / 2, bz = tz + TILL_D / 2;
-  const xr = REG_X, xp = PC_X;
-  // الترابيزة الطويلة
+  const T = g.till, tx = TILL_X, tz = TILL_Z, fz = tz + TILL_D / 2, bz = tz - TILL_D / 2;
+  const xr = REG_X;
+  // كاونتر كاشير واحد واضح: الزبون جنوبه والكاشير شماله
   box(tx, 0.48, tz, TILL_W, 0.96, TILL_D, 0, '#f0efe9', { grad: true });
-  box(tx, 0.64, fz - 0.02, TILL_W * 0.97, 0.56, 0.03, 0, v2Theme(g).accent, {});
-  box(tx, 0.33, fz - 0.03, TILL_W * 0.97, 0.05, 0.03, 0, '#e2e1db', {});
+  box(tx, 0.64, fz + 0.02, TILL_W * 0.97, 0.56, 0.03, 0, v2Theme(g).accent, {});
   box(tx, 0.98, tz, TILL_W + 0.14, 0.09, TILL_D + 0.14, 0, '#f7f6f2', { grad: true });
   box(tx, 0.92, tz, TILL_W + 0.16, 0.03, TILL_D + 0.16, 0, '#d5d4ce', {});
   shadowEllipse(tx, tz, TILL_W * 0.62, 0.72, 0.18);
-  // ===== الكمبيوتر (على طرف الترابيزة الشمال) =====
-  box(xp, 1.5, tz + 0.1, 0.96, 0.62, 0.08, 0, '#262d35', { grad: true });
-  box(xp, 1.14, tz + 0.1, 0.2, 0.3, 0.14, 0, '#39424c', {});
-  box(xp, 1.02, tz + 0.1, 0.46, 0.05, 0.3, 0, '#39424c', {});
-  pushFace(pcQuad(), [0, 0, 1], [10, 20, 30], [1, 1, 1], {});
-  box(xp, 1.03, bz - 0.2, 0.56, 0.04, 0.22, 0, '#2b3138', {});
-  for (let k = 0; k < 3; k++) box(xp, 1.055, bz - 0.27 + k * 0.07, 0.5, 0.012, 0.03, 0, '#48525c', {});
-  box(xp + 0.55, 1.05, bz - 0.2, 0.1, 0.05, 0.16, 0, '#39424c', {});
-  // ===== الكاشير (ماكينة + شاشة + سير + قارئ كروت) =====
-  // السير
-  const bl = BELT_X1 - BELT_X0, bcx = (BELT_X0 + BELT_X1) / 2, bz0 = fz + 0.3;
-  box(bcx, 1.0, bz0, bl + 0.1, 0.05, 0.5, 0, '#3b4148', { grad: true });
-  box(bcx, 1.032, bz0, bl, 0.012, 0.42, 0, '#20242a', {});
-  for (let k = 0; k < 9; k++) { const off = ((clockNow() * (T.state === 'scan' ? 0.25 : 0.03) + k / 9) % 1) * bl; box(BELT_X0 + off, 1.04, bz0, 0.025, 0.004, 0.4, 0, '#2d3238', { noedge: true }); }
-  box(bcx, 1.07, bz0 - 0.235, bl + 0.1, 0.1, 0.03, 0, '#d8dde2', {});
-  box(bcx, 1.07, bz0 + 0.235, bl + 0.1, 0.1, 0.03, 0, '#d8dde2', {});
-  // الحاجات اللي على السير (اللي لسه ما اتمسحتش) وعلى الناحية التانية (اللي اتمسحت)
-  if (T.cust && (T.state === 'scan' || T.state === 'pay' || T.state === 'change' || T.state === 'paying')) {
-    const units = []; (T.cust.basket || []).forEach((bb) => { for (let u = 0; u < bb.qty; u++) units.push(bb.id); });
-    const rem = units.slice(T.scanI);
-    for (let k = 0; k < Math.min(rem.length, 9); k++) {
-      const it = ITEMS[IDX[rem[k]]], px = BELT_X1 - 0.18 - k * 0.15;
-      box(px, 1.12, bz0 + ((k * 7) % 3 - 1) * 0.06, 0.12, 0.14, 0.13, 0.2 * k, it.color, { grad: true });
-    }
-    for (let k = 0; k < Math.min(T.scanI, 7); k++) { const it = ITEMS[IDX[units[k]]]; box(BELT_X1 + 0.22 + (k % 4) * 0.12, 1.06 + Math.floor(k / 4) * 0.13, bz0 + 0.02, 0.1, 0.12, 0.11, 0.3 * k, it.color, { grad: true }); }
+  // سير المنتجات غرب جهاز القراءة
+  const bl = BELT_X1 - BELT_X0, bcx = (BELT_X0 + BELT_X1) / 2, beltZ = tz + 0.08;
+  box(bcx, 1.045, beltZ, bl + 0.1, 0.06, 0.56, 0, '#3b4148', { grad: true });
+  box(bcx, 1.082, beltZ, bl, 0.014, 0.46, 0, '#20242a', {});
+  for (let k = 0; k < 9; k++) box(BELT_X0 + (k + 0.5) * bl / 9, 1.093, beltZ, 0.025, 0.005, 0.43, 0, '#343b44', { noedge: true });
+  box(bcx, 1.10, beltZ - 0.27, bl + 0.1, 0.11, 0.035, 0, '#d8dde2', {});
+  box(bcx, 1.10, beltZ + 0.27, bl + 0.1, 0.11, 0.035, 0, '#d8dde2', {});
+  const units = T.units && T.units.length ? T.units : (T.cust ? (T.cust.basket || []).flatMap((bb) => Array.from({ length: bb.qty }, () => ({ id: bb.id, scanned: false }))) : []);
+  if (T.cust && ['scan', 'pay', 'change', 'paying'].includes(T.state)) {
+    units.filter((u) => !u.scanned).slice(0, 9).forEach((u, k) => {
+      const it = ITEMS[IDX[u.id]], px = BELT_X1 - 0.16 - (k % 5) * 0.27, pz = beltZ + (Math.floor(k / 5) ? 0.15 : -0.10);
+      box(px, 1.17, pz, 0.17, 0.18, 0.15, 0.12 * k, it.color, { grad: true });
+      box(px, 1.18, pz - 0.082, 0.10, 0.10, 0.008, 0, '#ffffff', { noedge: true });
+      box(px, 1.18, pz - 0.09, 0.065, 0.065, 0.006, 0, '#151515', { noedge: true });
+    });
+    units.filter((u) => u.scanned).slice(0, 8).forEach((u, k) => {
+      const it = ITEMS[IDX[u.id]];
+      box(-4.02 + (k % 3) * 0.13, 1.10 + Math.floor(k / 3) * 0.12, tz + 0.34, 0.11, 0.12, 0.11, 0.2 * k, it.color, { grad: true });
+    });
   }
-  // السكانر (آخر السير)
-  box(BELT_X1 + 0.02, 1.04, bz0, 0.28, 0.07, 0.3, 0, '#39424c', { grad: true });
-  box(BELT_X1 + 0.02, 1.085, bz0, 0.2, 0.012, 0.22, 0, T.flash > 0 ? '#ff4d4d' : (lvl(g, 'scan') >= 1 ? '#ffd166' : '#8fe3c8'), {});
-  if (lvl(g, 'scan') >= 2) { box(BELT_X1 + 0.02, 1.2, bz0 - 0.12, 0.05, 0.22, 0.05, 0, '#ffd166', {}); box(BELT_X1 + 0.02, 1.32, bz0 - 0.12, 0.24, 0.025, 0.05, 0, '#ffd166', {}); }
-  // ماكينة الكاشير
-  box(xr, 1.1, tz + 0.05, 1.02, 0.2, 0.74, 0, '#3a4048', { grad: true });
-  box(xr, 1.22, tz + 0.22, 0.96, 0.05, 0.42, 0, '#2d3238', {});
-  const kc = ['#4f6bed', '#4f6bed', '#e4572e', '#f3a712', '#2a9d8f', '#2a9d8f', '#4f6bed', '#f3a712'];
-  for (let r2 = 0; r2 < 3; r2++) for (let k = 0; k < 8; k++) box(xr - 0.4 + k * 0.115, 1.252, tz + 0.1 + r2 * 0.12, 0.09, 0.02, 0.09, 0, kc[(k + r2) % 8], { noedge: true });
-  box(xr, 1.5, tz - 0.1, 1.08, 0.75, 0.1, 0, '#262d35', { grad: true });
-  box(xr, 1.2, tz - 0.12, 0.22, 0.26, 0.16, 0, '#39424c', {});
-  pushFace(regQuad(), [0, 0, 1], [10, 20, 30], [1, 1, 1], {});
-  // قارئ الكروت على ناحية الزبون
+  // جهاز QR/باركود ثابت على قاعدة + قارئ يدوي في حامل، وكلاهما على الكاونتر
+  box(SCAN_X, 1.06, beltZ, 0.34, 0.07, 0.36, 0, '#252b32', { grad: true });
+  box(SCAN_X, 1.105, beltZ, 0.24, 0.018, 0.26, 0, T.beam > 0 ? '#ff2d2d' : '#5b1220', { emis: T.beam > 0 ? 0.9 : 0.18 });
+  box(SCAN_X + 0.13, 1.28, beltZ + 0.15, 0.055, 0.42, 0.055, 0, '#39424c', {});
+  boxR(SCAN_X + 0.02, 1.54, beltZ + 0.08, 0.30, 0.18, 0.24, 0, -0.38, 0, '#20262e', { grad: true });
+  boxR(SCAN_X - 0.02, 1.50, beltZ - 0.015, 0.20, 0.11, 0.018, 0, -0.38, 0, T.beam > 0 ? '#ff3030' : '#7a1020', { emis: 0.75, noedge: true });
+  boxR(SCAN_X + 0.02, 1.52, beltZ + 0.205, 0.20, 0.11, 0.018, 0, -0.38, 0, T.beam > 0 ? '#ff3030' : '#a11224', { emis: 0.65, noedge: true });
+  box(SCAN_X - 0.02, 1.68, beltZ + 0.08, 0.07, 0.035, 0.07, 0, T.beam > 0 ? '#4ade80' : '#ffd166', { emis: 0.7, noedge: true });
+  if (T.beam > 0) {
+    // شعاع أحمر واضح من رأس القارئ لمنتج على السير وقت القراءة
+    pushFace([[SCAN_X - 0.02, 1.50, beltZ - 0.03], [SCAN_X + 0.08, 1.50, beltZ - 0.03], [BELT_X1 - 0.05, 1.16, beltZ - 0.18], [BELT_X1 - 0.28, 1.16, beltZ + 0.10]], null, [255, 35, 35], [1, 1, 1], { alpha: 0.48, unlit: true, noedge: true });
+    box(BELT_X1 - 0.16, 1.19, beltZ - 0.04, 0.035, 0.035, 0.34, 0, '#ff2020', { emis: 1, noedge: true });
+  }
+  // كمبيوتر POS مستقل: قاعدة على الكاونتر، شاشة، كيبورد، درج وطابعة
+  box(xr, 1.08, tz + 0.08, 0.92, 0.12, 0.58, 0, '#30373f', { grad: true });
+  box(xr, 1.63, tz + 0.24, 1.04, 0.72, 0.09, 0, '#20262e', { grad: true });
+  box(xr, 1.20, tz + 0.22, 0.18, 0.22, 0.14, 0, '#39424c', {});
+  box(xr, 1.075, tz + 0.20, 0.52, 0.045, 0.32, 0, '#39424c', {});
+  pushFace(regQuad(), [0, 0, -1], [10, 20, 30], [1, 1, 1], {});
+  box(xr, 1.06, tz - 0.28, 0.72, 0.04, 0.24, 0, '#252b32', {});
+  for (let r2 = 0; r2 < 3; r2++) for (let k = 0; k < 8; k++) box(xr - 0.31 + k * 0.088, 1.09, tz - 0.35 + r2 * 0.07, 0.065, 0.014, 0.05, 0, k === 7 ? '#2a9d8f' : '#4b5662', { noedge: true });
   const ledCol = T.led === 'red' ? '#ff5a5a' : T.led === 'amber' ? '#ffb703' : '#4ade80';
-  box(xr + 0.62, 1.04, fz + 0.28, 0.06, 0.12, 0.06, 0, '#39424c', {});
-  box(xr + 0.62, 1.15, fz + 0.3, 0.2, 0.05, 0.28, -0.0, '#2b3138', { grad: true });
-  box(xr + 0.62, 1.178, fz + 0.2, 0.15, 0.01, 0.1, 0, '#7ee0c0', { noedge: true });
-  box(xr + 0.62, 1.185, fz + 0.38, 0.05, 0.012, 0.03, 0, ledCol, { noedge: true });
-  // الطابعة
-  box(xr - 0.78, 1.1, tz + 0.1, 0.28, 0.2, 0.26, 0, '#4a5560', { grad: true });
-  box(xr - 0.78, 1.22, tz + 0.05, 0.22, 0.02, 0.08, 0, '#dfe6ec', {});
-  if (T.receipt > 0.02) box(xr - 0.78, 1.24 + T.receipt * 0.2, tz + 0.05, 0.2, T.receipt * 0.4, 0.02, 0, '#fbf7ee', {});
-  // درج الفلوس (بيتفتح ناحية الكاشير)
-  const dr = T.drawer;
-  box(xr, 0.94, bz - 0.08 + dr * 0.34, 0.86, 0.1, 0.42, 0, '#e8e7e1', { grad: true });
-  if (dr > 0.15) for (let n = 0; n < 5; n++) box(xr - 0.34 + n * 0.17, 1.0, bz - 0.08 + dr * 0.34, 0.13, 0.02, 0.28, 0, n % 2 ? '#8ecae6' : '#c9a227', {});
-  // أكياس
-  for (let b = 0; b < 3; b++) box(xr + 0.75 + (b % 2) * 0.12, 1.06 + b * 0.03, bz - 0.15 - b * 0.08, 0.16, 0.1, 0.12, 0, '#f4efe2', {});
-  // لافتتين
-  box(xr, 2.62, tz - 0.22, 1.7, 0.36, 0.06, 0, v2Theme(g).accent, {});
-  label3([xr, 2.62, tz - 0.18], 'الكاشير', 0.3, '#ffffff');
-  box(xr, 2.85, tz - 0.22, 0.03, 0.3, 0.03, 0, '#4a4a4a');
-  box(xp, 2.3, tz - 0.22, 1.3, 0.3, 0.06, 0, '#3a3f46', {});
-  label3([xp, 2.3, tz - 0.18], 'الكمبيوتر', 0.26, '#ffffff');
-  box(xp, 2.5, tz - 0.22, 0.03, 0.3, 0.03, 0, '#4a4a4a');
-  // خطوط الطابور
+  box(xr - 0.62, 1.10, tz + 0.34, 0.07, 0.16, 0.07, 0, '#39424c', {});
+  boxR(xr - 0.62, 1.25, tz + 0.34, 0.22, 0.06, 0.30, 0, 0.35, 0, '#20262e', { grad: true });
+  box(xr - 0.62, 1.30, tz + 0.27, 0.06, 0.025, 0.05, 0, ledCol, { emis: 0.7, noedge: true });
+  box(-7.22, 1.14, tz - 0.22, 0.30, 0.22, 0.28, 0, '#4a5560', { grad: true });
+  box(-7.22, 1.27, tz - 0.22, 0.22, 0.02, 0.09, 0, '#dfe6ec', {});
+  if (T.receipt > 0.02) box(-7.22, 1.29 + T.receipt * 0.18, tz - 0.22, 0.20, T.receipt * 0.36, 0.018, 0, '#fbf7ee', {});
+  const dr = T.drawer || 0;
+  box(xr, 0.88, bz - 0.02 - dr * 0.30, 0.82, 0.10, 0.38, 0, '#d9d9d2', { grad: true });
+  if (dr > 0.15) for (let n = 0; n < 5; n++) box(xr - 0.32 + n * 0.16, 0.945, bz - 0.02 - dr * 0.30, 0.12, 0.02, 0.26, 0, n % 2 ? '#8ecae6' : '#c9a227', {});
+  // لافتة معلقة بأسلاك، والكتابة على وجهي اللوحة فقط
+  box(tx - 0.72, 3.35, tz, 0.035, 1.25, 0.035, 0, '#555b62', { noedge: true });
+  box(tx + 0.72, 3.35, tz, 0.035, 1.25, 0.035, 0, '#555b62', { noedge: true });
+  box(tx, 2.66, tz, 1.85, 0.44, 0.07, 0, v2Theme(g).accent, { grad: true });
+  label3([tx, 2.66, tz + 0.042], 'الكاشير POS', 0.27, '#ffffff', { plane: true, yaw: 0, w: 1.68, h: 0.37 });
+  label3([tx, 2.66, tz - 0.042], 'الكاشير POS', 0.27, '#ffffff', { plane: true, yaw: Math.PI, w: 1.68, h: 0.37 });
   for (let i = 1; i < QUEUE_SPOTS.length; i++) {
     const p = QUEUE_SPOTS[i];
     pushFace([[p[0] - 0.22, 0.014, p[1] - 0.1], [p[0] + 0.22, 0.014, p[1] - 0.1], [p[0] + 0.22, 0.014, p[1] + 0.1], [p[0] - 0.22, 0.014, p[1] + 0.1]], null, [255, 226, 150], [1, 1, 1], { alpha: 0.45 });
@@ -1399,7 +1451,7 @@ function drawTill2(g) {
   box(tx - 0.5, 1.06, bz - 0.22, 0.26, 0.1, 0.2, 0, '#39424c', { grad: true });
   box(tx - 0.5, 1.12, bz - 0.22, 0.2, 0.02, 0.14, 0, c2 && c2.cust && c2.t % 0.5 < 0.25 ? '#ff4d4d' : '#8fe3c8', {});
   box(tx, 2.62, tz - 0.22, 1.9, 0.36, 0.06, 0, v2Theme(g).accent, {});
-  label3([tx, 2.62, tz - 0.18], 'كاشير ٢', 0.3, '#ffffff');
+  label3([tx, 2.62, tz - 0.255], 'كاشير ٢', 0.27, '#ffffff', { plane: true, yaw: Math.PI, w: 1.7, h: 0.31 }); label3([tx, 2.62, tz - 0.185], 'كاشير ٢', 0.27, '#ffffff', { plane: true, yaw: 0, w: 1.7, h: 0.31 });
   box(tx, 2.85, tz - 0.22, 0.03, 0.3, 0.03, 0, '#4a4a4a');
   const p = SERVICE2;
   pushFace([[p[0] - 0.22, 0.014, p[1] - 0.1], [p[0] + 0.22, 0.014, p[1] - 0.1], [p[0] + 0.22, 0.014, p[1] + 0.1], [p[0] - 0.22, 0.014, p[1] + 0.1]], null, [255, 226, 150], [1, 1, 1], { alpha: 0.45 });
@@ -1412,7 +1464,7 @@ const ENV = { cz: 0, ov: false };
 const SG = 5.0;   // المسافة بين المحل والمخزن (شارع بينهم)
 const DS = { shop: { o: 0, want: false }, store: { o: 0, want: false } };
 const roomDX = () => LX0 - SG - 1.1;
-const zoneOf = (x, z) => (x >= LX0 ? 0 : (z < ROOM_D + 0.15 && x >= LX0 - SG - ROOM_W - 0.15 && x <= LX0 - SG + 0.15 ? 2 : 1));
+const zoneOf = (x, z) => (z < Z0 ? 3 : x >= LX0 ? 0 : (z < ROOM_D + 0.15 && x >= LX0 - SG - ROOM_W - 0.15 && x <= LX0 - SG + 0.15 ? 2 : 1));
 function drawOutsideBase(g, cz) {
   const L = LX0 - SG, R0 = L - ROOM_W, D = ROOM_D, H = ROOM_H, T = ROOM_T, dx = L - 1.1;
   const Q = (a, b, c, d, n, col, Lc, o) => pushFace([a, b, c, d], n, col, Lc, o || { noedge: true });
@@ -1493,11 +1545,11 @@ function drawOutsideBase(g, cz) {
     fs(-1.8, 3.8, 2.85, 3.55, [246, 244, 238]);
     fs(-1.8, 3.8, 3.47, 3.55, hex(v2Theme(g).accent));
     fs(-1.8, 3.8, 2.85, 2.93, hex(v2Theme(g).accent));
-    if (cz === 1) label3([1.0, 3.2, fsZ + 0.04], v2ShopName(g), 0.42, v2Theme(g).accent);
+    if (cz === 1) label3([1.0, 3.2, fsZ + 0.04], v2ShopName(g), 0.40, v2Theme(g).accent, { plane:true, yaw:0, w:5.25, h:0.54 });
   }
   // لافتة فوق باب المخزن
   Q([dx - 1.15, 2.45, D + T + 0.01], [dx + 1.15, 2.45, D + T + 0.01], [dx + 1.15, 2.95, D + T + 0.01], [dx - 1.15, 2.95, D + T + 0.01], np, hex(v2Theme(g).accent), [1.05, 1.05, 1.05], { noedge: true });
-  if (cz === 1) label3([dx, 2.7, D + T + 0.03], 'المخزن', 0.34, '#ffd166');
+  if (cz === 1) label3([dx, 2.7, D + T + 0.03], 'المخزن', 0.30, '#ffd166', { plane:true, yaw:0, w:2.1, h:0.42 });
   // ===== واجهة المحل من برة =====
   const fcX = LX0 - 0.2, lf = wl(nxm, 1.05);
   const fp = (za, zb, y0, y1, col) => Q([fcX, y0, zb], [fcX, y0, za], [fcX, y1, za], [fcX, y1, zb], nxm, col, lf, { noedge: true });
@@ -1525,7 +1577,7 @@ function drawOutsideBase(g, cz) {
   box(LX0 - 0.25, 3.05, (FD0 + FD1) / 2, 0.1, 0.5, 2.3, 0, '#f6f4ee', {});
   box(LX0 - 0.27, 3.42, (FD0 + FD1) / 2, 0.12, 0.08, 2.4, 0, v2Theme(g).accent, {});
   box(LX0 - 0.27, 2.68, (FD0 + FD1) / 2, 0.12, 0.08, 2.4, 0, v2Theme(g).accent, {});
-  if (cz === 1) { label3([LX0 - 0.33, 3.05, (FD0 + FD1) / 2], v2ShopName(g), 0.3, v2Theme(g).accent); label3([LX0 - 0.2, 1.15, FD0 - 0.35], 'ادخل', 0.16, '#4a3a28'); }
+  if (cz === 1) { label3([LX0 - 0.33, 3.05, (FD0 + FD1) / 2], v2ShopName(g), 0.28, v2Theme(g).accent, { plane:true, yaw:-Math.PI/2, w:2.1, h:0.42 }); }
 }
 function drawOutsideDyn(g, cz, ov) {
   const L = LX0 - SG, R0 = L - ROOM_W, D = ROOM_D;
@@ -1543,11 +1595,11 @@ function drawOutsideDyn(g, cz, ov) {
         if (b2 < n) { box(px, by + 0.19, 0.8, 0.36, 0.32, 0.5, 0, b2 % 2 ? '#d6a56a' : '#c8955a', { region: region2, grad: true }); box(px, by + 0.19, 1.06, 0.2, 0.18, 0.03, 0, it.color, { region: region2 }); }
       }
       box(px, uh + 0.03, 0.8, 0.5, 0.06, 0.66, 0, '#6b7683', { region: region2 });
-      label3([px, uh + 0.22, 0.86], it.id, 0.17, '#fff', { kind: 'icon' });
-      label3([px, uh + 0.4, 0.86], n > 0 ? '‪×' + n + '‬' : 'فاضي', 0.14, n > 0 ? '#fff' : '#ffb3a3');
+      box(px, uh + 0.28, 0.84, 0.42, 0.46, 0.035, 0, '#26313a', {}); label3([px, uh + 0.20, 0.865], it.id, 0.16, '#fff', { kind:'icon', plane:true, yaw:0, w:0.34, h:0.24 });
+      label3([px, uh + 0.42, 0.865], n > 0 ? '‪×' + n + '‬' : 'فاضي', 0.12, n > 0 ? '#fff' : '#ffb3a3', { plane:true, yaw:0, w:0.36, h:0.17 });
       shadowEllipse(px, 0.82, 0.24, 0.36, 0.18);
     }
-    label3([L - 3.3, 2.75, 0.2], 'المخزن', 0.3, '#2a9d8f');
+    box(L - 3.3, 2.72, 0.045, 1.5, 0.38, 0.05, 0, '#173d35', {}); label3([L - 3.3, 2.72, 0.078], 'المخزن', 0.25, '#ffffff', { plane:true, yaw:0, w:1.35, h:0.32 });
   }
 }
 
@@ -1584,11 +1636,55 @@ function stepDoors(dt, g, actors, player) {
   DS.store.o += (((DS.store.want || tAuto) ? 1 : 0) - DS.store.o) * k;
   if (DS.shop.o < 0.01) DS.shop.o = 0; if (DS.store.o < 0.01) DS.store.o = 0;
 }
+
+function drawNorthStreet(g) {
+  const Q = (a,b,c,d,n,col,o) => pushFace([a,b,c,d], n, col, [1.05,1.05,1.05], o || { noedge:true });
+  const up=[0,1,0], nz=[0,0,-1];
+  // رصيف المحل، طريق باتجاهين، رصيف مقابل
+  Q([LX0-3,0.012,Z0-2.7],[X1+3,0.012,Z0-2.7],[X1+3,0.012,Z0+0.05],[LX0-3,0.012,Z0+0.05],up,[205,203,196]);
+  Q([LX0-8,0.014,Z0-8.6],[X1+8,0.014,Z0-8.6],[X1+8,0.014,Z0-2.7],[LX0-8,0.014,Z0-2.7],up,[52,56,64]);
+  Q([LX0-8,0.016,Z0-10.2],[X1+8,0.016,Z0-10.2],[X1+8,0.016,Z0-8.6],[LX0-8,0.016,Z0-8.6],up,[196,194,188]);
+  for(let x=LX0-7;x<X1+7;x+=3) Q([x,0.022,Z0-5.72],[x+1.55,0.022,Z0-5.72],[x+1.55,0.022,Z0-5.58],[x,0.022,Z0-5.58],up,[245,220,130]);
+  for(let i=0;i<7;i++){const z=Z0-3.15-i*0.78;Q([-1.55,0.023,z-0.38],[1.55,0.023,z-0.38],[1.55,0.023,z],[-1.55,0.023,z],up,[238,238,232]);}
+  // واجهة المحل الشمالية بفتحة البوابة الحقيقية نفسها
+  const seg=(a,b,y0,y1,col)=>Q([b,y0,Z0-0.08],[a,y0,Z0-0.08],[a,y1,Z0-0.08],[b,y1,Z0-0.08],nz,col,{noedge:true,grad:true});
+  seg(LX0,GATE.x-GATE.half,0,WALL_H,[242,240,233]); seg(GATE.x+GATE.half,X1,0,WALL_H,[242,240,233]);
+  seg(GATE.x-GATE.half,GATE.x+GATE.half,GATE.h,WALL_H,[242,240,233]);
+  seg(LX0,X1,WALL_H-0.32,WALL_H,hex(v2Theme(g).accent));
+  for(const [a,b] of [[LX0+1,-3.2],[3.2,X1-1]]){
+    Q([b,0.45,Z0-0.11],[a,0.45,Z0-0.11],[a,2.55,Z0-0.11],[b,2.55,Z0-0.11],nz,[174,213,228],{noedge:true,alpha:0.9});
+    for(let x=a;x<b;x+=1.65) box(x,1.5,Z0-0.14,0.07,2.15,0.05,0,'#eef0ec',{noedge:true});
+    box((a+b)/2,2.62,Z0-0.14,b-a,0.09,0.06,0,'#eef0ec',{noedge:true});
+  }
+  box(GATE.x-GATE.half-0.1,GATE.h/2,Z0-0.12,0.2,GATE.h,0.22,0,'#aeb7bf',{grad:true});
+  box(GATE.x+GATE.half+0.1,GATE.h/2,Z0-0.12,0.2,GATE.h,0.22,0,'#aeb7bf',{grad:true});
+  box(0,3.72,Z0-0.16,5.6,0.72,0.10,0,v2Theme(g).accent,{grad:true});
+  label3([0,3.72,Z0-0.22],v2ShopName(g),0.42,'#ffffff',{plane:true,yaw:Math.PI,w:5.25,h:0.60});
+  box(0,3.22,Z0-0.55,5.4,0.10,1.0,0,v2Theme(g).dark,{grad:true});
+  // مباني ومحلات الناحية التانية + شجر وكشافات
+  const cols=['#d9b48f','#b8c7d4','#e2c9a8','#c7a6a0','#aebfa9','#d6c2dc'];
+  for(let i=0;i<7;i++){
+    const x=-18+i*6.2,h=5.2+(i%3)*1.3;
+    box(x,h/2,Z0-12.2,5.5,h,2.4,0,cols[i%cols.length],{grad:true});
+    box(x,1.05,Z0-10.92,4.4,2.1,0.08,0,i%2?'#31556e':'#6e3d31',{});
+    for(let yy=2.8;yy<h-0.5;yy+=1.25) for(let xx=-1.7;xx<=1.7;xx+=1.7) box(x+xx,yy,Z0-10.95,0.82,0.82,0.06,0,'#bfe0ea',{noedge:true});
+  }
+  for(const x of [-14,-8,8,14]){
+    box(x,0.75,Z0-2.25,0.16,1.5,0.16,0,'#6b4a2a',{});
+    ball(x,1.95,Z0-2.25,0.72,0.82,0.72,'#2f7d4f',{seg:8,rings:4});
+    box(x+2.6,1.65,Z0-2.45,0.07,3.3,0.07,0,'#39424c',{});
+    box(x+2.6,3.38,Z0-2.75,0.12,0.10,0.72,0,'#39424c',{});
+    ball(x+2.6,3.30,Z0-3.05,0.17,0.10,0.24,'#fff3c4',{seg:7,rings:3,emis:0.45});
+  }
+}
+
 function drawEnvironment(g, carrying) {
   LX0 = X0 - ((g.room && g.room.w) || 0); BAYP = g.bpos || null;
   baseMode = true; drawOutsideBase(g, ENV.cz); baseMode = false;
   drawDoorLeaves();
+  if (ENV.cz === 3) { drawNorthStreet(g); return; }
   if (ENV.cz !== 0) { drawOutsideDyn(g, ENV.cz, false); return; }
+  baseMode = true; drawNorthStreet(g); baseMode = false; // الشارع ورا الحيطة في ترتيب الأساس، فيبان من فتحة البوابة بس
   const LU = lightAt([0, 1, 0], 1);
   baseMode = true;
   const quadF = (p0, p1, p2, p3, n, col, L, o) => pushFace([p0, p1, p2, p3], n, col, L, o || {});
@@ -1707,7 +1803,7 @@ function drawEnvironment(g, carrying) {
       // حجم الخط بيتحسب من عرض النص الفعلي عشان يدخل جوه اللوحة بهامش ١٥ سم من كل ناحية
       const rat = textRatio(bc[1], true) + 0.4;
       const sz = Math.min(0.40, (bw - 2 * padX) / rat, (y1 - y0) - 2 * padY);
-      PEND_LBL.push([bx0 + bw / 2, (y0 + y1) / 2, Z0 + 0.055, bc[1], sz]);
+      PEND_LBL.push([bx0 + bw / 2, (y0 + y1) / 2, Z0 + 0.055, bc[1], sz, 0, bw - 0.18, (y1-y0)-0.10]);
     }
   }
   // لوحة الأسعار (سبورة) على الحيطة الشمال
@@ -1716,9 +1812,9 @@ function drawEnvironment(g, carrying) {
     quadF([bx, by0 - 0.07, bz0 - 0.07], [bx, by0 - 0.07, bz1 + 0.07], [bx, by1 + 0.07, bz1 + 0.07], [bx, by1 + 0.07, bz0 - 0.07], nL, hex('#6b4a2a'), ll, { noedge: true });
     quadF([bx + 0.004, by0, bz0], [bx + 0.004, by0, bz1], [bx + 0.004, by1, bz1], [bx + 0.004, by1, bz0], nL, hex('#22302c'), [0.95, 0.97, 0.95], { grad: true, noedge: true });
     const zc = (bz0 + bz1) / 2;
-    label3([bx + 0.05, by1 - 0.14, zc], 'أسعار النهارده', 0.17, '#f7e9a8');
+    label3([bx + 0.05, by1 - 0.14, zc], 'أسعار النهارده', 0.16, '#f7e9a8', { plane:true, yaw:Math.PI/2, w:2.1, h:0.22 });
     const un = []; for (let s = 0; s < NS; s++) { const it = slotItem(g, s); if (it) un.push(it); }
-    un.slice(0, 8).forEach((it, i) => label3([bx + 0.05, by1 - 0.34 - i * 0.16, zc], it.name + '  ' + g.prices[it.id] + ' ج', 0.125, '#f4efe2'));
+    un.slice(0, 8).forEach((it, i) => label3([bx + 0.05, by1 - 0.34 - i * 0.16, zc], it.name + '  ' + g.prices[it.id] + ' ج', 0.115, '#f4efe2', { plane:true, yaw:Math.PI/2, w:2.1, h:0.15 }));
   }
   // لوحات فوق الباب الداخلي للمخزن
   // السقف والحيطة اللي ورا اللاعب
@@ -1770,11 +1866,11 @@ function drawEnvironment(g, carrying) {
     const ttl = v2ShopName(g);
     const rr = textRatio(ttl, true) + 0.4;
     const sz2 = Math.min(0.62, ((sx1 - sx0) - 0.8) / rr, (sy1 - sy0) - 0.55);
-    PEND_LBL.push([0, (sy0 + sy1) / 2, zS - 0.06, ttl, sz2]);
+    PEND_LBL.push([0, (sy0 + sy1) / 2, zS - 0.06, ttl, sz2, Math.PI, (sx1-sx0)-0.45, (sy1-sy0)-0.30]);
   }
   baseMode = false;
   // اللوحات بتترسم بعد الأساس (المرور الأساسي للنص كان بيقصّها)
-  for (const q of PEND_LBL) label3([q[0], q[1], q[2]], q[3], q[4], '#ffffff');
+  for (const q of PEND_LBL) label3([q[0], q[1], q[2]], q[3], q[4], '#ffffff', { plane:true, yaw:q[5]||0, w:q[6]||2, h:q[7]||0.5 });
 
   // الرفوف والتلاجات (كل مكان = منتجين)
   function drawBay(b) {
@@ -1783,7 +1879,7 @@ function drawEnvironment(g, carrying) {
     if (g.hold === b) {
       box(sx, 0.012, 0.55, 1.22, 0.02, 0.82, 0, '#d8d8d2', { noedge: true });
       box(sx, 0.022, 0.55, 1.08, 0.02, 0.68, 0, '#ecebe5', { noedge: true });
-      label3([sx, 0.3, 0.5], 'الرف في إيدك', 0.17, '#9a8a6a');
+      
       return;
     }
     const fr = bt !== 'shelf', fcol = bt === 'juice' ? '#3f86b8' : '#a8423c';
@@ -1800,23 +1896,23 @@ function drawEnvironment(g, carrying) {
       box(sx, by + 0.035, 0.94 + o, 0.30, 0.05, 0.006, 0, '#d94a3a', { bias: 0.05, noedge: true });
     });
     box(sx, 2.06, 0.52, 1.26, 0.08, 0.82, 0, fr ? fcol : '#8b95a1', { grad: true, bias: 0.2 });
-    if (fr) { box(sx, 0.1, 0.52, 1.2, 0.2, 0.8, 0, fcol, { grad: true }); box(sx, 1.04, 0.968, 1.16, 1.82, 0.015, 0, '#d6ecf7', { alpha: 0.22, noedge: true }); box(sx, 1.04, 0.958, 0.03, 1.82, 0.02, 0, '#8fa5b5', { noedge: true }); box(sx, 1.02, 0.96, 0.04, 1.9, 0.03, 0, fcol, {}); label3([sx, 0.1, 0.95], bt === 'juice' ? '❄ عصاير' : '❄ لحوم وجبن', 0.13, '#ffffff'); }
+    if (fr) { box(sx, 0.1, 0.52, 1.2, 0.2, 0.8, 0, fcol, { grad: true }); box(sx, 1.04, 0.968, 1.16, 1.82, 0.015, 0, '#d6ecf7', { alpha: 0.22, noedge: true }); box(sx, 1.04, 0.958, 0.03, 1.82, 0.02, 0, '#8fa5b5', { noedge: true }); box(sx, 1.02, 0.96, 0.04, 1.9, 0.03, 0, fcol, {}); label3([sx, 0.1, 0.95], bt === 'juice' ? '❄ عصاير' : '❄ لحوم وجبن', 0.12, '#ffffff', { plane:true, yaw:0, w:1.05, h:0.17 }); }
     if (sl && !fr) box(sx, 2.3, 0.44, 1.34, 0.5, 0.07, 0, sl >= 2 ? '#f4c430' : '#c0c8d0', {});
     box(sx, 1.99, 0.9, 1.2, 0.035, 0.02, 0, fr ? '#ffffff' : '#fff6d8', { bias: 0.3, noedge: true });
     const tiers = [0.47, 1.0, 1.53], cap = capOf(g);
     for (let sd = 0; sd < 2; sd++) {
       const s = b * 2 + sd, it = slotItem(g, s), hx = sx + (sd ? 0.3 : -0.3);
-      if (!it) { label3([hx, 1.0, 0.99], 'فاضي', 0.14, '#9a8a6a'); return; }
+      if (!it) { box(hx, 1.0, 0.96, 0.42, 0.20, 0.025, 0, '#e7e0cf', {}); label3([hx, 1.0, 0.98], 'فاضي', 0.12, '#6b5a45', { plane:true, yaw:0, w:0.36, h:0.16 }); return; }
       const stock = g.shelves[it.id].stock;
       box(hx, 2.3, 0.5, 0.56, 0.4, 0.1, 0, it.color, {});
-      label3([hx, 2.3, 0.58], it.id, 0.3, '#fff', { kind: 'icon' });
+      label3([hx, 2.3, 0.56], it.id, 0.27, '#fff', { kind:'icon', plane:true, yaw:0, w:0.48, h:0.35 });
       const vis = stock <= 0 ? 0 : Math.max(1, Math.round(stock / cap * 6));
       for (let n = 0; n < vis; n++) { const tk = Math.min(2, Math.floor(n / 2)); drawProduct(IDX[it.id], hx - 0.13 + (n % 2) * 0.26, tiers[tk] + 0.05, 0.52 + TOFF[tk], 1.0, 1); }
       const pr2 = g.prices[it.id] != null ? g.prices[it.id] : it.price;
       box(hx, 1.86, 0.982, 0.56, 0.30, 0.015, 0, '#f6efdd', { bias: 0.1 });
       box(hx, 1.995, 0.982, 0.56, 0.03, 0.015, 0, '#d94a3a', { noedge: true });
-      label3([hx, 1.925, 1.0], it.name, 0.105, '#3a2a1c');
-      label3([hx, 1.80, 1.0], pr2 + ' ج', 0.14, pr2 > it.price * 1.3 ? '#a3281c' : '#1f6b3a');
+      label3([hx, 1.925, 0.995], it.name, 0.095, '#3a2a1c', { plane:true, yaw:0, w:0.50, h:0.13 });
+      label3([hx, 1.80, 0.995], pr2 + ' ج', 0.12, pr2 > it.price * 1.3 ? '#a3281c' : '#1f6b3a', { plane:true, yaw:0, w:0.48, h:0.15 });
       if (stock === 0) { box(hx, 0.86, 0.93, 0.5, 0.2, 0.04, 0, '#e5383b', {}); box(hx, 0.86, 0.96, 0.34, 0.05, 0.02, 0, '#fff', {}); }
     }
     shadowEllipse(sx, 0.62, 0.6, 0.34, 0.1);
@@ -1835,7 +1931,7 @@ function drawEnvironment(g, carrying) {
       box(x + 0.62, 4.06, z, 0.045, 1.46, 0.045, 0, '#9a9a94', { noedge: true });
       box(x, 3.02, z, 1.75, 0.62, 0.07, 0, col, { grad: true });
       box(x, 2.68, z, 1.75, 0.06, 0.07, 0, '#ffffff', { noedge: true });
-      label3([x, 3.02, z + 0.07], txt, 0.3, '#ffffff');
+      label3([x, 3.02, z + 0.042], txt, 0.28, '#ffffff', { plane:true, yaw:0, w:1.58, h:0.50 }); label3([x, 3.02, z - 0.042], txt, 0.28, '#ffffff', { plane:true, yaw:Math.PI, w:1.58, h:0.50 });
     };
     hang(-25 * SC, -16 * SC, 'خضار وفواكه', '#2e9e5b');
     hang(25 * SC, -24 * SC, 'ألبان وبيض', '#2a6fb0');
@@ -1860,15 +1956,15 @@ function drawEnvironment(g, carrying) {
       quadF([gx0 + 0.08, gy0 + 0.08, Z0 + 0.026], [gx1 - 0.08, gy0 + 0.08, Z0 + 0.026], [gx1 - 0.08, gy1 - 0.08, Z0 + 0.026], [gx0 + 0.08, gy1 - 0.08, Z0 + 0.026], nBack, hex(v2Theme(g).accent), lb, { grad: true, noedge: true });
       const rrg = textRatio(v2ShopName(g), true) + 0.4;
       const szg = Math.min(0.44, ((gx1 - gx0) - 0.5) / rrg, (gy1 - gy0) - 0.26);
-      label3([GATE.x, (gy0 + gy1) / 2, Z0 + 0.07], v2ShopName(g), szg, '#ffffff');
+      label3([GATE.x, (gy0 + gy1) / 2, Z0 + 0.055], v2ShopName(g), szg, '#ffffff', { plane:true, yaw:0, w:3.85, h:0.48 });
     }
     quadF([gL - 2.6, 0, Z0 - 0.02], [gL, 0, Z0 - 0.02], [gL, WALL_H, Z0 - 0.02], [gL - 2.6, WALL_H, Z0 - 0.02], nBack, hex('#efede5'), lb, { noedge: true });
     quadF([gR, 0, Z0 - 0.02], [gR + 2.6, 0, Z0 - 0.02], [gR + 2.6, WALL_H, Z0 - 0.02], [gR, WALL_H, Z0 - 0.02], nBack, hex('#efede5'), lb, { noedge: true });
   }
 
   // ------- الكاشير -------
-  tfOn(TILL_X, TILL_Z, TILL_ROT); drawTill(g); tfOff();
-  if (lvl(g, 'till2')) { tfOn(TILL2_X, TILL2_Z, TILL_ROT); drawTill2(g); tfOff(); }
+  drawTill(g); drawManagement(g);
+  if (lvl(g, 'till2')) drawTill2(g);
 
   // طربيزة عروض
   box(TABLE[0], 0.42, TABLE[1], 1.0, 0.84, 0.7, 0, '#8a5a2b', { grad: true });
@@ -1894,11 +1990,6 @@ function drawEnvironment(g, carrying) {
     box(fx + 0.26, 0.55, fz - 0.2, 0.03, 0.3, 0.05, 0, '#8a949c', { noedge: true });
     box(fx + 0.255, 0.95, fz, 0.012, 0.02, 0.68, 0, '#9aa6ae', { noedge: true });
     shadowEllipse(fx + 0.1, fz, 0.5, 0.5, 0.12);
-    // علبة الكمبيوتر على ترابيزة الكاشير (الكمبيوتر هو الكاشير)
-    const px = PC_X - 0.62, pz = TILL_Z + 0.12;
-    box(px, 1.18, pz, 0.22, 0.4, 0.3, 0, '#2b3238', { grad: true });
-    box(px, 1.18, pz - 0.151, 0.16, 0.3, 0.01, 0, '#394650', { noedge: true });
-    box(px, 1.3, pz - 0.157, 0.03, 0.03, 0.01, 0, on ? '#6fe3a0' : '#3b6b52', { noedge: true });
   }
   if (lvl(g, 'island')) {
     const ix = ISLAND.x, iz = ISLAND.z;
@@ -1911,7 +2002,7 @@ function drawEnvironment(g, carrying) {
     box(ix - 0.95, 1.5, iz, 0.05, 1.0, 0.05, 0, '#6b625a', {});
     box(ix + 0.95, 1.5, iz, 0.05, 1.0, 0.05, 0, '#6b625a', {});
     box(ix, 1.92, iz, 1.9, 0.34, 0.06, 0, '#c0392b', {});
-    label3([ix, 1.92, iz + 0.05], 'عروض اليوم', 0.24, '#fff');
+    label3([ix, 1.92, iz + 0.04], 'عروض اليوم', 0.22, '#fff', { plane:true, yaw:0, w:1.72, h:0.29 }); label3([ix, 1.92, iz - 0.04], 'عروض اليوم', 0.22, '#fff', { plane:true, yaw:Math.PI, w:1.72, h:0.29 });
     shadowEllipse(ix, iz, 1.2, 0.55, 0.16);
   }
   plant(2.85, 6.0);
@@ -1928,11 +2019,11 @@ function drawEnvironment(g, carrying) {
     if (cn >= 2) box(x, 0.64, PICK_Z, 0.27, 0.32, 0.38, 0, '#d6a56a', { grad: true });
     if (cn >= 1) {
       const top = cn >= 2 ? 0.98 : 0.64;
-      label3([x, top, PICK_Z], it.id, 0.15, '#fff', { kind: 'icon' });
-      label3([x, top + 0.17, PICK_Z], '‪×' + cn + '‬', 0.12, '#fff');
+      label3([x, 0.30, PICK_Z - 0.225], it.id, 0.11, '#fff', { kind:'icon', plane:true, yaw:Math.PI, w:0.15, h:0.14 });
+      
     }
   }
-  label3([-3.57, 1.2, PICK_Z], 'استلام الطلبيات', 0.17, '#6b4423');
+  box(-3.57, 1.18, PICK_Z + 0.18, 1.65, 0.34, 0.05, 0, '#6b4423', {}); box(-4.25, 0.62, PICK_Z + 0.18, 0.05, 1.05, 0.05, 0, '#54351f', {}); box(-2.89, 0.62, PICK_Z + 0.18, 0.05, 1.05, 0.05, 0, '#54351f', {}); label3([-3.57, 1.18, PICK_Z + 0.148], 'استلام الطلبيات', 0.19, '#ffffff', { plane:true, yaw:Math.PI, w:1.5, h:0.29 });
   shadowEllipse(-3.57, PICK_Z, 2.1, 0.4, 0.14);
   plant(13.9, 7.4);
 
@@ -2067,6 +2158,29 @@ const CSS = `
 .mm-pos{color:#7ee0c0}.mm-neg{color:#ff9a86}.mm-mid2{color:#ffd166}
 .mm-st{flex:1;display:flex;flex-direction:column;gap:5px;font-size:12px;min-width:0}
 .mm-chip{background:rgba(30,22,16,.92);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:4px 9px}
+.mm-poswrap{display:grid;grid-template-columns:1.18fr .82fr;gap:8px;min-height:225px;flex:1 0 225px}
+.mm-belt{background:linear-gradient(180deg,#26313d,#151d26);border:1.5px solid #536273;border-radius:14px;padding:7px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.mm-scanner{display:flex;align-items:center;gap:9px;background:#0b1118;border:1px solid #435264;border-radius:11px;padding:5px 9px}
+.mm-scanner .dev{width:58px;height:42px;flex:none;border-radius:9px;background:linear-gradient(145deg,#3a4654,#111820);border:2px solid #667585;position:relative;box-shadow:inset 0 0 0 5px #0a0f15}
+.mm-scanner .dev:before{content:"";position:absolute;inset:9px 10px;border-radius:4px;background:radial-gradient(circle,#ff6b6b 0 3px,#7a1020 4px 8px,#21050a 9px)}
+.mm-scanner .dev:after{content:"";position:absolute;left:7px;right:7px;top:20px;height:2px;background:#ff2d2d;box-shadow:0 0 8px #ff2d2d}
+.mm-scanner.beam{border-color:#ff5a5a;box-shadow:0 0 16px rgba(255,45,45,.45)}
+.mm-products{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;overflow-y:auto;padding:2px}
+.mm-product{appearance:none;border:2px solid #ffd166;background:linear-gradient(180deg,#fffaf0,#e9dfca);color:#241a10;border-radius:12px;padding:5px 6px;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:92px;touch-action:manipulation;position:relative}
+.mm-product:active{transform:scale(.97)}
+.mm-product .mm-ico{width:34px;height:34px}
+.mm-product b{font-size:12.5px;line-height:1.15}.mm-product small{font-size:10.5px;font-weight:800}
+.mm-qr{width:42px;height:22px;margin-top:2px;background:repeating-linear-gradient(90deg,#111 0 2px,#fff 2px 4px,#111 4px 7px,#fff 7px 9px);border:3px solid #fff;outline:1px solid #999;position:relative}
+.mm-qr:before,.mm-qr:after{content:"";position:absolute;width:8px;height:8px;background:#111;border:2px solid #fff;top:1px}.mm-qr:before{left:1px}.mm-qr:after{right:1px}
+.mm-product.done{border-color:#2a9d8f;background:#cfe9df;opacity:.72;cursor:default}
+.mm-product.done:after{content:"✓ اتقرأ";position:absolute;top:4px;left:4px;background:#14705f;color:#fff;border-radius:99px;padding:1px 6px;font-size:10px;font-weight:900}
+.mm-product.flash{animation:mmflash .65s ease-out}
+.mm-receipt{background:linear-gradient(180deg,#fffef8,#f1eadc);color:#211a12;border-radius:8px;padding:8px 11px;font-family:inherit;box-shadow:0 8px 24px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:3px;min-width:0;overflow-y:auto}
+.mm-receipt h3{margin:0;text-align:center;font-size:15px}.mm-receipt .meta{text-align:center;font-size:10.5px;border-bottom:1px dashed #888;padding-bottom:5px}
+.mm-rrow{display:grid;grid-template-columns:1fr auto auto;gap:7px;font-size:12px;border-bottom:1px dotted #c9c0ae;padding:2px 0}
+.mm-rtotal{border-top:2px solid #333;margin-top:4px;padding-top:5px;display:flex;justify-content:space-between;font-size:19px;font-weight:900}
+.mm-poswrap .mm-pms{margin-top:5px}.mm-poswrap .mm-pm{color:#fff;background:#26313d;padding:5px 2px}.mm-poswrap .mm-pm span{font-size:19px}
+@media(max-height:430px){.mm-product{min-height:82px}.mm-products{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.mm-receipt{padding:6px 8px}}
 .mm-tip{background:rgba(255,209,102,.13);border:1px solid rgba(255,209,102,.5);border-radius:10px;padding:5px 9px;font-size:12px}
 .mm-warnline{color:#ffb3a3;font-weight:700;font-size:12px}
 .mm-sp .mm-ups{max-width:none;flex-wrap:wrap}
@@ -2334,11 +2448,19 @@ void main(){
 }`;
   const SVS = `#version 300 es
 precision highp float;
-uniform vec4 uRect; uniform float uZ; uniform vec2 uScr; uniform vec4 uProj;
+uniform vec4 uRect; uniform float uZ; uniform vec2 uScr; uniform vec4 uProj; uniform vec2 uPts[4]; uniform float uDepths[4]; uniform float uPlanar;
 out vec2 vUv;
 void main(){
   vec2 c = vec2(float(gl_VertexID&1), float((gl_VertexID>>1)&1));
   vUv = vec2(c.x, 1.0-c.y);
+  if (uPlanar > 0.5) {
+    vec2 pp = uPts[gl_VertexID];
+    float dep = max(uDepths[gl_VertexID], 0.05);
+    float zn2 = (dep*uProj.z+uProj.w)/dep;
+    // w=العمق الحقيقي لكل زاوية: منظور وملمس وعمق صحيح على سطح اللوحة
+    gl_Position = vec4((pp.x/uScr.x*2.0-1.0)*dep, (1.0-pp.y/uScr.y*2.0)*dep, zn2*dep, dep);
+    return;
+  }
   vec2 px = uRect.xy + (c-0.5)*uRect.zw*vec2(1.0,-1.0);
   float zn = uZ*uProj.z+uProj.w; zn/=uZ;
   gl_Position = vec4(px.x/uScr.x*2.0-1.0, 1.0-px.y/uScr.y*2.0, zn, 1.0);
@@ -2369,7 +2491,7 @@ void main(){ vec4 t = texture(uT, vUv); o = t*uA; }`;
       sprProg = prog(SVS, SFS, '');
       U.m = uni(progMain, ['uCam', 'uR', 'uU', 'uF', 'uProj', 'uMirror', 'uLr', 'uLu', 'uLf', 'uLmin', 'uLinv', 'uToL', 'uLamp', 'uNL', 'uSh', 'uRef', 'uBox', 'uRes', 'uExp', 'uFog', 'uTime', 'uDay']);
       U.s = uni(progShadow, ['uLr', 'uLu', 'uLf', 'uLmin', 'uLinv']);
-      U.p = uni(sprProg, ['uRect', 'uZ', 'uScr', 'uProj', 'uT', 'uA']);
+      U.p = uni(sprProg, ['uRect', 'uZ', 'uScr', 'uProj', 'uT', 'uA', 'uPts[0]', 'uDepths[0]', 'uPlanar']);
       dummyTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, dummyTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([80, 80, 84, 0]));
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
       vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -2502,7 +2624,7 @@ void main(){ vec4 t = texture(uT, vUv); o = t*uA; }`;
     if (t.kind === 'bubble') return;
     const e = labelTex(t.kind === 'icon' ? 'icon' : 'text', t.text, t.color, t.bold, t.kind === 'icon' ? t.size * 1.0 : t.size);
     const sc = (t.kind === 'icon' ? t.size : t.size) / e.bk;
-    labels.push({ e: e, x: t.x, y: t.y, w: e.w * sc, h: e.h * sc, z: d, a: t.alpha === undefined ? 1 : t.alpha, base: base });
+    labels.push({ e: e, x: t.x, y: t.y, w: e.w * sc, h: e.h * sc, z: d, a: t.alpha === undefined ? 1 : t.alpha, base: base, pts: t.pts || null });
   };
 
   function bindCam(P, cam, W, H, mirror, tgtW, tgtH) {
@@ -2630,6 +2752,11 @@ void main(){ vec4 t = texture(uT, vUv); o = t*uA; }`;
       if (l.base !== base) continue;
       gl.bindTexture(gl.TEXTURE_2D, l.e.tex);
       gl.uniform4f(P.uRect, l.x, l.y, l.w, l.h);
+      gl.uniform1f(P.uPlanar, l.pts ? 1 : 0);
+      if (l.pts) {
+        gl.uniform2fv(P['uPts[0]'], new Float32Array([l.pts[2], l.pts[3], l.pts[0], l.pts[1]].flatMap((v) => [v.x, v.y])));
+        gl.uniform1fv(P['uDepths[0]'], new Float32Array([l.pts[2], l.pts[3], l.pts[0], l.pts[1]].map((v) => Math.max(0.05, v.d - 0.025))));
+      }
       gl.uniform1f(P.uZ, Math.max(0.31, l.z));
       gl.uniform1f(P.uA, l.a);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -2740,12 +2867,12 @@ function startGame(root, opts) {
   }
   // ---------- التعليم ----------
   const TUT = [
-    'الكمبيوتر على الترابيزة (الشمال) والكاشير جنبه 💻 · وانت واقف عند الكمبيوتر دوس «شغّل الكمبيوتر» وافتح تطبيق 🛒 المورد واطلب كرتونة',
+    'انت عند مكتب 🛠️ التطويرات والإدارة شرق البوابة · افتحه وافتح 🚚 المورد واطلب كرتونة (الكاشير POS كمبيوتر تاني غرب البوابة)',
     'تمام! المندوب جاي بالكرتونة · استنى 🚚',
     'روح عند الباب (تحت شمال) وخد الكرتونة',
     'شيل الكرتونة لرفها · وقف جنبه',
-    'ارجع للكاشير 💻 (الدايرة الزرقا) وافتح تطبيق 🏷️ الأسعار وغيّر سعر أي صنف',
-    'أول زبون جاي! استناه عند الكاشير · افتح 💻 الكمبيوتر وتطبيق 🧾 الكاشير POS ودوس طريقة الدفع اللي الزبون اختارها (لو دفع زيادة هتطلّع الباقي من الدرج)',
+    'ارجع لمكتب 🛠️ التطويرات والإدارة (الدايرة الزرقا) وافتح 🏷️ الأسعار وغيّر سعر أي صنف',
+    'أول زبون جاي! روح لكمبيوتر 🧾 الكاشير POS غرب البوابة · دوس كل منتج على السير عشان قارئ QR يقراه، وبعد آخر قطعة اختار الدفع وطلّع الباقي لو فيه',
   ];
   function tutSkip() { if (!g.tut) return; if (player.carry) { g.door[player.carry] = (g.door[player.carry] || 0) + (player.carryQty || 0); player.carry = null; player.carryQty = 0; } g.tut = null; meta.tutDone = true; saveMeta(); g.spawnIn = Math.min(g.spawnIn, 1.5); toast('تمام · كمّل يومك', 2200); }
   function tutTick() {
@@ -2764,7 +2891,7 @@ function startGame(root, opts) {
     const T = g.tut; if (!T || !ui.open) return '';
     if (T.step === 0) return ui.tab === 'order' ? '<div class="mm-tip">🎓 دوس + جنب أي صنف عشان تزوّد كرتونة، وبعدين دوس «اطلب 🚚» تحت</div>' : '<div class="mm-tip">🎓 افتح تطبيق 🛒 المورد</div>';
     if (T.step === 4) return ui.tab === 'price' ? '<div class="mm-tip">🎓 دوس + أو - جنب أي صنف</div>' : '<div class="mm-tip">🎓 افتح تطبيق 🏷️ الأسعار</div>';
-    if (T.step === 5) return ui.tab === 'pos' ? '<div class="mm-tip">🎓 دوس طريقة الدفع اللي الزبون اختارها</div>' : '<div class="mm-tip">🎓 افتح تطبيق 🧾 الكاشير POS</div>';
+    if (T.step === 5) return ui.tab === 'pos' ? '<div class="mm-tip">🎓 دوس كل منتج على السير عشان يتقرأ، وبعدين دوس طريقة الدفع</div>' : '<div class="mm-tip">🎓 اقفل الإدارة وروح لكمبيوتر 🧾 الكاشير POS</div>';
     return '<div class="mm-tip">🎓 ' + TUT[T.step] + ' · دوس «كمّل اليوم»</div>';
   }
 
@@ -2781,7 +2908,7 @@ function startGame(root, opts) {
   const look = { pitch: 0 };
   let ovMix = 1, handTap = 0, tapX = 0, tapY = 0;
   const angd = (a, b) => ((a - b + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
-  const player = { x: TILL_SPOT[0], z: TILL_SPOT[1], yaw: TILL_FACE, phase: 0, moving: false, carry: null, carryQty: 0, lock: null, still: 0, cool: 0 };
+  const player = { x: MGMT_SPOT[0], z: MGMT_SPOT[1], yaw: Math.PI, phase: 0, moving: false, carry: null, carryQty: 0, lock: null, still: 0, cool: 0 };
   let holdBay = -1, holdX0 = 0;   // الرف اللي في إيدك دلوقتي (فهرس الوحدة) ومكانه الأصلي
 
   function planEvent(day) {
@@ -2883,7 +3010,7 @@ function startGame(root, opts) {
     runMode = 'daily';
     const I = dailyInfo();
     goFullscreen();
-    actors = []; floats = []; queueSeq = 0; player.x = TILL_SPOT[0]; player.z = TILL_SPOT[1]; player.yaw = TILL_FACE; look.pitch = 0; player.carry = null;
+    actors = []; floats = []; queueSeq = 0; player.x = MGMT_SPOT[0]; player.z = MGMT_SPOT[1]; player.yaw = Math.PI; look.pitch = 0; player.carry = null;
     g = fresh(I.day, I.cash, {}); g.tut = null;
     g.goal = { type: 'profit', target: I.target, reward: 0, done: false, failed: false };
     g.evPlan = { type: I.ev, at: CONFIG.daySeconds * 0.5, fired: false };
@@ -2922,7 +3049,7 @@ function startGame(root, opts) {
   function startSandbox() {
     runMode = 'sandbox'; sbAngry = 0;
     goFullscreen();
-    actors = []; floats = []; queueSeq = 0; player.x = TILL_SPOT[0]; player.z = TILL_SPOT[1]; player.yaw = TILL_FACE; look.pitch = 0; player.carry = null;
+    actors = []; floats = []; queueSeq = 0; player.x = MGMT_SPOT[0]; player.z = MGMT_SPOT[1]; player.yaw = Math.PI; look.pitch = 0; player.carry = null;
     g = fresh(3, 99999, {}); g.tut = null; g.goal = null; g.evPlan = null;
     unlocked().forEach((it) => { g.store[it.id] = 24; });
     hidePanel(); panel.classList.remove('menu'); closeShop(); paused = false;
@@ -2963,14 +3090,14 @@ function startGame(root, opts) {
       '<div class="mm-list">' +
       '<span>👆 اسحب بصباعك الشمال تتحرك</span>' +
       '<span>👀 اسحب بصباعك اليمين تبص حواليك</span>' +
-      '<span>💻 روح للكمبيوتر · اطلب بضاعة من المورد بفلوسك وظبّط الأسعار</span>' +
+      '<span>🛠️ كمبيوتر التطويرات والإدارة شرق البوابة · المورد والأسعار والأونلاين والترقيات</span>' +
       '<span>📦 رف فضي؟ هات كرتونة من المخزن أو من الباب</span>' +
-      '<span>🧾 استنى الزبون عند الكاشير واقبضه من تطبيق الكاشير POS على 💻 الكمبيوتر</span>' +
+      '<span>🧾 كمبيوتر الكاشير POS غرب البوابة · دوس كل منتج عشان قارئ QR يقراه وبعدين اقبض</span>' +
       '<span>💸 غالي = زباين تمشي · رخيص = ربح أقل</span>' +
       '<span>🎯 كل يوم له هدف · لو حققته بتاخد مكافأة</span>' +
       '<span>🧮 آخر اليوم: إيجار وكهربا ومرتبات وصافي ربحك</span>' +
       '<span>🕛 اليوم من ١٢ لـ ٩ · وبيخلص لما آخر زبون يمشي</span>' +
-      '<span>🛵 طلبات أونلاين من الكمبيوتر · اجمعها من الرفوف وسلّمها للمندوب</span>' +
+      '<span>🛵 طلبات أونلاين من كمبيوتر الإدارة · اجمعها من الرفوف وسلّمها للمندوب</span>' +
       '<span>⭐ سمعتك و🌦️ الطقس والمواسم والمنافس بيغيّروا الزباين والطلب</span>' +
       '<span>🧹 نضّف البقع وراجع صلاحية البضاعة · و🎨 خصّص محلك</span>' +
       '<span>😡 ٥ زباين زعلانين = المحل يقفل</span>' +
@@ -3051,14 +3178,14 @@ function startGame(root, opts) {
     runMode = 'story';
     goFullscreen();
     clearSave();
-    actors = []; floats = []; queueSeq = 0; player.x = TILL_SPOT[0]; player.z = TILL_SPOT[1]; player.yaw = TILL_FACE; look.pitch = 0; player.carry = null;
+    actors = []; floats = []; queueSeq = 0; player.x = MGMT_SPOT[0]; player.z = MGMT_SPOT[1]; player.yaw = Math.PI; look.pitch = 0; player.carry = null;
     g = fresh(1, E.startCash, {}); g.evPlan = null; hidePanel(); panel.classList.remove('menu'); closeShop(); paused = false;
     if (!meta.tutDone) { g.tut = { step: 0, ordered: false, placed: false, priced: false, sold: false }; }
   }
   function continueRun(sd) {
     runMode = 'story';
     goFullscreen();
-    actors = []; floats = []; queueSeq = 0; player.x = TILL_SPOT[0]; player.z = TILL_SPOT[1]; player.yaw = TILL_FACE; look.pitch = 0; player.carry = null;
+    actors = []; floats = []; queueSeq = 0; player.x = MGMT_SPOT[0]; player.z = MGMT_SPOT[1]; player.yaw = Math.PI; look.pitch = 0; player.carry = null;
     g = fresh(sd.day, sd.coins, sd.up);
     if (sd.v2) { g.v2 = sd.v2; ensureV2(g); }
     if (sd.sl) Object.assign(g.staffLv, sd.sl);
@@ -3082,7 +3209,7 @@ function startGame(root, opts) {
     endDay(true);
   }
   function nextDay() {
-    actors = []; queueSeq = 0; player.carry = null; player.x = TILL_SPOT[0]; player.z = TILL_SPOT[1]; player.yaw = TILL_FACE; look.pitch = 0;
+    actors = []; queueSeq = 0; player.carry = null; player.x = MGMT_SPOT[0]; player.z = MGMT_SPOT[1]; player.yaw = Math.PI; look.pitch = 0;
     const old = g;
     g = fresh(old.day + 1, old.coins, old.up);
     g.shelves = old.shelves; g.prices = old.prices; g.store = old.store; g.door = old.door; g.staff = old.staff; g.staffLv = old.staffLv; g.bays = old.bays; g.slots = old.slots; g.listed = old.listed; g.bpos = old.bpos; g.room = old.room; g.pos = old.pos; g.evPlan = planEvent(g.day);
@@ -3120,7 +3247,7 @@ function startGame(root, opts) {
     }).join('');
   }
   // ---------- المورد / الأسعار / الحساب ----------
-  const ui = { open: false, mode: 'day', tab: 'order', flash: null, sub: 'order', pick: -1 };
+  const ui = { open: false, mode: 'day', tab: 'order', flash: null, sub: 'order', pick: -1, station: 'mgmt' };
   const sp = box.querySelector('#mm-sp');
   const pbtn = box.querySelector('#mm-pb');
   const abtn = box.querySelector('#mm-act');
@@ -3232,7 +3359,7 @@ function startGame(root, opts) {
     if (!lines.length) return null;
     const goods = lines.reduce((s, l) => s + priceOf(l.id) * l.qty, 0), fee = 8 + lines.length * 2;
     const o = { id: v.onlineSeq++, st: 'pending', left: v.weather === 'rain' ? 135 : 120, payout: Math.round(goods * 1.22) + fee, fee: fee, lines: lines };
-    v.online.push(o); snd('ding', 0.8); toast('🛵 طلب أونلاين جديد · افتح الكمبيوتر واقبله قبل الوقت', 3600);
+    v.online.push(o); snd('ding', 0.8); toast('🛵 طلب أونلاين جديد · افتح كمبيوتر الإدارة واقبله قبل الوقت', 3600);
     return o;
   }
   function v2ReturnOnline(o) {
@@ -3290,11 +3417,11 @@ function startGame(root, opts) {
     const v = ensureV2(g);
     // الشارع بيتحرك حتى في القوائم، وبعدد ثابت صغير
     if (!v2Cars.length) {
-      v2Cars = [0, 1, 2, 3].map((i) => ({ x: -34 + i * 18, z: i % 2 ? Z1 + 7.6 : Z1 + 4.6, dir: i % 2 ? -1 : 1, sp: 6 + i * 1.3, col: ['#d1495b', '#2a9d8f', '#e9a23b', '#4f6bed'][i] }));
-      v2Walkers = [0, 1, 2, 3, 4].map((i) => ({ x: LX0 - 2.1 - (i % 2) * 1.1, z: -2 + i * 3.2, dir: i % 2 ? -1 : 1, sp: 1.1 + i * 0.12, ph: i * 1.7, seed: 20 + i }));
+      v2Cars = [0, 1, 2, 3].map((i) => ({ x: [-13,-3,7,17][i], z: i % 2 ? Z0 - 7.0 : Z0 - 4.15, dir: i % 2 ? -1 : 1, sp: 5.2 + i * 0.8, col: ['#d1495b', '#2a9d8f', '#e9a23b', '#4f6bed'][i] }));
+      v2Walkers = [0, 1, 2, 3, 4, 5].map((i) => ({ x: [-11,-5.5,3.8,9.5,-2,14][i], z: i % 3 === 2 ? Z0 - 9.35 : Z0 - 1.65 - (i % 2) * 0.55, dir: i % 2 ? -1 : 1, sp: 1.05 + (i % 3) * 0.18, ph: i * 1.7, seed: 20 + i }));
     }
-    v2Cars.forEach((c) => { c.x += c.dir * c.sp * dt * (v.weather === 'rain' ? 0.72 : 1); if (c.x > 42) c.x = -42; if (c.x < -42) c.x = 42; });
-    v2Walkers.forEach((p) => { p.z += p.dir * p.sp * dt; p.ph += dt * 6; if (p.z > 13) p.dir = -1; if (p.z < -5) p.dir = 1; });
+    v2Cars.forEach((c) => { c.x += c.dir * c.sp * dt * (v.weather === 'rain' ? 0.72 : 1); if (c.x > 30) c.x = -30; if (c.x < -30) c.x = 30; });
+    v2Walkers.forEach((p) => { p.x += p.dir * p.sp * dt; p.ph += dt * 6; if (p.x > 19) p.dir = -1; if (p.x < -19) p.dir = 1; });
     if (g.phase !== 'playing' || g.tut) return;
     unlocked().forEach((it) => {
       const now = g.shelves[it.id].stock, prev = v.prevStock[it.id] == null ? now : v.prevStock[it.id];
@@ -3345,7 +3472,7 @@ function startGame(root, opts) {
   function v2OnlineHTML() {
     const v = ensureV2(g);
     if (!v.online.length) return '<div class="mm-tip">🛵 مفيش طلبات دلوقتي · الطلبات بتيجي أثناء اليوم، وأكتر وقت المطر. اقبل الطلب، اجمع كل صنف من رفه، وبعدين سلّمه للمندوب عند الباب.</div><div class="mm-chip">اتسلّم قبل كده: <b>' + v.stats.onlineDone + '</b> · ضاع: <b>' + v.stats.onlineLost + '</b></div>';
-    return '<div class="mm-tip">الوقت بيقف وانت فاتح الكمبيوتر · المكسب شامل زيادة أونلاين ورسوم توصيل</div>' + v.online.map((o) => {
+    return '<div class="mm-tip">الوقت بيقف وانت فاتح كمبيوتر الإدارة · المكسب شامل زيادة أونلاين ورسوم توصيل</div>' + v.online.map((o) => {
       const lines = o.lines.map((l) => (l.got ? '✅ ' : '⬜ ') + ITEMS[IDX[l.id]].name + ' ×' + l.qty + ' (الرف ' + g.shelves[l.id].stock + ')').join(' · ');
       const act = o.st === 'pending' ? '<button class="mm-buy" data-v2online="accept:' + o.id + '">اقبل الطلب</button> <button class="mm-btn2" data-v2online="reject:' + o.id + '">رفض</button>'
         : o.st === 'ready' ? '<b class="mm-pos">جاهز · سلّمه للمندوب عند الباب 🛵</b>' : '<b class="mm-mid2">شغال · روح للرفوف المعلّمة واجمع الأصناف</b>';
@@ -3415,7 +3542,7 @@ function startGame(root, opts) {
           const x = -9 + i * (18 / Math.max(1, n - 1)), y = 3.35 - Math.sin(i / Math.max(1, n - 1) * Math.PI) * 0.35;
           ball(x, y, Z0 + 1.0, 0.09, 0.12, 0.09, cols[i % cols.length], { seg: 6, rings: 3, emis: 0.7 });
         }
-        if (v.season !== 'normal') label3([0, 3.85, Z0 + 1.05], V2_SEASONS[v.season].ico + ' ' + V2_SEASONS[v.season].name, 0.34, '#ffffff');
+        if (v.season !== 'normal') { wbox(0, 3.82, Z0 + 0.08, 1.8, 0.34, 0.05, 0, '#173d5c', {}); label3([0, 3.82, Z0 + 0.112], V2_SEASONS[v.season].ico + ' ' + V2_SEASONS[v.season].name, 0.20, '#ffffff', { plane:true, yaw:0, w:1.65, h:0.29 }); }
       }
       const o = v.online.find((x) => x.st !== 'pending');
       if (o) {
@@ -3423,16 +3550,15 @@ function startGame(root, opts) {
         wbox(V2_RIDER[0] + 0.45, 0.82, V2_RIDER[1], 0.62, 0.5, 0.52, 0, '#2a9d8f', { grad: true });
         [[0.25], [1.25]].forEach((w) => ball(V2_RIDER[0] + w[0], 0.24, V2_RIDER[1] + 0.24, 0.24, 0.24, 0.08, '#111318', { seg: 10, rings: 4 }));
         drawPerson({ x: V2_RIDER[0], z: V2_RIDER[1], yaw: 0, scale: 1, phase: 0, moving: false, hop: 0, skin: '#c98a5f', shirt: '#12877a', pants: '#26324a', hair: '#1b1b1b', shoe: '#26262b', hairStyle: 'short', cap: '#ffd166', style: 'vest', apron: '#ffd166', mood: 'happy', t: clock, seed: 31, w: { wave: o.st === 'ready' ? 1 : 0 } });
-        label3([V2_RIDER[0], 2.25, V2_RIDER[1]], o.st === 'ready' ? '🛵 سلّم هنا' : '🛵 المندوب مستني', 0.22, '#ffffff');
         if (g.phase === 'playing' && !photoMode) {
           if (o.st === 'ready') pushRing(V2_RIDER[0], V2_RIDER[1], 0.65, 'rgba(255,209,102,.95)', 4);
           o.lines.filter((l) => !l.got).forEach((l) => { const s = slotOf(g, l.id); if (s >= 0) { const cp = bayP(s >> 1, ((s & 1) ? 0.3 : -0.3), 0.95); pushRing(cp[0], cp[1], 0.48, 'rgba(96,196,255,.95)', 4); } });
         }
       }
     }
-    if (ENV.cz !== 0 || ENV.ov) {
-      const carN = qLevel >= 3 ? 2 : v2Cars.length;
-      v2Cars.slice(0, carN).filter((c) => ENV.ov || zoneOf(c.x, c.z) === ENV.cz).forEach((c) => {
+    if (ENV.cz === 3 || ENV.ov) {
+      const carN = qLevel >= 3 ? 3 : v2Cars.length;
+      v2Cars.slice(0, carN).forEach((c) => {
         const yaw = c.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
         wbox(c.x, 0.48, c.z, 1.75, 0.62, 3.7, yaw, c.col, { grad: true });
         wbox(c.x - c.dir * 0.15, 1.02, c.z, 1.55, 0.58, 1.9, yaw, '#bfe0ea', { grad: true, alpha: 0.9 });
@@ -3440,12 +3566,12 @@ function startGame(root, opts) {
         wbox(c.x + c.dir * 1.88, 0.55, c.z - 0.55, 0.08, 0.16, 0.32, 0, '#fff3a6', { emis: 0.8 });
         wbox(c.x + c.dir * 1.88, 0.55, c.z + 0.55, 0.08, 0.16, 0.32, 0, '#fff3a6', { emis: 0.8 });
       });
-      v2Walkers.slice(0, qLevel >= 3 ? 3 : 5).filter((p) => ENV.ov || zoneOf(p.x, p.z) === ENV.cz).forEach((p, i) => drawPerson({
-        x: p.x, z: p.z, yaw: p.dir > 0 ? 0 : Math.PI, scale: 0.96 + (i % 3) * 0.04, phase: p.ph, moving: true, hop: 0,
+      v2Walkers.slice(0, qLevel >= 3 ? 4 : 6).forEach((p, i) => drawPerson({
+        x: p.x, z: p.z, yaw: p.dir > 0 ? Math.PI / 2 : -Math.PI / 2, scale: 0.96 + (i % 3) * 0.04, phase: p.ph, moving: true, hop: 0,
         skin: SKINS[i % SKINS.length], shirt: SHIRTS[(i * 3 + 2) % SHIRTS.length], pants: PANTS[i % PANTS.length], hair: HAIRS[i % HAIRS.length], shoe: SHOES[i % SHOES.length],
         hairStyle: i % 2 ? 'pony' : 'short', style: i % 2 ? 'hoodie' : 'tee', mood: 'ok', t: clock, seed: p.seed, w: { mv: 1 }, lod: qLevel >= 2 ? 1 : 0,
       }));
-      if (v.weather === 'rain') [[LX0 - 2.5, 6.5], [LX0 - 4, 10], [0, Z1 + 2], [8, Z1 + 2.2]].forEach((p) => shadowEllipse(p[0], p[1], 1.1, 0.55, 0.28));
+      if (v.weather === 'rain') [[-7, Z0-1.8], [5, Z0-4.5], [11, Z0-7], [-13, Z0-9.3]].forEach((p) => shadowEllipse(p[0], p[1], 1.1, 0.55, 0.28));
     }
   }
   function drawV2Rain() {
@@ -3651,35 +3777,36 @@ function startGame(root, opts) {
   const PAYN = { cash: ['كاش', '💵'], card: ['كارت', '💳'], wallet: ['محفظة', '📱'] };
   function checkoutHTML() {
     const T = g.till;
-    if (!T.cust && T.state !== 'done') return '<div class="mm-pnl"><div class="mm-pr sub"><span>🧾 شاشة الكاشير</span><b>فاضية</b></div><div class="mm-pr sub"><span style="opacity:.75">أول ما زبون يقف عند الكاشير هيظهر هنا وانت بتقبض منه</span></div></div>';
-    const lines = T.lines.map((l) => { const it2 = ITEMS[IDX[l.id]]; return '<div class="mm-pr"><span>' + it2.name + (l.q > 1 ? ' ×' + l.q : '') + '</span><b>' + (l.q * l.p) + ' ج</b></div>'; }).join('');
+    if (!T.cust && T.state !== 'done') return '<div class="mm-poswrap"><div class="mm-belt"><div class="mm-scanner"><div class="dev"></div><div><b>قارئ QR / باركود</b><br><small>جاهز · حط منتجات الزبون على السير</small></div></div><div class="mm-tip">السير فاضي · أول ما زبون يقف هتظهر كل قطعة لوحدها وتدوسها عشان تتقرأ.</div></div><div class="mm-receipt"><h3>ماركت مانيا</h3><div class="meta">نقطة بيع POS · كاشير ١</div><div style="text-align:center;padding:18px 0">لا توجد فاتورة مفتوحة</div><div class="mm-rtotal"><span>الإجمالي</span><span>0 ج</span></div></div></div>';
+    const units = T.units || [];
+    const products = units.map((u, i) => {
+      const it = ITEMS[IDX[u.id]];
+      return '<button class="mm-product' + (u.scanned ? ' done' : '') + (T.lastScan === i && T.beam > 0 ? ' flash' : '') + '" data-scan="' + i + '"' + (u.scanned || T.state !== 'scan' ? ' disabled' : '') + '>' + icoImg(u.id) + '<b>' + it.name + '</b><small>' + priceOf(u.id) + ' ج · قطعة ' + (i + 1) + '</small><span class="mm-qr"></span><small>' + (u.scanned ? 'اتسجلت في الفاتورة' : 'دوس للمسح') + '</small></button>';
+    }).join('');
+    const lines = T.lines.length ? T.lines.map((l) => { const it = ITEMS[IDX[l.id]]; return '<div class="mm-rrow"><span>' + it.name + '</span><span>×' + l.q + ' · ' + l.p + '</span><b>' + (l.q * l.p) + ' ج</b></div>'; }).join('') : '<div style="text-align:center;opacity:.65;padding:12px 0">لسه مفيش منتجات اتقرأت</div>';
     let mid = '';
-    if (T.state === 'scan') mid = '<div class="mm-pr sub"><span>⏳ بيتمسح… استنى الإجمالي</span></div>';
+    if (T.state === 'scan') mid = '<div class="mm-tip">🔴 دوس على كل منتج على السير · اتقرأ <b>' + T.scanI + '/' + units.length + '</b> · الدفع مقفول لحد آخر قطعة</div>';
     else if (T.state === 'pay') {
       const acc2 = g.pos.accept;
       const btns = CONFIG.pay.map((m) => '<button class="mm-pm' + (T.want === m ? ' want' : '') + '" data-pay="' + m + '"' + (acc2[m] ? '' : ' disabled') + (T.want === m ? '' : ' style="opacity:.55"') + '><span>' + PAYN[m][1] + '</span><b>' + PAYN[m][0] + '</b></button>').join('');
-      mid = '<div class="mm-tip">الزبون اختار <b>' + PAYN[T.want][1] + ' ' + PAYN[T.want][0] + '</b>' + (T.change > 0 ? ' · هيدفع ' + T.tender + ' ج' : '') + ' · دوس عليها</div>' +
-        (T.err > 0 ? '<div class="mm-tip" style="border-color:#ff9a86;background:rgba(229,56,59,.16)">غلط! الزبون عايز ' + PAYN[T.want][0] + ' ' + PAYN[T.want][1] + '</div>' : '') +
-        '<div class="mm-pms">' + btns + '</div>';
+      mid = '<div class="mm-tip">✓ كل المنتجات اتقرأت · الزبون اختار <b>' + PAYN[T.want][1] + ' ' + PAYN[T.want][0] + '</b>' + (T.change > 0 ? ' · هيدفع ' + T.tender + ' ج' : '') + '</div>' + (T.err > 0 ? '<div class="mm-tip" style="border-color:#ff9a86;background:rgba(229,56,59,.16)">غلط! الزبون عايز ' + PAYN[T.want][0] + '</div>' : '') + '<div class="mm-pms">' + btns + '</div>';
     } else if (T.state === 'change') {
       const chips = [1, 5, 10, 20, 50, 100].map((v) => '<button class="mm-pm" data-chg="' + v + '"><span>💵</span><b>+' + v + '</b></button>').join('');
-      const ok = T.given === T.change;
-      mid = '<div class="mm-pr sub"><span>الزبون دفع</span><b>' + T.tender + ' ج</b></div>' +
-        '<div class="mm-pr net"><span>الباقي المطلوب</span><b>' + T.change + ' ج</b></div>' +
-        '<div class="mm-pr"><span>اللي طلّعته</span><b style="color:' + (ok ? '#7ee787' : T.given > T.change ? '#ff9a86' : '#ffd166') + '">' + T.given + ' ج</b></div>' +
-        (T.err > 0 ? '<div class="mm-tip" style="border-color:#ff9a86;background:rgba(229,56,59,.16)">الباقي غلط! لازم ' + T.change + ' ج</div>' : '') +
-        '<div class="mm-pms"><button class="mm-pm" data-chg="clr"><span>↺</span><b>صفّر</b></button><button class="mm-pm" data-chg="all"><span>✔</span><b>' + T.change + ' كامل</b></button><button class="mm-pm want" data-chg="ok"><span>🤝</span><b>سلّم الباقي</b></button></div>' +
-        '<div class="mm-pms">' + chips + '</div>';
-    } else if (T.state === 'paying') mid = '<div class="mm-pr sub"><span>💸 جاري الدفع ' + (PAYN[T.method] ? PAYN[T.method][0] : '') + ' ' + (PAYN[T.method] ? PAYN[T.method][1] : '') + '…</span></div>';
-    else if (T.state === 'done') mid = '<div class="mm-pr sub"><span class="mm-pos">✓ تم الدفع · ' + (T.lastTotal || 0) + ' ج</span></div>';
-    return '<div class="mm-pnl"><div class="mm-pr sub"><span>🧾 الزبون على الكاشير</span><b>' + (T.state === 'done' ? '✓' : 'بيتحاسب') + '</b></div>' + lines +
-      '<div class="mm-pr net"><span>الإجمالي</span><b>' + T.total + ' ج</b></div>' + mid + '</div>';
+      mid = '<div class="mm-tip">المدفوع <b>' + T.tender + ' ج</b> · الباقي <b>' + T.change + ' ج</b> · طلّعت <b>' + T.given + ' ج</b></div><div class="mm-pms"><button class="mm-pm" data-chg="clr"><span>↺</span><b>صفّر</b></button><button class="mm-pm" data-chg="all"><span>✔</span><b>' + T.change + ' كامل</b></button><button class="mm-pm want" data-chg="ok"><span>🤝</span><b>سلّم الباقي</b></button></div><div class="mm-pms">' + chips + '</div>';
+    } else if (T.state === 'paying') mid = '<div class="mm-tip">💸 جاري الدفع ' + (PAYN[T.method] ? PAYN[T.method][0] + ' ' + PAYN[T.method][1] : '') + '…</div>';
+    else if (T.state === 'done') mid = '<div class="mm-tip">✓ تم الدفع وطباعة الفاتورة · ' + (T.lastTotal || 0) + ' ج</div>';
+    const paid = T.state === 'change' || T.state === 'paying' || T.state === 'done';
+    return '<div class="mm-poswrap"><section class="mm-belt"><div class="mm-scanner' + (T.beam > 0 ? ' beam' : '') + '"><div class="dev"></div><div><b>قارئ QR / باركود</b><br><small>' + (T.beam > 0 ? '🔴 بيقرأ الكود… بييب ✓' : T.state === 'scan' ? 'مستني تدوس منتج على السير' : 'القراءة خلصت') + '</small></div><b style="margin-right:auto">' + T.scanI + '/' + units.length + '</b></div><div class="mm-products">' + products + '</div></section>' +
+      '<section class="mm-receipt"><h3>' + v2Esc(ensureV2(g).custom.name || 'ماركت مانيا') + '</h3><div class="meta">فاتورة بيع · POS كاشير ١ · اليوم ' + g.day + '</div>' + lines +
+      '<div class="mm-rrow"><span>عدد القطع</span><span></span><b>' + T.scanI + '</b></div><div class="mm-rtotal"><span>الإجمالي</span><span>' + T.total + ' ج</span></div>' +
+      (paid && T.tender ? '<div class="mm-rrow"><span>المدفوع</span><span></span><b>' + T.tender + ' ج</b></div><div class="mm-rrow"><span>الباقي</span><span></span><b>' + T.change + ' ج</b></div>' : '') + mid + '</section></div>';
   }
   function posHTML() {
     const acc = g.pos.accept, st = g.payStat;
     const tog = CONFIG.pay.map((m) => '<button class="mm-pm' + (acc[m] ? ' on' : '') + '" data-pos="' + m + '"><span>' + PAYN[m][1] + '</span><b>' + PAYN[m][0] + '</b><small>' + (acc[m] ? 'شغّال ✓' : 'واقف') + '</small></button>').join('');
     const rows = CONFIG.pay.map((m) => '<div class="mm-pr"><span>' + PAYN[m][1] + ' ' + PAYN[m][0] + '</span><b>' + st[m].n + ' عملية · ' + st[m].s + ' ج</b></div>').join('');
     const last = (g.salesLog || []).slice(-5).reverse().map((x) => '<div class="mm-pr sub"><span>' + PAYN[x.m][1] + ' ' + PAYN[x.m][0] + ' · ' + x.n + ' قطعة</span><b class="mm-pos">+' + x.t + '</b></div>').join('');
+    if (g.till.cust || g.till.state === 'done') return checkoutHTML();
     return checkoutHTML() + '<div class="mm-tip">الزبون هو اللي بيختار يدفع إزاي من الطرق اللي انت مشغّلها · لازم تسيب طريقة واحدة على الأقل</div>' +
       '<div class="mm-pms">' + tog + '</div>' +
       '<div class="mm-acc"><div class="mm-pnl"><div class="mm-pr sub"><span>🧾 مبيعات اليوم على الكاشير</span><b class="mm-pos">+' + g.dayCoins + ' ج</b></div>' + rows + '</div>' +
@@ -3687,7 +3814,7 @@ function startGame(root, opts) {
   }
   function homeHTML(night) {
     const lowN = lowItems().length, upN = affordableCount();
-    const tiles = APPS.map((a) => {
+    const tiles = APPS.filter((a) => ui.station === 'pos' ? a.id === 'pos' : a.id !== 'pos').map((a) => {
       const lockd = a.night && !night;
       const bd = a.id === 'online' && ensureV2(g).online.length ? '<i>' + ensureV2(g).online.length + '</i>' : a.id === 'town' && ensureV2(g).dirt.length >= 3 ? '<i>!</i>' : a.id === 'order' && lowN && !cartCount() ? '<i>!</i>' : a.id === 'pos' && g.till && (g.till.state === 'pay' || g.till.state === 'change') ? '<i>!</i>' : (a.id === 'up' || a.id === 'expand') && upN && night ? '<i>' + upN + '</i>' : '';
       return '<button class="mm-app' + (lockd ? ' lk' : '') + '" ' + (lockd ? 'disabled' : 'data-tab="' + a.id + '"') + ' style="--c:' + a.col + '"><span class="ic">' + a.ico + bd + '</span><b>' + a.name + '</b>' + (lockd ? '<small>بعد قفل المحل</small>' : '') + '</button>';
@@ -3697,6 +3824,8 @@ function startGame(root, opts) {
   function renderShop(flash) {
     const night = ui.mode === 'night';
     if (flash) ui.flash = flash;
+    if (ui.station === 'pos') ui.tab = 'pos';
+    else if (ui.tab === 'pos') ui.tab = 'home';
     if (ui.tab !== 'home' && !APPS.some((a) => a.id === ui.tab && (!a.night || night))) ui.tab = 'home';
     const lowN = lowItems().length;
     const old = sp.querySelector('.mm-sp-body'); const sy = old ? old.scrollTop : 0;
@@ -3729,7 +3858,7 @@ function startGame(root, opts) {
       body = v2StyleHTML(); left = '<span style="opacity:.85">🎨 الاسم واليافطة والألوان والأرضية والديكور</span>';
     } else if (ui.tab === 'pos') {
       body = posHTML();
-      left = '<span style="opacity:.85">🧾 الزبون بيختار طريقة الدفع وانت بتقبض من هنا</span>';
+      left = '<span style="opacity:.85">🧾 دوس كل منتج للمسح · الدفع بعد آخر قطعة</span>';
     } else if (ui.tab === 'staff') {
       body = staffHTML();
       left = '<span>👷 مرتبات بكرة <b>' + wagesNow() + ' ج</b> · بتتخصم آخر اليوم</span>';
@@ -3738,12 +3867,12 @@ function startGame(root, opts) {
     }
     const app = APPS.find((a) => a.id === ui.tab);
     sp.innerHTML = '<div class="mm-sp-head"><div class="mm-tabs">' +
-      (ui.tab !== 'home' ? '<button class="mm-tab" data-tab="home" style="flex:0 0 auto;padding:7px 12px">🏠 سطح المكتب</button>' : '') +
-      '<span class="mm-apptitle">' + (app ? app.ico + ' ' + app.name : '💻 نظام ماركت مانيا') + '</span>' +
+      (ui.tab !== 'home' && ui.station !== 'pos' ? '<button class="mm-tab" data-tab="home" style="flex:0 0 auto;padding:7px 12px">🏠 سطح المكتب</button>' : '') +
+      '<span class="mm-apptitle">' + (app ? app.ico + ' ' + app.name : (ui.station === 'pos' ? '🧾 كمبيوتر الكاشير POS' : '🛠️ كمبيوتر التطويرات والإدارة')) + '</span>' +
       '</div><div class="mm-bank">🪙 ' + g.coins + '</div></div>' +
       '<div class="mm-sp-body">' + tutTip() + body + '</div>' +
       '<div class="mm-sp-foot"><div class="mm-foot-l">' + left + '</div>' +
-      '<button class="mm-btn" data-act="' + (night ? 'next' : 'close') + '">' + (night ? '▶ اليوم ' + (g.day + 1) : '⏻ اقفل الكمبيوتر') + '</button></div>';
+      '<button class="mm-btn" data-act="' + (night ? 'next' : 'close') + '">' + (night ? '▶ اليوم ' + (g.day + 1) : (ui.station === 'pos' ? '⏻ اقفل الكاشير' : '⏻ اقفل الإدارة')) + '</button></div>';
     sp.classList.add('on');
     const nb = sp.querySelector('.mm-sp-body'); if (nb) nb.scrollTop = sy;
   }
@@ -3761,6 +3890,7 @@ function startGame(root, opts) {
     if (b.hasAttribute('data-list')) { const id = b.getAttribute('data-list'), it = ITEMS[IDX[id]]; if (it && !g.listed[id] && g.coins >= it.list) { g.coins -= it.list; g.listed[id] = 1; snd('coin', 0.8); toast(it.name + ' اتضاف للكتالوج · حطه على رف من 🏪 تجهيز المحل', 2600); if (g.phase === 'dayEnd') writeSave(); renderShop(); } return; }
     if (b.hasAttribute('data-pos')) { const m = b.getAttribute('data-pos'); const acc = g.pos.accept; const onN = CONFIG.pay.filter((x) => acc[x]).length; if (acc[m] && onN <= 1) { toast('لازم طريقة دفع واحدة شغّالة على الأقل', 1800); return; } acc[m] = !acc[m]; snd('click', 0.5); if (g.phase === 'dayEnd') writeSave(); renderShop(); return; }
     if (b.hasAttribute('data-chg')) { changeAct(b.getAttribute('data-chg')); renderShop(); return; }
+    if (b.hasAttribute('data-scan')) { scanUnit(+b.getAttribute('data-scan')); renderShop(); return; }
     if (b.hasAttribute('data-pay')) { payWith(b.getAttribute('data-pay')); renderShop(); return; }
     if (b.hasAttribute('data-o')) { const id = b.getAttribute('data-o'); g.cart[id] = clamp((g.cart[id] || 0) + d, 0, maxOrder(id)); renderShop(); return; }
     if (b.hasAttribute('data-p')) { const id = b.getAttribute('data-p'); g.prices[id] = clamp(priceOf(id) + d, 1, Math.round(refOf(id) * E.priceMaxMul)); if (g.tut && g.tut.step === 4) g.tut.priced = true; if (g.phase === 'dayEnd') writeSave(); renderShop(); return; }
@@ -3776,14 +3906,20 @@ function startGame(root, opts) {
     else if (act === 'next') { nextDay(); }
     else if (act === 'close') { closeShop(); }
   });
-  function openShop(mode, tab) {
-    ui.open = true; ui.sub = 'order'; ui.cf = 'all'; ui.pick = -1; ui.mode = mode; ui.tab = tab || (mode === 'night' ? 'acc' : 'home'); ui.flash = null;
-    if (mode === 'day' && g.phase === 'playing') { player.x = TILL_SPOT[0]; player.z = TILL_SPOT[1]; player.yaw = TILL_FACE; look.pitch = 0; playerAtTill = true; nearPC = true; g.nearPC = true; }
+  function openShop(mode, tab, station) {
+    ui.station = mode === 'night' ? 'mgmt' : (station || (tab === 'pos' ? 'pos' : 'mgmt'));
+    ui.open = true; ui.sub = 'order'; ui.cf = 'all'; ui.pick = -1; ui.mode = mode;
+    ui.tab = ui.station === 'pos' ? 'pos' : (tab && tab !== 'pos' ? tab : (mode === 'night' ? 'acc' : 'home')); ui.flash = null;
+    if (mode === 'day' && g.phase === 'playing') {
+      if (ui.station === 'pos') { player.x = TILL_SPOT[0]; player.z = TILL_SPOT[1]; player.yaw = TILL_FACE; playerAtTill = true; }
+      else { player.x = MGMT_SPOT[0]; player.z = MGMT_SPOT[1]; player.yaw = Math.PI; playerAtTill = false; }
+      look.pitch = 0;
+    }
     stick = null; lookP = null;
     renderShop();
   }
   function closeShop() { ui.open = false; sp.classList.remove('on'); }
-  pbtn.addEventListener('click', () => { if (g.phase === 'playing' && !ui.open && !paused && nearPC) openShop('day', 'home'); });
+  pbtn.addEventListener('click', () => { if (g.phase === 'playing' && !ui.open && !paused && (nearPOS || nearMgmt)) openShop('day', nearPOS ? 'pos' : 'home', nearPOS ? 'pos' : 'mgmt'); });
   function toggleDoor(w) {
     const d = DS[w];
     if (d.want) {
@@ -3999,8 +4135,14 @@ function startGame(root, opts) {
     return false;
   }
   function walkable(x, z) {
+    if (z < Z0 + 0.6) {
+      // البوابة الشمالية مفتوحة فعلًا: ممرها بس عبر الحيطة، وبرة رصيف وشارع بحدود واضحة
+      if (z <= Z0 - 0.45) return x >= LX0 + 0.45 && x <= X1 - 0.45 && z >= Z0 - 8.25;
+      return Math.abs(x - GATE.x) < GATE.half - 0.32;
+    }
     if (x < LX0 + 0.55) return outWalk(x, z);
-    if (x > X1 - 0.55 || z < Z0 + 0.6 || z > Z1 - 0.55) return false;
+    if (x > X1 - 0.55 || z > Z1 - 0.55) return false;
+    if (Math.abs(x - MGMT_X) < MGMT_W / 2 + 0.06 + PR && Math.abs(z - MGMT_Z) < MGMT_D / 2 + 0.06 + PR) return false;
     if (bayBlock(x, z)) return false;
     if (Math.abs(x - TILL_X) < TILL_W / 2 + 0.06 + PR && Math.abs(z - TILL_Z) < TILL_D / 2 + 0.06 + PR) return false;
     if (lvl(g, 'till2') && Math.abs(x - TILL2_X) < TILL_W / 2 + 0.06 + PR && Math.abs(z - TILL2_Z) < TILL_D / 2 + 0.06 + PR) return false;
@@ -4034,7 +4176,7 @@ function startGame(root, opts) {
       const a = bayA(b), ax = Math.abs(Math.cos(a)) > 0.5, p = bayP(b, 0, 0.55);
       mark(p[0], p[1], ax ? 0.66 : 0.48, ax ? 0.48 : 0.66);
     }
-    mark(TILL_X, TILL_Z, TILL_W / 2, TILL_D / 2);
+    mark(TILL_X, TILL_Z, TILL_W / 2, TILL_D / 2); mark(MGMT_X, MGMT_Z, MGMT_W / 2, MGMT_D / 2);
     mark(TABLE[0], TABLE[1], 0.62, 0.48);
     mark(FRIDGE.fix[0], FRIDGE.fix[1], 0.9, 0.55);
     if (lvl(g, 'island')) mark(ISLAND.x, ISLAND.z, ISLAND.hw, ISLAND.hd);
@@ -4224,7 +4366,7 @@ function startGame(root, opts) {
   // ---------- الكاشير ----------
   function resetTill() {
     const T = g.till;
-    T.cust = null; T.state = 'idle'; T.lines = []; T.total = 0; T.scanI = 0; T.scanT = 0; T.method = null; T.t = 0; T.tender = 0; T.change = 0; T.given = 0;
+    T.cust = null; T.state = 'idle'; T.lines = []; T.units = []; T.total = 0; T.scanI = 0; T.scanT = 0; T.beam = 0; T.lastScan = -1; T.method = null; T.t = 0; T.tender = 0; T.change = 0; T.given = 0;
     T.led = 'green';
   }
   function takeItems(a) {
@@ -4284,7 +4426,7 @@ function startGame(root, opts) {
   }
   function payWith(method) {
     const T = g.till;
-    if (!T.cust || T.state !== 'pay' || !playerAtTill) return;
+    if (!T.cust || T.state !== 'pay' || !playerAtTill || !T.units || T.units.some((u) => !u.scanned)) return;
     if (T.want && method !== T.want) { T.err = 0.7; snd('angry', 0.35); toast('الزبون اختار ' + PAYN[T.want][0] + ' ' + PAYN[T.want][1], 1500); return; }
     if (method === 'cash' && T.change > 0) { T.state = 'change'; T.method = 'cash'; T.given = 0; T.t = 0; T.drawer = 1; handTap = 0.45; snd('click'); snd('cash'); T.led = 'green'; return; }
     T.state = 'paying'; T.method = method; T.t = 0; handTap = 0.45; snd('click'); snd(method === 'cash' ? 'cash' : method === 'card' ? 'card' : 'wallet'); snd('beep', 0.6);
@@ -4316,9 +4458,31 @@ function startGame(root, opts) {
     T.lastTotal = total;
     if (g.tut && g.tut.step === 5) g.tut.sold = true;
   }
+  function preparePayment() {
+    const T = g.till, c = T.cust; if (!c) return;
+    T.tender = T.total; T.change = 0; T.given = 0;
+    if (T.want === 'cash' && !g.tut && Math.random() < 0.7) {
+      const dn = [5, 10, 20, 50, 100, 200, 500]; let tn = T.total;
+      for (const d of dn) { const up = Math.ceil(T.total / d) * d; if (up > T.total && (up - T.total) <= 150 && Math.random() < 0.55) { tn = up; break; } }
+      if (tn === T.total) { const o = dn.find((d) => d > T.total); if (o && o - T.total <= 150) tn = o; }
+      if (tn > T.total) { T.tender = tn; T.change = tn - T.total; }
+    }
+    T.state = 'pay'; addFloat(c.x, 2.05, c.z, PAYN[T.want][1] + ' ' + PAYN[T.want][0], '#ffffff'); snd('beep', 0.55);
+  }
+  function scanUnit(i) {
+    const T = g.till, u = T.units && T.units[i];
+    if (!T.cust || T.state !== 'scan' || !playerAtTill || !u || u.scanned) return false;
+    u.scanned = true; T.scanI = T.units.filter((x) => x.scanned).length; T.lastScan = i;
+    T.flash = 0.38; T.beam = 0.55; handTap = 0.35; snd('beep');
+    const line = T.lines.find((l) => l.id === u.id);
+    if (line) line.q++; else T.lines.push({ id: u.id, q: 1, p: priceOf(u.id) });
+    T.total = T.lines.reduce((sum, l) => sum + l.q * l.p, 0);
+    if (T.units.every((x) => x.scanned)) preparePayment();
+    return true;
+  }
   function updateTill(dt) {
     const T = g.till;
-    T.flash = Math.max(0, T.flash - dt); T.err = Math.max(0, (T.err || 0) - dt);
+    T.flash = Math.max(0, T.flash - dt); T.beam = Math.max(0, (T.beam || 0) - dt); T.err = Math.max(0, (T.err || 0) - dt);
     T.drawer = Math.max(0, T.drawer - dt * 1.7);
     T.receipt = Math.max(0, T.receipt - dt * 0.45);
     if (T.cust && T.cust.state !== 'atCounter') { const keep = T.state; T.cust = null; if (keep !== 'done') resetTill(); }
@@ -4328,33 +4492,14 @@ function startGame(root, opts) {
       const c = actors.filter((a) => a.state === 'queue' && Math.hypot(a.x - SERVICE_SPOT[0], a.z - SERVICE_SPOT[1]) <= 0.5).sort((x, y) => x.qid - y.qid)[0];
       if (!c) return;
       if (Math.hypot(c.x - SERVICE_SPOT[0], c.z - SERVICE_SPOT[1]) > 0.5) return;
-      c.state = 'atCounter'; c.yaw = 0; T.cust = c; T.state = 'scan'; T.want = pickPay(c); T.err = 0; T.scanT = 0.35; T.lines = []; T.total = 0; T.scanI = 0; T.method = null;
+      c.state = 'atCounter'; c.yaw = 0; T.cust = c; T.state = 'scan'; T.want = pickPay(c); T.err = 0; T.scanT = 0; T.lines = []; T.units = (c.basket || []).flatMap((bb) => Array.from({ length: bb.qty }, () => ({ id: bb.id, scanned: false }))); T.total = 0; T.scanI = 0; T.beam = 0; T.lastScan = -1; T.method = null; if (!T.units.length) preparePayment();
       T.led = 'green';
       return;
     }
     if (!playerAtTill) return;
     const c = T.cust;
     if (T.state === 'scan') {
-      T.scanT -= dt;
-      if (T.scanT <= 0) {
-        const units = []; c.basket.forEach((bb) => { for (let u = 0; u < bb.qty; u++) units.push(bb.id); });
-        if (T.scanI < units.length) {
-          const uid = units[T.scanI];
-          T.scanI++; snd('beep');
-          const line = T.lines.find((l) => l.id === uid);
-          if (line) line.q++; else T.lines.push({ id: uid, q: 1, p: priceOf(uid) });
-          T.total = T.lines.reduce((s, l) => s + l.q * l.p, 0);
-          T.flash = 0.14; T.scanT = CONFIG.scanTimes[lvl(g, 'scan')] * (c.kind === 'elder' ? 1.6 : 1); c.hop = 0.25;
-        } else {
-          T.tender = T.total; T.change = 0; T.given = 0;
-          if (T.want === 'cash' && !g.tut && Math.random() < 0.7) {
-            const dn = [5, 10, 20, 50, 100, 200, 500]; let tn = T.total;
-            for (const d of dn) { const up = Math.ceil(T.total / d) * d; if (up > T.total && (up - T.total) <= 150 && Math.random() < 0.55) { tn = up; break; } }
-            if (tn === T.total) { const o = dn.find((d) => d > T.total); if (o && o - T.total <= 150) tn = o; }
-            if (tn > T.total) { T.tender = tn; T.change = tn - T.total; }
-          }
-          T.state = 'pay'; addFloat(c.x, 2.05, c.z, PAYN[T.want][1] + ' ' + PAYN[T.want][0], '#ffffff'); snd('beep', 0.4); }
-      }
+      // مفيش مسح تلقائي: اللاعب يدوس كل قطعة بنفسه في نظام POS
     } else if (T.state === 'change') {
       T.drawer = 1;
     } else if (T.state === 'paying') {
@@ -4590,7 +4735,7 @@ function startGame(root, opts) {
     }
   }
   // ---------- تحديث ----------
-  let playerAtTill = false, nearPC = false, stuckT = 0, lastPosSig = '';
+  let playerAtTill = false, nearPC = false, nearPOS = false, nearMgmt = false, stuckT = 0, lastPosSig = '';
   let aim = null;   // هدف التصويب الحالي (شيل/حط)
   function update(dt) {
     syncRoom();
@@ -4820,6 +4965,24 @@ function startGame(root, opts) {
   }
   function drawTexts() { for (const t of texts) drawOneText(t); }
   function drawOneText(t) {
+    if (t.pts) {
+      const q = t.pts, lw = t.localW || 100, lh = t.localH || 100;
+      ctx.save();
+      ctx.beginPath(); ctx.moveTo(q[0].x, q[0].y); ctx.lineTo(q[1].x, q[1].y); ctx.lineTo(q[3].x, q[3].y); ctx.lineTo(q[2].x, q[2].y); ctx.closePath(); ctx.clip();
+      const a = (q[1].x - q[0].x) / lw, b = (q[1].y - q[0].y) / lw;
+      const cc = (q[2].x - q[0].x) / lh, dd = (q[2].y - q[0].y) / lh;
+      ctx.setTransform(a * dpr, b * dpr, cc * dpr, dd * dpr, q[0].x * dpr, q[0].y * dpr);
+      ctx.globalAlpha = t.alpha;
+      if (t.kind === 'icon') drawIcon(ctx, t.text, lw / 2, lh / 2, 52);
+      else {
+        ctx.font = (t.bold ? '700 ' : '') + '100px ' + EMOJI_FONT;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 14; ctx.lineJoin = 'round';
+        ctx.strokeStyle = t.color === '#3a2a1c' ? 'rgba(255,246,230,.85)' : 'rgba(24,14,8,.55)';
+        ctx.strokeText(t.text, lw / 2, lh / 2); ctx.fillStyle = t.color; ctx.fillText(t.text, lw / 2, lh / 2);
+      }
+      ctx.restore(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1;
+      return;
+    }
     {
       if (t.kind === 'bubble') {
         const size = Math.max(20, Math.min(42, t.size));
@@ -4876,7 +5039,7 @@ function startGame(root, opts) {
   }
   function drawWorldScreen(q4, kind) {
     if (ENV.cz !== 0) return;
-    if (cam.p[2] - q4[0][2] <= 0) return;
+    if (kind === 'reg' ? cam.p[2] >= q4[0][2] : cam.p[2] <= q4[0][2]) return;
     const q = q4.map(projPt);
     if (q.some((p) => p.d <= NEAR)) return;
     const a = (q[1].x - q[0].x) / TSW, b = (q[1].y - q[0].y) / TSW;
@@ -4895,7 +5058,7 @@ function startGame(root, opts) {
       c.textAlign = 'center';
       c.fillStyle = '#3d545f'; c.font = '800 44px ' + EMOJI_FONT; c.fillText('💻', TSW / 2, 78);
       c.fillStyle = '#54707d'; c.font = '700 18px ' + EMOJI_FONT; c.fillText('ماركت مانيا', TSW / 2, 124);
-      c.fillStyle = '#3d545f'; c.font = '600 12px ' + EMOJI_FONT; c.fillText('الكمبيوتر مقفول · دوس «شغّل الكمبيوتر»', TSW / 2, 150);
+      c.fillStyle = '#3d545f'; c.font = '600 12px ' + EMOJI_FONT; c.fillText('التطويرات والإدارة', TSW / 2, 150);
     } else {
       bg.addColorStop(0, '#0f2a22'); bg.addColorStop(1, '#07140f');
       c.fillStyle = bg; c.fillRect(0, 0, TSW, TSH);
@@ -4920,7 +5083,7 @@ function startGame(root, opts) {
         c.textAlign = 'left'; c.fillStyle = '#ffffff'; c.font = '800 34px ' + EMOJI_FONT; c.fillText((T.state === 'done' ? (T.lastTotal || 0) : T.total) + ' ج', 12, 152);
         c.textAlign = 'center'; c.font = '700 14px ' + EMOJI_FONT;
         let st = '', col = '#9ff0cf';
-        if (T.state === 'scan') st = 'بيتمسح… ' + T.scanI;
+        if (T.state === 'scan') st = 'دوس المنتجات · ' + T.scanI + '/' + ((T.units || []).length);
         else if (T.state === 'pay') { st = 'الدفع: ' + PN[T.want || 'cash'][1] + ' ' + PN[T.want || 'cash'][0]; col = '#ffd166'; }
         else if (T.state === 'change') { st = 'دفع ' + T.tender + ' · الباقي ' + T.change + ' ج'; col = '#ffd166'; }
         else if (T.state === 'paying') st = 'جاري الدفع…';
@@ -5148,14 +5311,16 @@ function startGame(root, opts) {
     const tz = zoneOf(t.x, t.z), cz = ENV.cz;
     if (tz === cz || ENV.ov) return t;
     const dx = roomDX();
-    const wp = cz === 0 ? [LX0 + 0.3, 5.1] : cz === 1 ? (tz === 2 ? [dx, 3.9] : [LX0 - 0.3, 5.1]) : [dx, 3.2];
+    const wp = cz === 3 ? [0, Z0 - 0.7] : tz === 3 ? [0, Z0 + 0.8] : cz === 0 ? [LX0 + 0.3, 5.1] : cz === 1 ? (tz === 2 ? [dx, 3.9] : [LX0 - 0.3, 5.1]) : [dx, 3.2];
     return { x: wp[0], z: wp[1], icon: t.icon };
   }
   function guideTarget0() {
     if (g.phase !== 'playing') return null;
     if (g.tut) {
       const st = g.tut.step;
-      if (st === 0 || st === 1 || st === 4) return null;
+      if (st === 0 || st === 4) return { x: MGMT_SPOT[0], z: MGMT_SPOT[1], icon: 'till' };
+      if (st === 1) return null;
+      if (st === 5 && !playerAtTill) return { x: TILL_SPOT[0], z: TILL_SPOT[1], icon: 'till' };
       if (st === 2 && !player.carry) {
         for (let i = 0; i < NS; i++) { const q = slotItem(g, i); if (q && g.door[q.id] > 0) return { x: doorS(i), z: 5.0, icon: q.id }; }
         return { x: -3.0, z: 5.0, icon: 'till' };
@@ -5347,7 +5512,7 @@ function startGame(root, opts) {
       if (aim) pushRing(aim.x, aim.z, 0.4, 'rgba(61,220,132,' + (0.5 + 0.4 * Math.sin(clock * 7)).toFixed(2) + ')', 4);
       if (holdBay >= 0) pushRing(holdTargetX(), bayZ(holdBay) + 0.55, 0.52, holdSpotFree(holdTargetX()) && nearRow() ? 'rgba(61,220,132,.95)' : 'rgba(229,56,59,.95)', 5);
       const waiting = actors.some((a) => a.state === 'queue' || a.state === 'atCounter');
-      if (!nearPC && !ui.open && ((g.tut && (g.tut.step === 0 || g.tut.step === 4)) || (lowItems().length > 0 && !g.orders.length && !g.courier && !g.tut))) pushRing(TILL_SPOT[0], TILL_SPOT[1], 0.62, 'rgba(120,200,255,' + (0.5 + 0.4 * Math.sin(clock * 5)).toFixed(2) + ')', 4);
+      if (!nearPC && !ui.open && ((g.tut && (g.tut.step === 0 || g.tut.step === 4)) || (lowItems().length > 0 && !g.orders.length && !g.courier && !g.tut))) pushRing(MGMT_SPOT[0], MGMT_SPOT[1], 0.62, 'rgba(120,200,255,' + (0.5 + 0.4 * Math.sin(clock * 5)).toFixed(2) + ')', 4);
       if (waiting && !playerAtTill) pushRing(SERVICE_SPOT[0], SERVICE_SPOT[1], 0.56, 'rgba(255,209,102,' + (0.45 + 0.35 * Math.sin(clock * 5)).toFixed(2) + ')', 3.5);
     }
     if (lvl(g, 'till2') && g.staff.cashier) drawPerson({
@@ -5472,10 +5637,10 @@ function startGame(root, opts) {
     $('mm-angry').textContent = runMode === 'sandbox' ? '😡 ' + sbAngry + ' · حر' : '😡 ' + Math.min(g.walkouts, CONFIG.maxWalkouts) + '/' + CONFIG.maxWalkouts;
     updateClock();
     {
-      nearPC = g.phase === 'playing' && Math.hypot(player.x - TILL_SPOT[0], player.z - TILL_SPOT[1]) < 1.3; g.nearPC = nearPC;
-      const show = g.phase === 'playing' && !ui.open && !paused && nearPC;
+      nearPOS = g.phase === 'playing' && Math.hypot(player.x - TILL_SPOT[0], player.z - TILL_SPOT[1]) < 1.25; nearMgmt = g.phase === 'playing' && Math.hypot(player.x - MGMT_SPOT[0], player.z - MGMT_SPOT[1]) < 1.25; nearPC = nearMgmt; g.nearPC = nearPC;
+      const show = g.phase === 'playing' && !ui.open && !paused && (nearPOS || nearMgmt);
       const warn = (lowItems().length > 0 && !g.orders.length && !g.courier && !g.tut) || (!!g.tut && (g.tut.step === 0 || g.tut.step === 4)) || (g.till && (g.till.state === 'pay' || g.till.state === 'change'));
-      const lab = show ? '💻 شغّل الكمبيوتر' : '';
+      const lab = show ? (nearPOS ? '🧾 افتح كمبيوتر الكاشير POS' : '🛠️ افتح التطويرات والإدارة') : '';
       if (pbtn.dataset.w !== (warn ? '1' : '0')) { pbtn.dataset.w = warn ? '1' : '0'; pbtn.classList.toggle('warn', warn); }
       if (pbtn.dataset.l !== lab) { pbtn.dataset.l = lab; pbtn.innerHTML = lab; pbtn.style.display = show ? 'block' : 'none'; }
     }
@@ -5495,17 +5660,17 @@ function startGame(root, opts) {
       else if (g.closing) hint = '🔒 قفلنا الساعة ٩ · خلّص آخر الزباين الأول';
       else if (actors.some((a) => a.state === 'flee')) hint = '🚨 حرامي هارب بالبضاعة · اجري وراه وقرّب منه!';
       else if (g.ev && g.ev.type === 'fridge' && !g.ev.done) hint = g.ev.fixing ? '🔧 بتصلّح التلاجة… ' + Math.round(100 * g.ev.fix / CONFIG.events.fridgeFix) + '%' : '🧊 التلاجة عطلانة · روح جنبها (الحيطة الشمال ورا) وقف ٣ ثواني';
-      else if (T.state === 'pay') hint = 'الزبون اختار ' + PAYN[T.want || 'cash'][0] + ' ' + PAYN[T.want || 'cash'][1] + ' · افتح 💻 الكمبيوتر واقبضه من تطبيق 🧾 الكاشير POS';
-      else if (T.state === 'change') hint = 'الزبون دفع ' + T.tender + ' ج · طلّع الباقي ' + T.change + ' ج من الدرج (افتح 💻 الكمبيوتر)';
-      else if (T.state === 'scan') hint = 'بيتمسح… استنى الإجمالي';
+      else if (T.state === 'pay') hint = 'الزبون اختار ' + PAYN[T.want || 'cash'][0] + ' ' + PAYN[T.want || 'cash'][1] + ' · افتح 🧾 كمبيوتر الكاشير POS واقبضه';
+      else if (T.state === 'change') hint = 'الزبون دفع ' + T.tender + ' ج · طلّع الباقي ' + T.change + ' ج من الدرج (افتح 🧾 كمبيوتر الكاشير)';
+      else if (T.state === 'scan') hint = 'افتح 🧾 الكاشير ودوس كل منتج على السير عشان قارئ QR يقراه';
       else if (ensureV2(g).online.some((o) => o.st === 'ready')) hint = '🛵 الطلب الأونلاين جاهز · سلّمه للمندوب عند الباب';
       else if (ensureV2(g).online.some((o) => o.st === 'active')) hint = '🛵 اجمع أصناف الطلب من الرفوف المعلّمة بالأزرق';
-      else if (ensureV2(g).online.some((o) => o.st === 'pending')) hint = '🛵 فيه طلب أونلاين مستني في الكمبيوتر';
+      else if (ensureV2(g).online.some((o) => o.st === 'pending')) hint = '🛵 فيه طلب أونلاين مستني في كمبيوتر الإدارة';
       else if (actors.some((a) => a.state === 'queue' || a.state === 'atCounter') && !playerAtTill) hint = 'فيه زبون مستني على الكاشير';
       else if (holdBay >= 0) hint = 'شايل رف · امشي للمكان الجديد وبعدين دوس «حط الرف هنا»';
       else if (player.carry) hint = 'شايل كرتونة ' + ITEMS[IDX[player.carry]].name + ' (' + player.carryQty + ') · وديها لرفها';
       else if (unlocked().some((it) => g.shelves[it.id].stock === 0 && (g.store[it.id] > 0 || g.door[it.id] > 0))) hint = 'فيه رف فضي · هات كرتونته من المخزن أو الباب';
-      else if (unlocked().some((it) => g.shelves[it.id].stock === 0)) hint = 'رف فضي ومفيش بضاعة · روح للكاشير 💻 واطلب من تطبيق المورد 🚚';
+      else if (unlocked().some((it) => g.shelves[it.id].stock === 0)) hint = 'رف فضي ومفيش بضاعة · روح لمكتب الإدارة 🛠️ واطلب من المورد 🚚';
       else if (unlocked().some((it) => g.door[it.id] > 0)) hint = 'وصلت طلبية عند الباب 🚚 · فكّها على الرفوف';
       else hint = 'الزباين بياخدوا حاجتهم لوحدهم · استناهم على الكاشير';
     }
@@ -5580,7 +5745,7 @@ function startGame(root, opts) {
     look: function (y, p) { if (y != null) player.yaw = y; if (p != null) look.pitch = p; }, view: function () { return { yaw: player.yaw, pitch: look.pitch, x: player.x, z: player.z, closing: g.closing, failing: g.failing, n: actors.length, ov: ovMix, cm: camMix }; },
     step: function (n) { for (let i = 0; i < n; i++) update(1 / 30); },
     ach: function () { return meta.ach; }, unlockAch: unlockAch, startSandbox: startSandbox, startDaily: startDaily, dailyInfo: dailyInfo, dailyIntro: dailyIntro, showAch: showAch, sbTools: sbTools, mode: function () { return runMode; }, showStart: showStart,
-        pay: payWith, atTill: function () { return playerAtTill; }, cam: function () { return camMix; }, aimf: function () { return aim; },
+        pay: payWith, scanUnit: scanUnit, atTill: function () { return playerAtTill; }, cam: function () { return camMix; }, aimf: function () { return aim; },
     tick: function (n) { try { fdt = 1 / 60; for (let i = 0; i < (n || 1); i++) { update(1 / 60); draw(); } } catch (e) { try { window.__err = (e && e.stack ? e.stack.slice(0, 500) : String(e)); } catch (x) {} } },
     v2: function () { return ensureV2(g); }, v2MakeOnline: v2MakeOnline, v2OnlineAction: v2OnlineAction, v2Collect: v2Collect, v2Deliver: v2Deliver, v2AddDirt: v2AddDirt, v2Clean: v2Clean, v2SpawnMul: v2SpawnMul, v2DemandWeight: v2DemandWeight, v2StyleAction: v2StyleAction, v2EndDay: v2EndDay, v2SetupDay: function () { return v2SetupDay(g); }, v2Review: v2Review, v2Street: function () { return { cars: v2Cars, walkers: v2Walkers }; }, nextDay: nextDay, continueRun: continueRun, loadSave: loadSave, writeSave: writeSave, renderShop: renderShop,
     glr: GLR, DS: DS, toggleDoor: toggleDoor, aimf2: function () { return aim; }, dbg: function () { return { f: faces.length, bg: bgFaces.length, t: texts.length, W: W, H: H, focal: Math.round(cam.focal), px: Math.round(cam.px), py: Math.round(cam.py), phase: g.phase }; },

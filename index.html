@@ -323,7 +323,14 @@ const TILL_X = -11.25 * SC, TILL_Z = -25 * SC, TILL_W = 3.8, TILL_D = 1.0, TILL_
 const tillW = (lx, lz) => { const c = Math.cos(TILL_ROT), sn = Math.sin(TILL_ROT); return [TILL_X + lx * c + lz * sn, TILL_Z - lx * sn + lz * c]; };
 const TILL_SPOT = tillW(0.05, 1.0);
 const SERVICE_SPOT = tillW(0.3, -0.87);
-const QUEUE_SPOTS = [tillW(0.3, -0.87), tillW(-0.65, -0.77), tillW(-1.6, -0.55), tillW(-2.5, -0.23)];
+const QUEUE_SPOTS = [
+  SERVICE_SPOT,
+  [SERVICE_SPOT[0], SERVICE_SPOT[1] + 1.05], [SERVICE_SPOT[0], SERVICE_SPOT[1] + 2.10],
+  [SERVICE_SPOT[0], SERVICE_SPOT[1] + 3.15], [SERVICE_SPOT[0], SERVICE_SPOT[1] + 4.20],
+  [SERVICE_SPOT[0], SERVICE_SPOT[1] + 5.25], [SERVICE_SPOT[0] + 1.00, SERVICE_SPOT[1] + 5.60],
+  [SERVICE_SPOT[0] + 2.00, SERVICE_SPOT[1] + 5.60], [SERVICE_SPOT[0] + 3.00, SERVICE_SPOT[1] + 5.60],
+  [SERVICE_SPOT[0] + 4.00, SERVICE_SPOT[1] + 5.60],
+];   // طابور مستقيم ورا الكاشير بمسافة متر تقريبًا؛ مفيش مكان أخير مشترك يكدّس الناس فوق بعض
 const TILL_R = 0.78;
 const TILL_FACE = TILL_ROT + Math.PI;
 const PICK_Z = Z1 - 0.9;   // منصة استلام الطلبيات على الحيطة الجنوبية   // الكاشير واقف ورا الكاونتر ووشه للجوّه (المحل)
@@ -841,7 +848,7 @@ document.addEventListener('visibilitychange', () => { if (!SND.ctx) return; try 
 // ---------- رسم شخص ----------
 // P.w = أوزان الحركة الناعمة (mv مشي، hold سلة، car كرتونة، off تسليم، ang غضب، wave تلويح) عشان مفيش حاجة تقفز فجأة
 function drawPerson(P) {
-  if (P.x != null && !ENV.ov && !window.__lineup && zoneOf(P.x, P.z) !== ENV.cz) return;
+  if (P.x != null && !window.__lineup && !zoneVisible(zoneOf(P.x, P.z))) return;
   const s = P.scale, yaw = P.yaw, t = P.t || 0, seed = P.seed || 0;
   const w = P.w || {};
   const mv = w.mv !== undefined ? w.mv : (P.moving ? 1 : 0);
@@ -1321,23 +1328,15 @@ const C_WALL = '#f4f2ec', C_WALL2 = '#eceadf', C_WAIN = '#d9d9d2', C_TRIM = '#c5
 const C_WOOD = '#b9824a', C_WOOD_D = '#8a5a2b', C_WOOD_L = '#d0a06a';
 const C_FLOOR_A = '#f7f5f0', C_FLOOR_B = '#ebe9e3', C_CONC_A = '#c3cad0', C_CONC_B = '#b6bec6';
 
-const TILL_YAW = 0.42;
-function tillQuad() {
-  const hw = 0.75, hh = 0.42, cy = 1.66, cz = TILL_Z - 0.02, tl2 = 0.07;
-  const c = Math.cos(TILL_YAW), s = Math.sin(TILL_YAW);
-  const R = (x, y, z) => [TILL_X + x * c + z * s, y, cz - x * s + z * c];
-  return [R(-hw, cy + hh, -tl2), R(hw, cy + hh, -tl2), R(hw, cy - hh, tl2), R(-hw, cy - hh, tl2)];
-}
-
 // إحداثيات عالمية صريحة: لا تحويل دوران حوالين الكاونتر يزوّح الأجهزة بعيدًا عنه.
 const PC_X = MGMT_X, REG_X = -4.45, BELT_X0 = -6.85, BELT_X1 = -5.35, SCAN_X = -5.02;
 function pcQuad() {
-  const zs = MGMT_Z - 0.035, xp = PC_X;
+  const zs = MGMT_Z - 0.052, xp = PC_X;
   return [[xp - 0.47, 1.76, zs], [xp + 0.47, 1.76, zs], [xp + 0.47, 1.20, zs], [xp - 0.47, 1.20, zs]];
 }
 function regQuad() {
   // الشاشة وشها للكاشير شمال الكاونتر؛ شمال الصورة من مكانه هو +x
-  const zs = TILL_Z + 0.18, xr = REG_X;
+  const zs = TILL_Z + 0.19, xr = REG_X;
   return [[xr + 0.47, 1.92, zs], [xr - 0.47, 1.92, zs], [xr - 0.47, 1.34, zs], [xr + 0.47, 1.34, zs]];
 }
 function drawManagement(g) {
@@ -1360,10 +1359,10 @@ function drawManagement(g) {
   box(x - 0.92, 1.34, z + 0.12, 0.05, 0.05, 0.012, 0, '#6fe3a0', { noedge: true, emis: 0.5 });
   box(x + 0.92, 1.03, z + 0.05, 0.34, 0.07, 0.42, 0.08, '#f2ead8', {});
   // لافتة على الحيطة نفسها، مش نص طاير
-  box(x, 2.48, Z0 + 0.055, 2.25, 0.48, 0.07, 0, '#173d5c', { grad: true });
-  label3([x, 2.48, Z0 + 0.098], 'التطويرات والإدارة', 0.29, '#ffffff', { plane: true, yaw: 0, w: 2.08, h: 0.40 });
-  box(x, 2.08, Z0 + 0.045, 1.55, 0.24, 0.05, 0, '#12877a', {});
-  label3([x, 2.08, Z0 + 0.078], 'كمبيوتر الإدارة', 0.16, '#ffffff', { plane: true, yaw: 0, w: 1.42, h: 0.20 });
+  box(x, 2.94, Z0 + 0.055, 2.25, 0.48, 0.07, 0, '#173d5c', { grad: true });
+  label3([x, 2.94, Z0 + 0.098], 'التطويرات والإدارة', 0.29, '#ffffff', { plane: true, yaw: 0, w: 2.08, h: 0.40 });
+  box(x, 2.60, Z0 + 0.045, 1.55, 0.20, 0.05, 0, '#12877a', {});
+  label3([x, 2.60, Z0 + 0.078], 'كمبيوتر الإدارة', 0.15, '#ffffff', { plane: true, yaw: 0, w: 1.42, h: 0.18 });
 }
 function drawTill(g) {
   const T = g.till, tx = TILL_X, tz = TILL_Z, fz = tz + TILL_D / 2, bz = tz - TILL_D / 2;
@@ -1431,7 +1430,7 @@ function drawTill(g) {
   box(tx, 2.66, tz, 1.85, 0.44, 0.07, 0, v2Theme(g).accent, { grad: true });
   label3([tx, 2.66, tz + 0.042], 'الكاشير POS', 0.27, '#ffffff', { plane: true, yaw: 0, w: 1.68, h: 0.37 });
   label3([tx, 2.66, tz - 0.042], 'الكاشير POS', 0.27, '#ffffff', { plane: true, yaw: Math.PI, w: 1.68, h: 0.37 });
-  for (let i = 1; i < QUEUE_SPOTS.length; i++) {
+  for (let i = 1; i < Math.min(6, QUEUE_SPOTS.length); i++) {
     const p = QUEUE_SPOTS[i];
     pushFace([[p[0] - 0.22, 0.014, p[1] - 0.1], [p[0] + 0.22, 0.014, p[1] - 0.1], [p[0] + 0.22, 0.014, p[1] + 0.1], [p[0] - 0.22, 0.014, p[1] + 0.1]], null, [255, 226, 150], [1, 1, 1], { alpha: 0.45 });
   }
@@ -1465,6 +1464,50 @@ const SG = 5.0;   // المسافة بين المحل والمخزن (شارع �
 const DS = { shop: { o: 0, want: false }, store: { o: 0, want: false } };
 const roomDX = () => LX0 - SG - 1.1;
 const zoneOf = (x, z) => (z < Z0 ? 3 : x >= LX0 ? 0 : (z < ROOM_D + 0.15 && x >= LX0 - SG - ROOM_W - 0.15 && x <= LX0 - SG + 0.15 ? 2 : 1));
+// المحل والشارع الشمالي منطقة بصرية واحدة حوالين الزجاج الحقيقي؛ الحيطان المعتمة نفسها
+// بتكتب عمق وبتحجب اللي وراها، فمش محتاجين نخفي الداخل أو الناس بالفلترة.
+const zoneVisible = (z) => ENV.ov || z === ENV.cz || ((ENV.cz === 0 || ENV.cz === 3) && (z === 0 || z === 3));
+const NORTH_WIN_Y = [0.42, 2.42];
+const northWindows = () => [[LX0 + 1, -3.2], [3.2, X1 - 1]];
+function northWallPieces() {
+  const wins = northWindows(), gL = GATE.x - GATE.half, gR = GATE.x + GATE.half;
+  const bounds = [LX0, wins[0][0], wins[0][1], gL, gR, wins[1][0], wins[1][1], X1]
+    .filter((x, i, a) => x >= LX0 && x <= X1 && a.indexOf(x) === i).sort((a, b) => a - b);
+  const out = [];
+  for (let i = 0; i < bounds.length - 1; i++) {
+    const a = bounds[i], b = bounds[i + 1]; if (b - a < 0.001) continue;
+    const mid = (a + b) / 2;
+    const kind = mid > gL && mid < gR ? 'gate' : wins.some((w) => mid > w[0] && mid < w[1]) ? 'window' : 'solid';
+    const n = Math.max(1, Math.ceil((b - a) / 0.8));   // قطع صغيرة: عمق Canvas painter يفضل مظبوط من الزوايا
+    for (let k = 0; k < n; k++) out.push({ a: a + (b - a) * k / n, b: a + (b - a) * (k + 1) / n, kind: kind });
+  }
+  return out;
+}
+function drawNorthGlass() {
+  const nz = [0, 0, -1], np = [0, 0, 1], z = Z0 - 0.04;
+  const pane = (a, b, y0, y1, zz) => {
+    // وجهين صريحين بدل normal واحد يتقص من ناحية؛ ألفا خفيفة والزجاج في مرور الشفافية بعد المعتم
+    pushFace([[b, y0, zz], [a, y0, zz], [a, y1, zz], [b, y1, zz]], nz, [190, 225, 238], [1, 1, 1], { alpha: 0.12, noedge: true });
+    pushFace([[a, y0, zz], [b, y0, zz], [b, y1, zz], [a, y1, zz]], np, [190, 225, 238], [1, 1, 1], { alpha: 0.10, noedge: true });
+  };
+  for (const [a, b] of northWindows()) {
+    const n = Math.max(2, Math.round((b - a) / 1.55));
+    for (let i = 0; i < n; i++) pane(a + (b - a) * i / n, a + (b - a) * (i + 1) / n, NORTH_WIN_Y[0], NORTH_WIN_Y[1], z);
+    for (let i = 0; i <= n; i++) box(a + (b - a) * i / n, (NORTH_WIN_Y[0] + NORTH_WIN_Y[1]) / 2, z, 0.075, NORTH_WIN_Y[1] - NORTH_WIN_Y[0] + 0.10, 0.13, 0, '#dfe5e8', { grad: true });
+    box((a + b) / 2, NORTH_WIN_Y[0] - 0.035, z, b - a + 0.12, 0.09, 0.16, 0, '#dfe5e8', { grad: true });
+    box((a + b) / 2, NORTH_WIN_Y[1] + 0.035, z, b - a + 0.12, 0.09, 0.16, 0, '#dfe5e8', { grad: true });
+    box((a + b) / 2, 1.42, z, b - a, 0.045, 0.10, 0, '#cfd8dc', { noedge: true });
+  }
+  // بابين زجاج منزلقين مفتوحين على الجناب، والفتحة اللي في النص هي ممر المشي نفسه
+  for (const [a, b] of [[GATE.x - GATE.half + 0.02, GATE.x - 1.55], [GATE.x + 1.55, GATE.x + GATE.half - 0.02]]) {
+    pane(a, b, 0.08, GATE.h - 0.08, Z0 + 0.02);
+    box(a + 0.035, GATE.h / 2, Z0 + 0.02, 0.07, GATE.h - 0.08, 0.09, 0, '#aeb7bf', { grad: true });
+    box(b - 0.035, GATE.h / 2, Z0 + 0.02, 0.07, GATE.h - 0.08, 0.09, 0, '#aeb7bf', { grad: true });
+    box((a + b) / 2, 0.10, Z0 + 0.02, b - a, 0.10, 0.09, 0, '#aeb7bf', {});
+    box((a + b) / 2, GATE.h - 0.10, Z0 + 0.02, b - a, 0.10, 0.09, 0, '#aeb7bf', {});
+    box((a + b) / 2, 1.12, Z0 + 0.02, b - a - 0.12, 0.055, 0.07, 0, '#c8d0d5', { noedge: true });
+  }
+}
 function drawOutsideBase(g, cz) {
   const L = LX0 - SG, R0 = L - ROOM_W, D = ROOM_D, H = ROOM_H, T = ROOM_T, dx = L - 1.1;
   const Q = (a, b, c, d, n, col, Lc, o) => pushFace([a, b, c, d], n, col, Lc, o || { noedge: true });
@@ -1646,15 +1689,14 @@ function drawNorthStreet(g) {
   Q([LX0-8,0.016,Z0-10.2],[X1+8,0.016,Z0-10.2],[X1+8,0.016,Z0-8.6],[LX0-8,0.016,Z0-8.6],up,[196,194,188]);
   for(let x=LX0-7;x<X1+7;x+=3) Q([x,0.022,Z0-5.72],[x+1.55,0.022,Z0-5.72],[x+1.55,0.022,Z0-5.58],[x,0.022,Z0-5.58],up,[245,220,130]);
   for(let i=0;i<7;i++){const z=Z0-3.15-i*0.78;Q([-1.55,0.023,z-0.38],[1.55,0.023,z-0.38],[1.55,0.023,z],[-1.55,0.023,z],up,[238,238,232]);}
-  // واجهة المحل الشمالية بفتحة البوابة الحقيقية نفسها
+  // واجهة المحل الشمالية: نفس فتحات الشبابيك والبوابة اللي في الحيطة الداخلية بالظبط،
+  // لا حيطة مصمتة ورا «زجاج» أزرق ولا سطح معتم. القطع المعتمة ديناميكية من الشارع فبتكتب عمق.
   const seg=(a,b,y0,y1,col)=>Q([b,y0,Z0-0.08],[a,y0,Z0-0.08],[a,y1,Z0-0.08],[b,y1,Z0-0.08],nz,col,{noedge:true,grad:true});
-  seg(LX0,GATE.x-GATE.half,0,WALL_H,[242,240,233]); seg(GATE.x+GATE.half,X1,0,WALL_H,[242,240,233]);
-  seg(GATE.x-GATE.half,GATE.x+GATE.half,GATE.h,WALL_H,[242,240,233]);
-  seg(LX0,X1,WALL_H-0.32,WALL_H,hex(v2Theme(g).accent));
-  for(const [a,b] of [[LX0+1,-3.2],[3.2,X1-1]]){
-    Q([b,0.45,Z0-0.11],[a,0.45,Z0-0.11],[a,2.55,Z0-0.11],[b,2.55,Z0-0.11],nz,[174,213,228],{noedge:true,alpha:0.9});
-    for(let x=a;x<b;x+=1.65) box(x,1.5,Z0-0.14,0.07,2.15,0.05,0,'#eef0ec',{noedge:true});
-    box((a+b)/2,2.62,Z0-0.14,b-a,0.09,0.06,0,'#eef0ec',{noedge:true});
+  for(const pc of northWallPieces()){
+    if(pc.kind==='gate') seg(pc.a,pc.b,GATE.h,WALL_H,[242,240,233]);
+    else if(pc.kind==='window'){ seg(pc.a,pc.b,0,NORTH_WIN_Y[0],[232,231,224]); seg(pc.a,pc.b,NORTH_WIN_Y[1],WALL_H,[242,240,233]); }
+    else seg(pc.a,pc.b,0,WALL_H,[242,240,233]);
+    seg(pc.a,pc.b,WALL_H-0.32,WALL_H,hex(v2Theme(g).accent));
   }
   box(GATE.x-GATE.half-0.1,GATE.h/2,Z0-0.12,0.2,GATE.h,0.22,0,'#aeb7bf',{grad:true});
   box(GATE.x+GATE.half+0.1,GATE.h/2,Z0-0.12,0.2,GATE.h,0.22,0,'#aeb7bf',{grad:true});
@@ -1682,9 +1724,9 @@ function drawEnvironment(g, carrying) {
   LX0 = X0 - ((g.room && g.room.w) || 0); BAYP = g.bpos || null;
   baseMode = true; drawOutsideBase(g, ENV.cz); baseMode = false;
   drawDoorLeaves();
-  if (ENV.cz === 3) { drawNorthStreet(g); return; }
-  if (ENV.cz !== 0) { drawOutsideDyn(g, ENV.cz, false); return; }
-  baseMode = true; drawNorthStreet(g); baseMode = false; // الشارع ورا الحيطة في ترتيب الأساس، فيبان من فتحة البوابة بس
+  if (ENV.cz !== 0 && ENV.cz !== 3) { drawOutsideDyn(g, ENV.cz, false); return; }
+  if (ENV.cz === 3) drawNorthStreet(g);   // من برة: الواجهة المعتمة ديناميكية بعمق، وبعدها الداخل كله ورا الفتحات
+  else { baseMode = true; drawNorthStreet(g); baseMode = false; }   // من جوه: الشارع أساس، والحيطة الشمالية الديناميكية تحجب غير الزجاج
   const LU = lightAt([0, 1, 0], 1);
   baseMode = true;
   const quadF = (p0, p1, p2, p3, n, col, L, o) => pushFace([p0, p1, p2, p3], n, col, L, o || {});
@@ -1740,23 +1782,26 @@ function drawEnvironment(g, carrying) {
   // مسار أحمر على الأرض من الباب للكاشير (زي خط الخريطة)
   quadF([LX0 + 0.2, 0.010, 5.02], [1.6, 0.010, 5.02], [1.6, 0.010, 5.18], [LX0 + 0.2, 0.010, 5.18], [0, 1, 0], hex(v2Theme(g).accent), [LW[0] * 0.92, LW[1] * 0.92, LW[2] * 0.92], { noedge: true, alpha: 0.5 });
 
-  // الحيطة اللي ورا (ورق حيطان مخطط) + وزرة + كورنيش
+  // الحيطة الشمالية الداخلية بنفس فتحات الواجهة. ديناميكية عمدًا: في WebGL بتكتب عمق
+  // وتحجب العربيات والناس غير من الزجاج، وفي Canvas قطعها الصغيرة بتتفرز مع باقي المشهد.
   const nBack = [0, 0, 1];
   const lb = lightAt(nBack, 1);
   const gL = GATE.x - GATE.half, gR = GATE.x + GATE.half;
-  for (let x = LX0; x < X1; x += 0.8) {
-    const xe = Math.min(X1, x + 0.8), k = ((x - LX0) / 0.8 | 0) & 1;
-    if (xe <= gL || x >= gR) quadF([x, 0, Z0], [xe, 0, Z0], [xe, WALL_H, Z0], [x, WALL_H, Z0], nBack, hex(k ? '#f6f4ee' : '#efede5'), lb, { grad: true, noedge: true });
-  }
-  quadF([gL, GATE.h, Z0], [gR, GATE.h, Z0], [gR, WALL_H, Z0], [gL, WALL_H, Z0], nBack, hex('#efede5'), lb, { grad: true, noedge: true });
-  quadF([gL, GATE.h - 0.12, Z0 + 0.012], [gR, GATE.h - 0.12, Z0 + 0.012], [gR, GATE.h, Z0 + 0.012], [gL, GATE.h, Z0 + 0.012], nBack, hex(v2Theme(g).accent), lb, { noedge: true });
-  [[LX0, gL], [gR, X1]].forEach(([a0, a1]) => {
-    quadF([a0, 0, Z0 + 0.01], [a1, 0, Z0 + 0.01], [a1, 0.95, Z0 + 0.01], [a0, 0.95, Z0 + 0.01], nBack, hex(C_WAIN), lb, { grad: true, noedge: true });
-    for (let y = 0.2; y < 0.95; y += 0.25) quadF([a0, y, Z0 + 0.012], [a1, y, Z0 + 0.012], [a1, y + 0.02, Z0 + 0.012], [a0, y + 0.02, Z0 + 0.012], nBack, [150, 150, 144], [lb[0], lb[1], lb[2]], { alpha: 0.3, noedge: true });
-    quadF([a0, 0.95, Z0 + 0.012], [a1, 0.95, Z0 + 0.012], [a1, 1.06, Z0 + 0.012], [a0, 1.06, Z0 + 0.012], nBack, hex(v2Theme(g).accent), lb, { noedge: true });
-    quadF([a0, 2.58, Z0 + 0.012], [a1, 2.58, Z0 + 0.012], [a1, 2.74, Z0 + 0.012], [a0, 2.74, Z0 + 0.012], nBack, hex(v2Theme(g).accent), lb, { noedge: true });
-    quadF([a0, 2.74, Z0 + 0.012], [a1, 2.74, Z0 + 0.012], [a1, 2.79, Z0 + 0.012], [a0, 2.79, Z0 + 0.012], nBack, hex('#f4f2ec'), lb, { noedge: true });
+  baseMode = false;
+  northWallPieces().forEach((pc, pi) => {
+    const wall = hex(pi & 1 ? '#f6f4ee' : '#efede5');
+    const segI = (y0, y1, col, zz, o) => quadF([pc.a, y0, zz == null ? Z0 : zz], [pc.b, y0, zz == null ? Z0 : zz], [pc.b, y1, zz == null ? Z0 : zz], [pc.a, y1, zz == null ? Z0 : zz], nBack, col, lb, o || { grad: true, noedge: true });
+    if (pc.kind === 'gate') segI(GATE.h, WALL_H, wall);
+    else if (pc.kind === 'window') { segI(0, NORTH_WIN_Y[0], wall); segI(NORTH_WIN_Y[1], WALL_H, wall); segI(0, NORTH_WIN_Y[0], hex(C_WAIN), Z0 + 0.01); }
+    else {
+      segI(0, WALL_H, wall); segI(0, 0.95, hex(C_WAIN), Z0 + 0.01);
+      for (let y = 0.2; y < 0.95; y += 0.25) segI(y, y + 0.02, [150, 150, 144], Z0 + 0.012, { alpha: 0.3, noedge: true });
+      segI(0.95, 1.06, hex(v2Theme(g).accent), Z0 + 0.012, { noedge: true });
+    }
+    if (pc.kind !== 'gate') { segI(2.58, 2.74, hex(v2Theme(g).accent), Z0 + 0.012, { noedge: true }); segI(2.74, 2.79, hex('#f4f2ec'), Z0 + 0.012, { noedge: true }); }
   });
+  quadF([gL, GATE.h - 0.12, Z0 + 0.012], [gR, GATE.h - 0.12, Z0 + 0.012], [gR, GATE.h, Z0 + 0.012], [gL, GATE.h, Z0 + 0.012], nBack, hex(v2Theme(g).accent), lb, { noedge: true });
+  baseMode = true;
   // حيطة الشمال فيها باب المحل
   const nL = [1, 0, 0], ll = lightAt(nL, 1);
   const DZ0 = 4.3, DZ1 = 5.9, DH = 2.35;
@@ -1941,6 +1986,7 @@ function drawEnvironment(g, carrying) {
     hang(18 * SC, 24 * SC, 'مجمدات', '#3f86b8');
     hang(36 * SC, 8 * SC, 'مشروبات', '#2e9e5b');
   }
+  drawNorthGlass();
   // ------- بوابة المدخل الشمالي -------
   {
     box(gL - 0.12, GATE.h / 2, Z0 + 0.1, 0.24, GATE.h, 0.26, 0, '#b9bfc4', { grad: true });
@@ -1958,8 +2004,6 @@ function drawEnvironment(g, carrying) {
       const szg = Math.min(0.44, ((gx1 - gx0) - 0.5) / rrg, (gy1 - gy0) - 0.26);
       label3([GATE.x, (gy0 + gy1) / 2, Z0 + 0.055], v2ShopName(g), szg, '#ffffff', { plane:true, yaw:0, w:3.85, h:0.48 });
     }
-    quadF([gL - 2.6, 0, Z0 - 0.02], [gL, 0, Z0 - 0.02], [gL, WALL_H, Z0 - 0.02], [gL - 2.6, WALL_H, Z0 - 0.02], nBack, hex('#efede5'), lb, { noedge: true });
-    quadF([gR, 0, Z0 - 0.02], [gR + 2.6, 0, Z0 - 0.02], [gR + 2.6, WALL_H, Z0 - 0.02], [gR, WALL_H, Z0 - 0.02], nBack, hex('#efede5'), lb, { noedge: true });
   }
 
   // ------- الكاشير -------
@@ -2258,6 +2302,7 @@ const GLR = (function () {
   let vboCap = 0, eboCap = 0;
   const labels = [];          // {tex,x,y,w,h,z,a,base}
   const texCache = new Map();
+  const screenTex = new Map();   // شاشتا الكمبيوتر: خامة ثابتة لكل شاشة، بتتحدث بس لما محتواها يتغير
   let shFbo = null, shTex = null, rfFbo = null, rfTex = null, rfDepth = null, rfW = 0, rfH = 0;
   const SH_W = 2048, SH_H = 1024;
   let sprProg = null, quadBuf = null, dummyTex = null;
@@ -2516,7 +2561,7 @@ void main(){ vec4 t = texture(uT, vUv); o = t*uA; }`;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       if (!contextListeners) {
         contextListeners = true;
-        cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); R.on = false; R.err = 'context lost'; texCache.clear(); labels.length = 0; rfFbo = rfTex = rfDepth = null; rfW = rfH = 0; vboCap = eboCap = 0; cv.style.display = 'none'; });
+        cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); R.on = false; R.err = 'context lost'; texCache.clear(); screenTex.clear(); labels.length = 0; rfFbo = rfTex = rfDepth = null; rfW = rfH = 0; vboCap = eboCap = 0; cv.style.display = 'none'; });
         cv.addEventListener('webglcontextrestored', () => { if (R.init(cv)) cv.style.display = 'block'; });
       }
       R.on = true; cv.style.display = 'block';
@@ -2625,6 +2670,23 @@ void main(){ vec4 t = texture(uT, vUv); o = t*uA; }`;
     const e = labelTex(t.kind === 'icon' ? 'icon' : 'text', t.text, t.color, t.bold, t.kind === 'icon' ? t.size * 1.0 : t.size);
     const sc = (t.kind === 'icon' ? t.size : t.size) / e.bk;
     labels.push({ e: e, x: t.x, y: t.y, w: e.w * sc, h: e.h * sc, z: d, a: t.alpha === undefined ? 1 : t.alpha, base: base, pts: t.pts || null });
+  };
+  // Canvas كامل كخامة على أربع زوايا حقيقية. نفس شيدر اللوحات: w هو عمق كل زاوية،
+  // فالمنظور والقصّ والاحتجاب بالعمق بيحصلون في كارت الشاشة، مش affine overlay فوق المشهد.
+  R.canvasPlane = function (key, canvas, pts, sig) {
+    let e = screenTex.get(key);
+    if (!e) { e = { tex: gl.createTexture(), sig: null }; screenTex.set(key, e); }
+    if (e.sig !== sig) {
+      const old = gl.getParameter(gl.ACTIVE_TEXTURE);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, e.tex);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.activeTexture(old); e.sig = sig;
+    }
+    labels.push({ e: e, x: 0, y: 0, w: 0, h: 0, z: pts.reduce((a, q) => a + q.d, 0) / 4, a: 1, base: false, pts: pts });
   };
 
   function bindCam(P, cam, W, H, mirror, tgtW, tgtH) {
@@ -3524,7 +3586,7 @@ function startGame(root, opts) {
   }
   function drawV2World() {
     const v = ensureV2(g);
-    if (ENV.cz === 0 || ENV.ov) {
+    if (zoneVisible(0)) {
       v.dirt.forEach((d) => {
         if (d.kind === 'spill') { shadowEllipse(d.x, d.z, 0.46, 0.34, 0.42); wbox(d.x, 0.025, d.z, 0.52, 0.025, 0.36, d.id, '#4b6f7d', { alpha: 0.72, noedge: true }); }
         else { wbox(d.x, 0.13, d.z, 0.34, 0.24, 0.28, d.id * 0.7, '#776b5d', { grad: true }); wbox(d.x + 0.2, 0.08, d.z + 0.12, 0.18, 0.14, 0.16, 0.4, '#c9c2b4', {}); }
@@ -3556,7 +3618,7 @@ function startGame(root, opts) {
         }
       }
     }
-    if (ENV.cz === 3 || ENV.ov) {
+    if (zoneVisible(3)) {
       const carN = qLevel >= 3 ? 3 : v2Cars.length;
       v2Cars.slice(0, carN).forEach((c) => {
         const yaw = c.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -4138,7 +4200,7 @@ function startGame(root, opts) {
     if (z < Z0 + 0.6) {
       // البوابة الشمالية مفتوحة فعلًا: ممرها بس عبر الحيطة، وبرة رصيف وشارع بحدود واضحة
       if (z <= Z0 - 0.45) return x >= LX0 + 0.45 && x <= X1 - 0.45 && z >= Z0 - 8.25;
-      return Math.abs(x - GATE.x) < GATE.half - 0.32;
+      return Math.abs(x - GATE.x) < 1.32;   // الفتحة بين البابين الزجاج المفتوحين
     }
     if (x < LX0 + 0.55) return outWalk(x, z);
     if (x > X1 - 0.55 || z > Z1 - 0.55) return false;
@@ -4492,7 +4554,7 @@ function startGame(root, opts) {
       const c = actors.filter((a) => a.state === 'queue' && Math.hypot(a.x - SERVICE_SPOT[0], a.z - SERVICE_SPOT[1]) <= 0.5).sort((x, y) => x.qid - y.qid)[0];
       if (!c) return;
       if (Math.hypot(c.x - SERVICE_SPOT[0], c.z - SERVICE_SPOT[1]) > 0.5) return;
-      c.state = 'atCounter'; c.yaw = 0; T.cust = c; T.state = 'scan'; T.want = pickPay(c); T.err = 0; T.scanT = 0; T.lines = []; T.units = (c.basket || []).flatMap((bb) => Array.from({ length: bb.qty }, () => ({ id: bb.id, scanned: false }))); T.total = 0; T.scanI = 0; T.beam = 0; T.lastScan = -1; T.method = null; if (!T.units.length) preparePayment();
+      c.state = 'atCounter'; c.yaw = Math.atan2(TILL_SPOT[0] - c.x, TILL_SPOT[1] - c.z); T.cust = c; T.state = 'scan'; T.want = pickPay(c); T.err = 0; T.scanT = 0; T.lines = []; T.units = (c.basket || []).flatMap((bb) => Array.from({ length: bb.qty }, () => ({ id: bb.id, scanned: false }))); T.total = 0; T.scanI = 0; T.beam = 0; T.lastScan = -1; T.method = null; if (!T.units.length) preparePayment();
       T.led = 'green';
       return;
     }
@@ -4517,7 +4579,7 @@ function startGame(root, opts) {
     if (!c2.cust) {
       const c = actors.filter((a) => a.state === 'queue' && Math.hypot(a.x - SERVICE2[0], a.z - SERVICE2[1]) <= 0.5).sort((x, y) => x.qid - y.qid)[0];
       if (!c) return;
-      c.state = 'atCounter2'; c.yaw = 0; c2.cust = c;
+      c.state = 'atCounter2'; c.yaw = Math.atan2(TILL2_SPOT[0] - c.x, TILL2_SPOT[1] - c.z); c2.cust = c;
       const q = c.basket.reduce((s, b) => s + b.qty, 0);
       c2.t = (q * CONFIG.cashier2.perItem + CONFIG.cashier2.pay) * (c.kind === 'elder' ? 1.4 : 1) / skillOf('cashier'); c2.total = c.basket.reduce((s, b) => s + b.qty * priceOf(b.id), 0);
       return;
@@ -4737,10 +4799,10 @@ function startGame(root, opts) {
   // ---------- تحديث ----------
   let playerAtTill = false, nearPC = false, nearPOS = false, nearMgmt = false, stuckT = 0, lastPosSig = '';
   let aim = null;   // هدف التصويب الحالي (شيل/حط)
-  function update(dt) {
+  function update(dt, posOnly) {
     syncRoom();
     clock += dt;
-    const iv = inputVec();
+    const iv = ui.open ? [0, 0] : inputVec();
     const play = g.phase === 'playing';
     const spdMax = CONFIG.playerSpeed * CONFIG.speedMul[lvl(g, 'restock')];
     const kv = 1 - Math.exp(-dt * (play && (iv[0] || iv[1]) ? 13 : 16));
@@ -4782,9 +4844,9 @@ function startGame(root, opts) {
       pend.x -= ax; pend.y -= ay;
       if (Math.abs(pend.x) < 0.02) pend.x = 0;
       if (Math.abs(pend.y) < 0.02) pend.y = 0;
-      if (play && camMix < 0.5) { player.yaw -= ax * 0.0062 * meta.sens; look.pitch = clamp(look.pitch - ay * 0.0055 * meta.sens, -0.95, 0.95); }
+      if (play && !ui.open && camMix < 0.5) { player.yaw -= ax * 0.0062 * meta.sens; look.pitch = clamp(look.pitch - ay * 0.0055 * meta.sens, -0.95, 0.95); }
     }
-    if (g.phase === 'playing' && camMix < 0.5) {
+    if (g.phase === 'playing' && !ui.open && camMix < 0.5) {
       if (keys['arrowleft']) player.yaw += 2.2 * dt;
       if (keys['arrowright']) player.yaw -= 2.2 * dt;
     }
@@ -4797,9 +4859,9 @@ function startGame(root, opts) {
     camMix += (camMixT - camMix) * Math.min(1, dt * 3.2);
     if (Math.abs(camMix - camMixT) < 0.002) camMix = camMixT;
     for (let i = floats.length - 1; i >= 0; i--) { floats[i].t += dt; if (floats[i].t > 1.1) floats.splice(i, 1); }
-    v2Tick(dt);
+    if (!posOnly) v2Tick(dt);
 
-    if (g.phase === 'playing') {
+    if (g.phase === 'playing' && !posOnly) {   // POS مفتوح: الوقت والزباين الجداد واقفين، لكن الطابور والخروج بيتحركوا
       const frozen = g.tut && g.tut.step < 5;
       if (!frozen) { g.timeLeft -= dt; g.spawnIn -= dt; } else g.spawnIn = 1.0;
       player.cool -= dt; tutTick(); checkGoal(); achTick();
@@ -4828,10 +4890,15 @@ function startGame(root, opts) {
     qc.sort((x, y) => x.qid - y.qid);
     const hired = lvl(g, 'till2') > 0 && g.staff.cashier, occ1 = qc.some((a) => a.state === 'atCounter'), occ2 = qc.some((a) => a.state === 'atCounter2');
     const slots = [];
-    if (!occ1) slots.push(SERVICE_SPOT);
-    if (hired && !occ2) slots.push(SERVICE2);
-    for (let k = 1; k < QUEUE_SPOTS.length; k++) slots.push(QUEUE_SPOTS[k]);
-    qc.filter((a) => a.state === 'toQueue' || a.state === 'queue').forEach((a, i) => { a.slot = slots[Math.min(i, slots.length - 1)]; });
+    if (!occ1) slots.push({ p: SERVICE_SPOT, face: TILL_SPOT, key: 'service1' });
+    if (hired && !occ2) slots.push({ p: SERVICE2, face: TILL2_SPOT, key: 'service2' });
+    for (let k = 1; k < QUEUE_SPOTS.length; k++) slots.push({ p: QUEUE_SPOTS[k], face: QUEUE_SPOTS[k - 1], key: 'queue' + k });
+    qc.filter((a) => a.state === 'toQueue' || a.state === 'queue').forEach((a, i) => {
+      // أماكن كفاية لأقصى زحمة، ولو حصل أكتر بنمد الطابور شرقًا بدل ما نشارك آخر مكان
+      const sl = slots[i] || { p: [QUEUE_SPOTS[QUEUE_SPOTS.length - 1][0] + (i - slots.length + 1), QUEUE_SPOTS[QUEUE_SPOTS.length - 1][1]], face: i ? (slots[i - 1] || {}).p || QUEUE_SPOTS[QUEUE_SPOTS.length - 1] : SERVICE_SPOT, key: 'extra' + i };
+      if (a.slotKey !== sl.key && a.state === 'toQueue') a.queuePath = null;
+      a.slot = sl.p; a.facePt = sl.face; a.slotKey = sl.key;
+    });
 
     for (let i = actors.length - 1; i >= 0; i--) {
       const a = actors[i];
@@ -4866,15 +4933,30 @@ function startGame(root, opts) {
             addFloat(a.x + 0.4, 2.0, a.z, 'سرق! -' + v, '#ff6b5b'); snd('angry', 0.7); toast('😠 الحرامي هرب بـ ' + a.stolen.qty + ' ' + ITEMS[IDX[a.stolen.id]].name, 2800);
             actors.splice(i, 1); continue;
           }
-          if (a.state === 'leave') { actors.splice(i, 1); snd('door', 0.5); continue; }
-          if (a.route.length) a.route.shift();
+          if (a.state === 'leave' && a.exitPath && a.exitPath.length) {
+            a.exitPath.shift();
+            if (!a.exitPath.length) { actors.splice(i, 1); snd('door', 0.5); continue; }
+          } else if (a.state === 'leave') { actors.splice(i, 1); snd('door', 0.5); continue; }
+          else if (a.state === 'toQueue' && a.queuePath && a.queuePath.length) {
+            a.queuePath.shift();
+            if (!a.queuePath.length) a.state = 'queue';
+          }
+          else if (a.route.length) a.route.shift();
           else if (a.state === 'toQueue') a.state = 'queue';
         }
+      }
+      { // الوجه والسلة/العربية على نفس yaw: الكاشير الصح، أو اللي قدامه، أو الرف
+        let face = null;
+        if (a.state === 'atCounter') face = TILL_SPOT;
+        else if (a.state === 'atCounter2') face = TILL2_SPOT;
+        else if (a.state === 'queue' && a.slot && Math.hypot(a.x - a.slot[0], a.z - a.slot[1]) < 0.24) face = a.facePt || SERVICE_SPOT;
+        else if (a.state === 'shelfWait' && !a.route.length) { const sl2 = slotOf(g, a.itemId); if (sl2 >= 0) face = bayP(sl2 >> 1, (sl2 & 1) ? 0.3 : -0.3, 0.5); }
+        if (face && Math.hypot(face[0] - a.x, face[1] - a.z) > 0.05) a.yaw += angd(Math.atan2(face[0] - a.x, face[1] - a.z), a.yaw) * Math.min(1, dt * 9);
       }
       if (a.state === 'toShelf' || a.state === 'shelfWait') {
         if (!a.route.length) {
           a.state = 'shelfWait';
-          if (g.phase === 'playing') {
+          if (g.phase === 'playing' && !posOnly) {
             if (g.shelves[a.itemId].stock > 0) {
               a.lookT += dt;
               if (a.lookT >= E.decideSeconds) {
@@ -4889,7 +4971,7 @@ function startGame(root, opts) {
           }
         }
       } else if (a.state === 'queue' || a.state === 'atCounter') {
-        if (g.phase === 'playing') {
+        if (g.phase === 'playing' && !posOnly) {
           a.patience -= (100 / CONFIG.queuePatienceSeconds(g.day)) * dt * a.pk * (g.staff.door ? guardCalmV() : 1);
           a.mood = a.patience < 32 ? 'angry' : a.patience < 62 ? 'ok' : 'happy';
           if (a.patience <= 0) giveUp(a);
@@ -4899,14 +4981,19 @@ function startGame(root, opts) {
     for (const a of actors) if (a.state === 'flee' && Math.hypot(a.x - player.x, a.z - player.z) < 0.95) caught(a, 'player');
     // الزباين مايدخلوش في بعض ولا في اللاعب
     for (let i = 0; i < actors.length; i++) {
-      const a = actors[i];
-      if (a.state === 'atCounter' || a.state === 'atCounter2') continue;
+      const a = actors[i], aFixed = a.state === 'atCounter' || a.state === 'atCounter2';
       for (let j = i + 1; j < actors.length; j++) {
-        const b = actors[j];
-        if (b.state === 'atCounter' || b.state === 'atCounter2') continue;
+        const b = actors[j], bFixed = b.state === 'atCounter' || b.state === 'atCounter2';
+        if (aFixed && bFixed) continue;
         const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz);
-        if (d < 0.55 && d > 0.001) { const k = (0.55 - d) * Math.min(1, dt * 6) * 0.5; a.x += dx / d * k; a.z += dz / d * k; b.x -= dx / d * k; b.z -= dz / d * k; }
+        if (d < 0.62 && d > 0.001) {
+          const k = (0.62 - d) * Math.min(1, dt * 6);
+          if (!aFixed && !bFixed) { a.x += dx / d * k * 0.5; a.z += dz / d * k * 0.5; b.x -= dx / d * k * 0.5; b.z -= dz / d * k * 0.5; }
+          else if (aFixed) { b.x -= dx / d * k; b.z -= dz / d * k; }
+          else { a.x += dx / d * k; a.z += dz / d * k; }
+        }
       }
+      if (aFixed) continue;
       const px = a.x - player.x, pz = a.z - player.z, pd = Math.hypot(px, pz);
       if (pd < 0.78 && pd > 0.001) { const k = (0.78 - pd) * Math.min(1, dt * 5); a.x += px / pd * k; a.z += pz / pd * k; }
     }
@@ -4940,6 +5027,7 @@ function startGame(root, opts) {
   function drawFaces(list, from, to) {
     for (let i = from; i < to; i++) {
       const f = list[i];
+      if (f.screen) { drawCanvasPlane(f.screen); continue; }
       if (f.txt) { drawOneText(f.txt); continue; }
       const s = f.s;
       ctx.beginPath();
@@ -5037,17 +5125,16 @@ function startGame(root, opts) {
       ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
     }
   }
-  function drawWorldScreen(q4, kind) {
-    if (ENV.cz !== 0) return;
-    if (kind === 'reg' ? cam.p[2] >= q4[0][2] : cam.p[2] <= q4[0][2]) return;
-    const q = q4.map(projPt);
-    if (q.some((p) => p.d <= NEAR)) return;
-    const a = (q[1].x - q[0].x) / TSW, b = (q[1].y - q[0].y) / TSW;
-    const cc = (q[3].x - q[0].x) / TSH, dd = (q[3].y - q[0].y) / TSH;
-    if (Math.hypot(a, b) < 0.3) return;
-    const c = ctx, T = g.till;
-    c.save();
-    c.setTransform(a * dpr, b * dpr, cc * dpr, dd * dpr, q[0].x * dpr, q[0].y * dpr);
+  const screenCanvases = {};
+  function screenCanvas(kind) {
+    const T = g.till;
+    const sig = kind === 'pc' ? 'pc|' + v2ShopName(g) : JSON.stringify(['reg', T.state, T.cust ? T.cust.qid : 0, T.lines, T.total, T.scanI, (T.units || []).length, T.want, T.method, T.tender, T.change, T.lastTotal, T.led]);
+    let cv = screenCanvases[kind];
+    if (cv && cv._sig === sig) return cv;
+    if (!cv) { cv = document.createElement('canvas'); cv.width = TSW * 2; cv.height = TSH * 2; screenCanvases[kind] = cv; }
+    cv._sig = sig;
+    const c = cv.getContext('2d');
+    c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, TSW, TSH);
     c.direction = 'rtl'; c.textBaseline = 'middle';
     const bg = c.createLinearGradient(0, 0, 0, TSH);
     if (kind === 'pc') {
@@ -5057,7 +5144,7 @@ function startGame(root, opts) {
       c.fillStyle = '#2f6b52'; c.beginPath(); c.arc(18, 18, 5, 0, 7); c.fill();
       c.textAlign = 'center';
       c.fillStyle = '#3d545f'; c.font = '800 44px ' + EMOJI_FONT; c.fillText('💻', TSW / 2, 78);
-      c.fillStyle = '#54707d'; c.font = '700 18px ' + EMOJI_FONT; c.fillText('ماركت مانيا', TSW / 2, 124);
+      c.fillStyle = '#54707d'; c.font = '700 18px ' + EMOJI_FONT; c.fillText(v2ShopName(g), TSW / 2, 124, TSW - 24);
       c.fillStyle = '#3d545f'; c.font = '600 12px ' + EMOJI_FONT; c.fillText('التطويرات والإدارة', TSW / 2, 150);
     } else {
       bg.addColorStop(0, '#0f2a22'); bg.addColorStop(1, '#07140f');
@@ -5088,10 +5175,47 @@ function startGame(root, opts) {
         else if (T.state === 'change') { st = 'دفع ' + T.tender + ' · الباقي ' + T.change + ' ج'; col = '#ffd166'; }
         else if (T.state === 'paying') st = 'جاري الدفع…';
         else if (T.state === 'done') { st = '✓ تم · شكراً'; col = '#8be28b'; }
-        c.fillStyle = col; c.fillText(st, TSW / 2, 183);
+        c.fillStyle = col; c.fillText(st, TSW / 2, 183, TSW - 16);
       }
     }
-    c.restore();
+    return cv;
+  }
+  function drawCanvasPlane(sc) {
+    // Canvas fallback: استيفاء منظور صحيح بالعمق لكل نقطة + خلايا صغيرة، وكلها مقصوصة
+    // على رباعي الشاشة الفيزيائي نفسه. مفيش ركن رابع مهمل ولا بكسل برة الإطار.
+    const q = sc.pts, cv = sc.canvas;
+    const P = (u, v) => {
+      const w = [(1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v];
+      let den = 0, x = 0, y = 0;
+      for (let i = 0; i < 4; i++) { const k = w[i] / q[i].d; den += k; x += k * q[i].x; y += k * q[i].y; }
+      return [x / den, y / den];
+    };
+    ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.beginPath(); ctx.moveTo(q[0].x, q[0].y); ctx.lineTo(q[1].x, q[1].y); ctx.lineTo(q[3].x, q[3].y); ctx.lineTo(q[2].x, q[2].y); ctx.closePath(); ctx.clip();
+    const NX = 12, NY = 8;
+    for (let iy = 0; iy < NY; iy++) for (let ix = 0; ix < NX; ix++) {
+      const p00 = P(ix / NX, iy / NY), p10 = P((ix + 1) / NX, iy / NY), p01 = P(ix / NX, (iy + 1) / NY), p11 = P((ix + 1) / NX, (iy + 1) / NY);
+      const cx = (p00[0] + p10[0] + p01[0] + p11[0]) / 4, cy = (p00[1] + p10[1] + p01[1] + p11[1]) / 4;
+      const grow = (pt) => { const dx = pt[0] - cx, dy = pt[1] - cy, l = Math.hypot(dx, dy) || 1; return [pt[0] + dx / l * 0.7, pt[1] + dy / l * 0.7]; };
+      const c00 = grow(p00), c10 = grow(p10), c11 = grow(p11), c01 = grow(p01);
+      ctx.save(); ctx.beginPath(); ctx.moveTo(c00[0], c00[1]); ctx.lineTo(c10[0], c10[1]); ctx.lineTo(c11[0], c11[1]); ctx.lineTo(c01[0], c01[1]); ctx.closePath(); ctx.clip();
+      const sw = cv.width / NX, sh = cv.height / NY;
+      ctx.setTransform((p10[0] - p00[0]) / sw * dpr, (p10[1] - p00[1]) / sw * dpr, (p01[0] - p00[0]) / sh * dpr, (p01[1] - p00[1]) / sh * dpr, p00[0] * dpr, p00[1] * dpr);
+      ctx.drawImage(cv, ix * sw, iy * sh, sw, sh, 0, 0, sw, sh);
+      ctx.restore();
+    }
+    ctx.restore(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function drawWorldScreen(q4, kind) {
+    if (!zoneVisible(0)) return;
+    if (kind === 'reg' ? cam.p[2] >= q4[0][2] : cam.p[2] <= q4[0][2]) return;
+    const q = q4.map(projPt);
+    if (q.some((pt) => pt.d <= NEAR)) return;
+    if (q.every((pt) => pt.x < 0) || q.every((pt) => pt.x > W) || q.every((pt) => pt.y < 0) || q.every((pt) => pt.y > H)) return;
+    const pts = [q[0], q[1], q[3], q[2]];   // شمال-فوق، يمين-فوق، شمال-تحت، يمين-تحت
+    const cv = screenCanvas(kind);
+    if (GLR.on) GLR.canvasPlane(kind, cv, pts, cv._sig);
+    else faces.push({ d: pts.reduce((a, pt) => a + pt.d, 0) / 4 - 0.01, screen: { canvas: cv, pts: pts }, txt: null });
   }
   function drawTillScreen() {
     drawWorldScreen(pcQuad(), 'pc');
@@ -5499,7 +5623,7 @@ function startGame(root, opts) {
     if (holdBay >= 0 && (g.phase !== 'playing' || !g.bays[holdBay])) { holdBay = -1; g.hold = null; }
     drawEnvironment(g, player.carry); drawV2World();
     if (holdBay >= 0 && g.phase === 'playing') drawHoldGhost();
-    for (const a of actors) if (ENV.ov || zoneOf(a.x, a.z) === ENV.cz) shadowEllipse(a.x, a.z, 0.32 * a.scale, 0.26 * a.scale, 0.16);
+    for (const a of actors) if (zoneVisible(zoneOf(a.x, a.z))) shadowEllipse(a.x, a.z, 0.32 * a.scale, 0.26 * a.scale, 0.16);
     if (g.phase === 'playing' && !photoMode) {
       for (let i = 0; i < NS; i++) {
         const it = slotItem(g, i); if (!it) continue;
@@ -5542,12 +5666,13 @@ function startGame(root, opts) {
       hairStyle: 'short', cap: '#e4572e', beard: 'stache', carry: c.st === 'in' ? 'bread' : null, mood: 'happy', t: clock, seed: 5.5,
     }); }
     for (const a of actors) {
-      if (!ENV.ov && zoneOf(a.x, a.z) !== ENV.cz) continue;
+      if (!zoneVisible(zoneOf(a.x, a.z))) continue;
       { const q0 = projPt([a.x, 1.0, a.z]); if (q0.d < NEAR - 0.6 || q0.x < -W * 0.5 || q0.x > W * 1.5) continue; }
       const busy = a.state === 'queue' || a.state === 'atCounter' || a.state === 'atCounter2' || a.state === 'shelfWait';
-      const sway = busy ? Math.sin(clock * 1.5 + a.sway) * 0.05 : 0;
+      const sway = 0;   // لا زحزحة جانبية تفصل الشخص عن سلته/عربيته أو مكانه في الطابور
+      const drawYaw = a.yaw + (busy && !a.moving ? Math.sin(clock * 0.8 + a.sway) * 0.035 : 0);
       drawPerson({
-        x: a.x + sway, z: a.z, yaw: busy ? Math.sin(clock * 0.8 + a.sway) * 0.3 : a.yaw,
+        x: a.x, z: a.z, yaw: drawYaw,
         scale: a.scale, phase: a.phase, moving: a.moving, hop: Math.abs(Math.sin(clock * 12)) * a.hop * 0.3,
         skin: a.skin, shirt: a.shirt, pants: a.pants, hair: a.hair, shoe: a.shoe, veil: a.veil,
         hairStyle: a.hairStyle, glasses: a.glasses, bag: a.bag, mood: a.mood || 'ok', cap: a.cap, carry: a.state === 'flee' && a.stolen ? a.stolen.id : null,
@@ -5558,24 +5683,24 @@ function startGame(root, opts) {
         t: clock, seed: a.seed,
       });
       if (a.kind === 'trolley') {
-        const cx = a.x + Math.sin(a.yaw) * 0.78, cz = a.z + Math.cos(a.yaw) * 0.78;
-        wbox(cx, 0.52, cz, 0.62, 0.52, 0.92, a.yaw, '#b8c3cc', { grad: true });
-        wbox(cx, 0.26, cz, 0.5, 0.05, 0.8, a.yaw, '#8e9aa6', {});
-        wbox(a.x + Math.sin(a.yaw) * 0.38, 0.9, a.z + Math.cos(a.yaw) * 0.38, 0.6, 0.05, 0.05, a.yaw, '#6b7782', {});
-        let ci = 0; (a.basket || []).forEach((b) => { for (let u = 0; u < Math.min(b.qty, 3); u++) { wbox(cx + (ci % 2 - 0.5) * 0.22, 0.86 + Math.floor(ci / 4) * 0.12, cz + ((ci >> 1) % 2 - 0.5) * 0.3, 0.18, 0.16, 0.24, a.yaw, ITEMS[IDX[b.id]].color, {}); ci++; } });
+        const cx = a.x + Math.sin(drawYaw) * 0.78, cz = a.z + Math.cos(drawYaw) * 0.78;
+        wbox(cx, 0.52, cz, 0.62, 0.52, 0.92, drawYaw, '#b8c3cc', { grad: true });
+        wbox(cx, 0.26, cz, 0.5, 0.05, 0.8, drawYaw, '#8e9aa6', {});
+        wbox(a.x + Math.sin(drawYaw) * 0.38, 0.9, a.z + Math.cos(drawYaw) * 0.38, 0.6, 0.05, 0.05, drawYaw, '#6b7782', {});
+        let ci = 0; (a.basket || []).forEach((b) => { for (let u = 0; u < Math.min(b.qty, 3); u++) { wbox(cx + (ci % 2 - 0.5) * 0.22, 0.86 + Math.floor(ci / 4) * 0.12, cz + ((ci >> 1) % 2 - 0.5) * 0.3, 0.18, 0.16, 0.24, drawYaw, ITEMS[IDX[b.id]].color, {}); ci++; } });
       }
-      if (a.kind && a.kind !== 'normal' && a.state !== 'leave') {
+      if ((ENV.ov || zoneOf(a.x, a.z) === ENV.cz) && a.kind && a.kind !== 'normal' && a.state !== 'leave') {
         const q2 = projPt([a.x + sway, 1.92 * a.scale, a.z]), tg = KIND_TAG[a.kind];
         if (q2.d > NEAR) texts.push({ x: q2.x, y: q2.y - 0.34 * q2.s * 1.05 - 9, text: tg[0], size: Math.max(11, 0.19 * q2.s), color: a.state === 'flee' && Math.floor(clock * 5) % 2 ? '#ffffff' : tg[1], kind: 'text', bold: true, alpha: 1 });
       }
-      if (a.state !== 'leave') {
+      if ((ENV.ov || zoneOf(a.x, a.z) === ENV.cz) && a.state !== 'leave') {
         const q = projPt([a.x + sway, 1.92 * a.scale, a.z]);
         if (q.d > NEAR) texts.push({ x: q.x, y: q.y, item: a.itemId, qty: a.basket[0] ? a.basket[0].qty : a.qty, size: 0.34 * q.s, kind: 'bubble', pat: a.patience });
       }
     }
     if (window.__prodLineup) { const o = window.__prodLineup; ITEMS.forEach((it, i) => drawProduct(i, o[0] + (i % 12) * 0.28, o[1], o[2] + Math.floor(i / 12) * 0.3, 1.6, undefined)); }
     if (window.__lineup) window.__lineup.forEach((P) => drawPerson(Object.assign({ t: clock, seed: 1, scale: 1, hop: 0, phase: 0, moving: false, yaw: 0, x: 0, z: 0 }, P)));
-    drawTillFx();
+    drawTillFx(); drawTillScreen();
     if (GLR.on) { GLR.render({ cam: cam, W: W, H: H, LX0: LX0, X1: X1, Z0: Z0, Z1: Z1, time: clock, day: clamp(1 - g.timeLeft / CONFIG.daySeconds, 0, 1), lamps: LAMPS.map((l) => [l[0], WALL_H - 0.5, l[2], l[3] * 0.46]) }); } else {
     faces.sort((x, y) => y.d - x.d);
     let nb = 0;
@@ -5600,7 +5725,6 @@ function startGame(root, opts) {
       texts.push({ x: q.x, y: q.y, text: f.text, size: Math.max(11, 0.32 * q.s), color: f.color, kind: 'text', bold: true, alpha: 1 - f.t / 1.1 });
     }
     if (!photoMode) drawTexts();
-    drawTillScreen();
     if (!photoMode) { drawAim(); if (!window.__nohands) drawHands(); drawGuide(); }
     if (g.phase === 'playing' && ENV.cz === 0 && !ENV.ov && qLevel < 3) {
       // ذرات نور خفيفة جدًا في هوا المحل؛ بتقل مع الجودة ومش بتحجب اللعب
@@ -5650,7 +5774,7 @@ function startGame(root, opts) {
       if (abtn.dataset.l !== labA) { abtn.dataset.l = labA; abtn.innerHTML = labA; abtn.style.display = showA ? 'block' : 'none'; }
     }
     {
-      const T2 = g.till, ps = T2.state + '|' + T2.scanI + '|' + T2.total + '|' + (T2.cust ? 1 : 0) + '|' + (T2.err > 0 ? 1 : 0) + '|' + (T2.state === 'paying' ? Math.floor(T2.t * 10) : 0) + '|' + T2.given;
+      const T2 = g.till, ps = [T2.state, T2.cust ? T2.cust.qid : 0, T2.scanI, (T2.units || []).length, T2.total, T2.want, T2.method, T2.tender, T2.change, T2.given, T2.err > 0 ? 1 : 0, T2.state === 'paying' ? Math.floor(T2.t * 10) : 0, actors.filter((a) => a.state === 'queue' || a.state === 'toQueue').length, g.served].join('|');
       if (ps !== lastPosSig) { lastPosSig = ps; if (ui.open && ui.mode === 'day' && g.phase === 'playing' && (ui.tab === 'pos' || ui.tab === 'home')) renderShop(); }
     }
     let hint = '';
@@ -5711,6 +5835,10 @@ function startGame(root, opts) {
   // ---------- الحلقة ----------
   let last = (window.performance && performance.now()) ? performance.now() : Date.now();
   let raf = 0;
+  function advance(dt) {
+    if (!narrow && !paused && !(ui.open && ui.mode === 'day')) update(dt);
+    else if (!narrow && !paused && ui.open && ui.mode === 'day' && g && g.phase === 'playing') { if (ui.station === 'pos') update(dt, true); else updateTill(dt); }
+  }
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const raw0 = (now - last) / 1000;
@@ -5718,8 +5846,7 @@ function startGame(root, opts) {
     const dt = Math.min(0.05, raw);
     last = now; fdt = dt;
     const t0 = performance.now();
-    if (!narrow && !paused && !(ui.open && ui.mode === 'day')) update(dt);
-    else if (!narrow && !paused && ui.open && ui.mode === 'day' && g && g.phase === 'playing') updateTill(dt);
+    advance(dt);
     draw();
     // جودة تلقائية: لو الجهاز بطيء نقلل الدقة شوية عشان السلاسة
     qAvg += (Math.min(raw, 0.1) - qAvg) * 0.05;
@@ -5744,6 +5871,7 @@ function startGame(root, opts) {
     skip: function (s) { g.timeLeft -= s; }, endDay: endDay, resize: resize, till: function () { return g.till; }, staff: function () { return g.staff; }, hire: function (k, v) { g.staff[k] = v !== false; }, ev: function () { return g.ev; }, plan: function (t) { g.evPlan = t ? { type: t, at: g.timeLeft + 1, fired: false } : null; }, startEvent: startEvent, callTech: callTech, rs: function () { return g.rs; }, gd: function () { return g.gd; }, gg: function () { return g; },
     look: function (y, p) { if (y != null) player.yaw = y; if (p != null) look.pitch = p; }, view: function () { return { yaw: player.yaw, pitch: look.pitch, x: player.x, z: player.z, closing: g.closing, failing: g.failing, n: actors.length, ov: ovMix, cm: camMix }; },
     step: function (n) { for (let i = 0; i < n; i++) update(1 / 30); },
+    advance: advance, draw: draw,
     ach: function () { return meta.ach; }, unlockAch: unlockAch, startSandbox: startSandbox, startDaily: startDaily, dailyInfo: dailyInfo, dailyIntro: dailyIntro, showAch: showAch, sbTools: sbTools, mode: function () { return runMode; }, showStart: showStart,
         pay: payWith, scanUnit: scanUnit, atTill: function () { return playerAtTill; }, cam: function () { return camMix; }, aimf: function () { return aim; },
     tick: function (n) { try { fdt = 1 / 60; for (let i = 0; i < (n || 1); i++) { update(1 / 60); draw(); } } catch (e) { try { window.__err = (e && e.stack ? e.stack.slice(0, 500) : String(e)); } catch (x) {} } },

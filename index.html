@@ -2143,6 +2143,7 @@ const CSS = `
 .mm-mid.closed{border-color:#ff9a86}
 .mm-mid.closed #mm-clock{color:#ffb3a3}
 .mm-hint{position:absolute;top:46px;left:50%;transform:translateX(-50%);max-width:92%;text-align:center;background:rgba(22,16,12,.66);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:5px 14px;color:#fff;font-weight:700;font-size:12.5px;pointer-events:none}
+.mm-mousehint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:4;display:none;max-width:94%;white-space:nowrap;background:rgba(22,16,12,.72);border:1px solid rgba(255,209,102,.65);border-radius:999px;padding:5px 14px;color:#fff;font-weight:800;font-size:12.5px;pointer-events:none}
 .mm-panel{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:14px 18px;text-align:center;background:rgba(14,10,8,.8);color:#fff;}
 .mm-panel.on{display:flex}
 .mm-panel h2{margin:0;font-size:22px;letter-spacing:.2px}
@@ -2867,6 +2868,7 @@ function startGame(root, opts) {
     '<div class="mm-mid"><b id="mm-day">اليوم 1</b><canvas id="mm-clk" width="64" height="64"></canvas><b id="mm-clock">12:00 ظ</b></div>' +
     '<div class="mm-pill" id="mm-coins">🪙 0</div></div>' +
     '<div class="mm-hint" id="mm-hint"></div>' +
+    '<div class="mm-mousehint" id="mm-mousehint">🖱️ دوس مرة واحدة على اللعبة تمسك الماوس · بعدين حرّكه لوحده للنظر · Esc لتحريره</div>' +
     '<div class="mm-tut" id="mm-tut"><span class="n" id="mm-tutn"></span><span id="mm-tutt"></span><button id="mm-tuts">تخطّي التعليم</button></div>' +
     '<div class="mm-goal" id="mm-goal"></div>' +
     '<button class="mm-gear" id="mm-gear" aria-label="القايمة">⚙️</button>' +
@@ -2886,7 +2888,7 @@ function startGame(root, opts) {
   const glc = document.createElement('canvas'); glc.className = 'mm-gl'; box.insertBefore(glc, canvas);
   GLR.init(glc);
   const $ = (id) => box.querySelector('#' + id);
-  const panel = $('mm-panel'), hintEl = $('mm-hint');
+  const panel = $('mm-panel'), hintEl = $('mm-hint'), mouseHintEl = $('mm-mousehint');
   const tutEl = $('mm-tut'), goalEl = $('mm-goal'), gearEl = $('mm-gear'), toastEl = $('mm-toast');
 
   // ---------- إعدادات اللاعب (بتتحفظ لوحدها) ----------
@@ -3013,11 +3015,11 @@ function startGame(root, opts) {
       door: Object.fromEntries(ITEMS.map((it) => [it.id, 0])),
       orders: [], cart: {}, courier: null, cogs: 0, refused: 0, stockouts: 0, sold: {}, fixed: null, net: 0, rescued: 0,
       staffLv: {}, bays: (() => { const a = new Array(NB).fill(null); a[0] = 'shelf'; a[1] = 'juice'; a[2] = 'meat'; return a; })(), slots: (() => { const a = new Array(NS).fill(null); a[0] = 'bread'; a[1] = 'apple'; a[2] = 'milk'; a[4] = 'cheese'; return a; })(), listed: { bread: 1, milk: 1, apple: 1, cheese: 1 }, room: { w: 0 }, shopOpen: false, bpos: BAY_L.map((b) => b[0]), bplace: BAY_L.map((b) => ({ x: b[0], z: b[1], a: b[2] })), pos: { accept: { cash: true, card: true, wallet: true } }, payStat: { cash: { n: 0, s: 0 }, card: { n: 0, s: 0 }, wallet: { n: 0, s: 0 } }, salesLog: [],
-      r4: 1, maint: { lamp: -1, belt: false, fridge: false, t: 110 }, broomHeld: false, v2: v2Fresh(day), till: { cust: null, state: 'idle', want: null, lines: [], total: 0, scanI: 0, scanT: 0, method: null, t: 0, flash: 0, drawer: 0, receipt: 0, led: 'green', doneT: 0, lastTotal: 0 } };
+      r4: 1, pending: [], maint: { lamp: -1, belt: false, fridge: false, t: 110 }, broomHeld: false, v2: v2Fresh(day), till: { cust: null, state: 'idle', want: null, lines: [], total: 0, scanI: 0, scanT: 0, method: null, t: 0, flash: 0, drawer: 0, receipt: 0, led: 'green', doneT: 0, lastTotal: 0 } };
   }
   g = fresh(1, 0, {}); g.phase = 'start';
 
-  function setPanel(html) { panel.innerHTML = html; panel.classList.remove('menu'); panel.classList.add('on'); }
+  function setPanel(html) { releasePointerLock(); panel.innerHTML = html; panel.classList.remove('menu'); panel.classList.add('on'); }
   function hidePanel() { panel.classList.remove('on'); }
 
   // ---------- حفظ ----------
@@ -3038,12 +3040,16 @@ function startGame(root, opts) {
       sd.hist = Array.isArray(sd.hist) ? sd.hist.filter((r) => r && typeof r === 'object').slice(-14) : [];
       sd.evLog = Array.isArray(sd.evLog) ? sd.evLog : [];
       ['loss','extra','thefts','caught','tips','dayCoins','served','walkouts'].forEach((k) => { sd[k] = Number.isFinite(+sd[k]) ? +sd[k] : 0; });
+      sd.pending = sanitizePending(sd.pending);
+      sd.phase = sd.phase === 'playing' ? 'playing' : 'dayEnd';   // حفظ قديم من غير phase = آخر يوم زي ما كان
+      sd.timeLeft = Number.isFinite(+sd.timeLeft) ? clamp(+sd.timeLeft, 0, CONFIG.daySeconds) : CONFIG.daySeconds;
+      sd.closing = sd.closing === true; sd.failing = sd.failing === true;
       return sd;
     } catch (e) { return null; }
   }
   function writeSave() {
     if (!sv || runMode !== 'story') return;
-    try { sv.save({ v: 5, r4: 1, maint: g.maint, broomHeld: !!g.broomHeld, payStat: g.payStat, salesLog: g.salesLog, v2: ensureV2(g), hist: g.hist, soldAll: g.soldAll, bays: g.bays, bpos: g.bpos, bplace: g.bplace, shopOpen: !!g.shopOpen, pendingHold: g.pendingHold == null ? null : g.pendingHold, room: g.room, slots: g.slots, listed: g.listed, sl: g.staffLv, pos: g.pos, staff: g.staff, loss: g.loss, extra: g.extra, thefts: g.thefts, caught: g.caught, tips: g.tips, evLog: g.evLog, day: g.day, coins: g.coins, up: g.up, stock: Object.fromEntries(ITEMS.map((it) => [it.id, g.shelves[it.id].stock])), dayCoins: g.dayCoins, served: g.served, walkouts: g.walkouts, prices: g.prices, store: g.store, door: g.door, orders: g.orders, ds: { cogs: g.cogs, refused: g.refused, stockouts: g.stockouts, fixed: g.fixed, net: g.net, rescued: g.rescued, sold: g.sold, goal: g.goal } }); } catch (e) {}
+    try { sv.save({ v: 5, r4: 1, maint: g.maint, broomHeld: !!g.broomHeld, payStat: g.payStat, salesLog: g.salesLog, v2: ensureV2(g), hist: g.hist, soldAll: g.soldAll, bays: g.bays, bpos: g.bpos, bplace: g.bplace, shopOpen: !!g.shopOpen, pendingHold: g.pendingHold == null ? null : g.pendingHold, pending: sanitizePending(g.pending), phase: g.phase === 'playing' ? 'playing' : 'dayEnd', timeLeft: g.timeLeft, closing: !!g.closing, failing: !!g.failing, room: g.room, slots: g.slots, listed: g.listed, sl: g.staffLv, pos: g.pos, staff: g.staff, loss: g.loss, extra: g.extra, thefts: g.thefts, caught: g.caught, tips: g.tips, evLog: g.evLog, day: g.day, coins: g.coins, up: g.up, stock: Object.fromEntries(ITEMS.map((it) => [it.id, g.shelves[it.id].stock])), dayCoins: g.dayCoins, served: g.served, walkouts: g.walkouts, prices: g.prices, store: g.store, door: g.door, orders: g.orders, ds: { cogs: g.cogs, refused: g.refused, stockouts: g.stockouts, fixed: g.fixed, net: g.net, rescued: g.rescued, sold: g.sold, goal: g.goal } }); } catch (e) {}
   }
   function clearSave() { try { if (sv && runMode === 'story') sv.clear(); } catch (e) {} }
 
@@ -3178,7 +3184,9 @@ function startGame(root, opts) {
     setPanel('<h2>❓ طريقة اللعب</h2>' +
       '<div class="mm-list">' +
       '<span>🔴 كل يوم يبدأ مغلق · رص ورتّب وبعدين اقلب يافطة «مفتوح» عند الباب</span>' +
-      '<span>💻 اللاب: WASD أو الأسهم للحركة · اسحب الماوس للنظر · E للتفاعل واليافطة والرص · F للكمبيوتر · R/Q للف الرف · Esc لقفل الشاشة</span>' +
+      '<span>💻 اللاب: W قدام · S ورا · A شمال · D يمين (على حسب نظر الكاميرا وبأي لغة كيبورد) · الأسهم فوق/تحت حركة ويمين/شمال لف</span>' +
+      '<span>🖱️ دوس مرة واحدة على اللعبة تمسك الماوس، وبعدين حرّكه لوحده من غير أي كليك للنظر يمين وشمال وفوق وتحت · Esc يحرره · E تفاعل · F كاشير/إدارة · R/Q لف الرف</span>' +
+      '<span>👥 التوظيف والترقيات مفتوحين في أي وقت من كمبيوتر الإدارة · اللي تشتريه يفضل «هيوصل بكرة» ويتفعل أول اليوم الجديد</span>' +
       '<span>👆 الموبايل: اسحب بصباعك الشمال تتحرك</span>' +
       '<span>👀 اسحب بصباعك اليمين تبص حواليك</span>' +
       '<span>🛠️ كمبيوتر الإدارة شمال غرب المحل · المورد والأسعار والأونلاين والتوسعة</span>' +
@@ -3212,7 +3220,7 @@ function startGame(root, opts) {
           : '<button class="mm-btn" id="mm-go">▶ ابدأ محل جديد</button>') +
       '<div class="mm-row2"><button class="mm-btn2" id="mm-how">❓ طريقة اللعب</button><button class="mm-btn2" id="mm-set">⚙️ الإعدادات</button></div>' +
       '<div class="mm-row2"><button class="mm-btn2" id="mm-ach">🏆 الإنجازات ' + achCount() + '/' + CONFIG.achievements.length + '</button><button class="mm-btn2" id="mm-daily">📅 التحدي اليومي' + (dailyBestToday() != null ? ' · ' + dailyBestToday() : '') + '</button><button class="mm-btn2" id="mm-sb">🧪 التجربة</button></div>' +
-      '<div class="mm-keys">💻 WASD حركة · الماوس نظر · <b>E</b> تفاعل · <b>F</b> كمبيوتر · <b>R</b> لف الرف &nbsp;|&nbsp; 👆 أو باللمس</div>' +
+      '<div class="mm-keys">💻 <b>W</b> قدام · <b>S</b> ورا · <b>A</b> شمال · <b>D</b> يمين · نقرة واحدة تمسك الماوس وبعدها النظر بحركته لوحده · <b>Esc</b> تحرير · <b>E</b> تفاعل · <b>F</b> كاشير/إدارة &nbsp;|&nbsp; 👆 أو باللمس</div>' +
       '</section></div>');
     panel.classList.add('menu');
     const b = box.querySelector('#mm-go');
@@ -3327,14 +3335,101 @@ function startGame(root, opts) {
     if (sd.ds) { g.cogs = sd.ds.cogs || 0; g.refused = sd.ds.refused || 0; g.stockouts = sd.ds.stockouts || 0; g.fixed = sd.ds.fixed || null; g.net = sd.ds.net || 0; g.rescued = sd.ds.rescued || 0; g.sold = sd.ds.sold || {}; }
     if (!g.fixed) g.fixed = fixedCosts();
     if (sd.ds && sd.ds.goal) g.goal = sd.ds.goal;
+    g.pending = sanitizePending(sd.pending);
     panel.classList.remove('menu'); paused = false;
-    endDay(true);
+    if (sd.phase === 'playing') {   // حفظ وسط اليوم (شراء معلق مثلًا): نفس اليوم، مقفول لحد اليافطة، والمعلقات لسه لبكرة
+      g.phase = 'playing'; g.timeLeft = sd.timeLeft; g.closing = !!sd.closing; g.failing = !!sd.failing; g.shopOpen = false;
+      hidePanel(); closeShop();
+      if (g.pending.length) toast('⏳ عندك حاجات هتوصل بكرة: ' + g.pending.map(pendingLabel).join(' · '), 4600);
+    } else endDay(true);
+  }
+  // ---------- المعلقات لبكرة ----------
+  // الكود القديم كان قافل تطبيقين بس لما بعد قفل المحل: 👥 التوظيف و🛠️ الترقيات
+  // (رفوف أكبر/تعبئة أسرع/سكانر أسرع). التوسعة والمخزن والكتالوج والبضاعة والرفوف
+  // والأسعار والصيانة كانوا مفتوحين وفوريين أصلًا، فمش بيتأجلوا. بكده الاعتماديات
+  // سليمة: توسعة أو كاشير تاني أو صنف/مخزن اشتريته النهاردة موجود فعلًا قبل ما
+  // المعلقات تتفعل أول اليوم الجديد، والتفعيل نفسه ترقيات الأول وبعدين عمال.
+  const DEFERRED_UP = ['shelf', 'restock', 'scan'];
+  function sanitizePending(list) {
+    const out = [], seen = new Set();
+    (Array.isArray(list) ? list : []).forEach((e) => {
+      if (!e || typeof e !== 'object') return;
+      if (e.kind === 'upgrade' && DEFERRED_UP.includes(e.id)) {
+        const u = CONFIG.upgrades.find((x) => x.id === e.id), level = Math.floor(+e.level);
+        if (!u || level < 1 || level > u.costs.length || seen.has('u:' + e.id + ':' + level)) return;
+        seen.add('u:' + e.id + ':' + level);
+        out.push({ kind: 'upgrade', id: e.id, level: level, cost: u.costs[level - 1], day: Math.max(1, Math.floor(+e.day) || 1) });
+      } else if (e.kind === 'staff' && CONFIG.staff[e.role]) {
+        const level = Math.floor(+e.level);
+        if (level < 0 || level > 3 || seen.has('s:' + e.role)) return;   // تغيير واحد معلق لكل وظيفة
+        seen.add('s:' + e.role);
+        out.push({ kind: 'staff', role: e.role, level: level, day: Math.max(1, Math.floor(+e.day) || 1) });
+      }
+    });
+    return out;
+  }
+  function pendingList() { g.pending = sanitizePending(g.pending); return g.pending; }
+  function projectedUpgradeLevel(id) {
+    return pendingList().filter((e) => e.kind === 'upgrade' && e.id === id).reduce((m, e) => Math.max(m, e.level), lvl(g, id));
+  }
+  function pendingStaff(role) { return pendingList().find((e) => e.kind === 'staff' && e.role === role) || null; }
+  function projectedStaffLevels() {
+    const m = {};
+    Object.keys(CONFIG.staff).forEach((k) => { m[k] = g.staff[k] ? ((g.staffLv && g.staffLv[k]) || 1) : 0; });
+    pendingList().filter((e) => e.kind === 'staff').forEach((e) => { m[e.role] = e.level; });
+    return m;
+  }
+  const projectedStaffCount = () => Object.values(projectedStaffLevels()).filter(Boolean).length;
+  const wagesProjected = () => Object.entries(projectedStaffLevels()).reduce((s, [k, l]) => s + (l ? CONFIG.cands[k][l - 1].wage : 0), 0);
+  function pendingLabel(e) {
+    if (e.kind === 'upgrade') { const u = CONFIG.upgrades.find((x) => x.id === e.id); return u.emoji + ' ' + u.name + ' مستوى ' + e.level; }
+    return e.level ? CONFIG.staff[e.role].emoji + ' ' + CONFIG.cands[e.role][e.level - 1].n + ' (' + CONFIG.staff[e.role].name + ')' : CONFIG.staff[e.role].emoji + ' ' + CONFIG.staff[e.role].name + ' هيمشي';
+  }
+  function pendingHTML() {
+    const list = pendingList();
+    return list.length ? '<div class="mm-tip">⏳ <b>هيوصل بكرة</b> أول اليوم الجديد: ' + list.map(pendingLabel).join(' · ') + ' · متحفظ، وأي تمن مدفوع اتخصم مرة واحدة</div>' : '';
+  }
+  function queueStaff(k, lv) {
+    if (!CONFIG.staff[k] || lv < 0 || lv > 3) return false;
+    if (runMode === 'daily') { toast('📅 التحدي يوم واحد · التوظيف والترقيات للتصفح بس هنا عشان مفيش بكرة', 3400); return false; }
+    if (k === 'cashier' && lv > 0 && !lvl(g, 'till2')) return false;
+    const cur = g.staff[k] ? ((g.staffLv && g.staffLv[k]) || 1) : 0;
+    if (lv === cur) return false;
+    if (runMode === 'sandbox') {   // التجربة مفيهاش انتقال يوم؛ أدواتها فورية زي ما كانت
+      g.staff[k] = lv > 0; g.staffLv[k] = lv || 1; snd(lv ? 'coin' : 'click', 0.7); return true;
+    }
+    if (pendingStaff(k)) { toast('⏳ فيه تغيير معلق للوظيفة دي هيتفعل بكرة', 2800); return false; }
+    if (lv > 0 && !cur && projectedStaffCount() >= staffCap()) { toast('سعة الموظفين ' + staffCap() + ' على قد المرحلة (بالمعلقين) · وسّع المحل', 3200); return false; }
+    const e = { kind: 'staff', role: k, level: lv, day: g.day };
+    g.pending = pendingList().concat([e]); snd(lv ? 'coin' : 'click', 0.7);
+    toast(lv ? '⏳ ' + CONFIG.cands[k][lv - 1].n + ' اتوظف · هييجي بكرة أول اليوم الجديد' : '⏳ ' + CONFIG.staff[k].name + ' هيكمل النهاردة ويمشي من بكرة', 3800);
+    writeSave(); return true;
+  }
+  function applyPending(entries) {
+    const list = sanitizePending(entries), arrived = [];
+    list.filter((e) => e.kind === 'upgrade').sort((a, b) => a.level - b.level).forEach((e) => {
+      if (e.level <= lvl(g, e.id)) return;   // اتفعلت قبل كده؟ ما تتكررش ولا تتخصم تاني
+      g.up[e.id] = e.level; arrived.push(pendingLabel(e)); unlockAch('upgrade');
+    });
+    // تسريح الأول عشان يفضي سعة، وبعدين تبديل، وبعدين تعيين جديد
+    list.filter((e) => e.kind === 'staff')
+      .sort((a, b) => (a.level === 0 ? 0 : g.staff[a.role] ? 1 : 2) - (b.level === 0 ? 0 : g.staff[b.role] ? 1 : 2))
+      .forEach((e) => {
+        if (e.level > 0 && e.role === 'cashier' && !lvl(g, 'till2')) return;
+        if (e.level > 0 && !g.staff[e.role] && staffCount() >= staffCap()) return;
+        g.staff[e.role] = e.level > 0; g.staffLv[e.role] = e.level || 1;
+        if (e.level) unlockAch('hire');
+        arrived.push(pendingLabel(e));
+      });
+    g.pending = [];
+    return arrived;
   }
   function nextDay() {
     actors = []; queueSeq = 0; player.carry = null; player.x = MGMT_SPOT[0]; player.z = MGMT_SPOT[1]; player.yaw = Math.PI; look.pitch = 0;
     const old = g;
     g = fresh(old.day + 1, old.coins, old.up);
     g.shelves = old.shelves; g.prices = old.prices; g.store = old.store; g.door = old.door; g.staff = old.staff; g.staffLv = old.staffLv; g.bays = old.bays; g.slots = old.slots; g.listed = old.listed; g.bpos = old.bpos; g.bplace = old.bplace; g.room = old.room; g.shopOpen = false; syncBays(g); g.pos = old.pos; g.evPlan = planEvent(g.day);
+    const arrived = applyPending(old.pending);   // وصلت قبل فتح اليافطة؛ اليوم نفسه لسه بيبدأ مقفول
     g.orders = old.orders; g.orders.forEach((o) => { o.eta = Math.min(o.eta, E.nightDelay); });
     g.hist = (old.hist || []).concat([{ d: old.day, rev: old.dayCoins || 0, srv: old.served || 0, net: old.net || 0, lost: old.walkouts || 0 }]).slice(-14);
     g.soldAll = Object.assign({}, old.soldAll || {});
@@ -3342,15 +3437,27 @@ function startGame(root, opts) {
     g.v2 = old.v2; ensureV2(g); v2SetupDay(g);
     if (g.day >= 5) unlockAch('day5');
     g.r4 = 1; g.maint = old.maint || { lamp: -1, belt: false, fridge: false, t: 110 }; g.broomHeld = !!old.broomHeld; g.payStat = old.payStat; g.salesLog = old.salesLog; g.pendingHold = old.pendingHold; hidePanel(); closeShop(); v2Announce(); if (g.pendingHold != null && g.bays[g.pendingHold]) { const _b = g.pendingHold; g.pendingHold = null; grabShelf(_b, true); }
+    writeSave();   // القايمة الفاضية والتفعيل بيتحفظوا، فإعادة التحميل ما تكررش حاجة
+    if (arrived.length) toast('✅ وصل النهاردة: ' + arrived.join(' · ') + ' · المحل لسه مقفول لحد اليافطة', 5600);
   }
-  function nextCost(u) { const l = lvl(g, u.id); return l < u.costs.length ? u.costs[l] : null; }
+  function nextCost(u) { const l = DEFERRED_UP.includes(u.id) ? projectedUpgradeLevel(u.id) : lvl(g, u.id); return l < u.costs.length ? u.costs[l] : null; }
   function affordableCount() { return CONFIG.upgrades.filter((u) => { const c = nextCost(u); return c != null && c <= g.coins; }).length; }
   function buy(id) {
     const u = CONFIG.upgrades.find((x) => x.id === id); if (!u) return false;
     const c = nextCost(u);
     if (c == null || c > g.coins) return false;
+    if (DEFERRED_UP.includes(id) && runMode === 'daily') { toast('📅 التحدي يوم واحد · التوظيف والترقيات للتصفح بس هنا عشان مفيش بكرة', 3400); return false; }
+    if (DEFERRED_UP.includes(id) && runMode === 'story') {
+      const level = projectedUpgradeLevel(id) + 1;   // بالمعلق، فمفيش مستوى بيتشترى مرتين
+      if (level > u.costs.length) return false;
+      g.coins -= c;   // خصم واحد وقت الشراء بس
+      g.pending = pendingList().concat([{ kind: 'upgrade', id: id, level: level, cost: c, day: g.day }]);
+      snd('coin', 0.8);
+      toast('⏳ ' + u.name + ' مستوى ' + level + ' اتطلبت · هيوصل بكرة أول اليوم الجديد', 4000);
+      writeSave();
+      return true;
+    }
     if (id === 'store' && listedCount(g) < STOR_STAGES[lvl(g, 'store') + 1].need) { toast('توسعة المخزن دي محتاجة ' + STOR_STAGES[lvl(g, 'store') + 1].need + ' صنفًا في الكتالوج · عندك ' + listedCount(g), 3000); return false; }
-    const oldCap = capOf(g);
     g.coins -= c; g.up[id] = lvl(g, id) + 1; snd('coin', 0.8);
     unlockAch('upgrade'); if (id === 'store' || id === 'island' || id === 'floor') unlockAch('expand');
     if (['floor', 'store', 'carts', 'island', 'till2'].includes(id)) NAV.ready = false;
@@ -3363,16 +3470,19 @@ function startGame(root, opts) {
   const EXPAND = ['floor', 'till2', 'store', 'carts', 'island', 'sdoor'];
   function upgradeCards(flash, kind) {
     return CONFIG.upgrades.filter((u) => !kind || (kind === 'expand') === EXPAND.includes(u.id)).map((u) => {
-      const l = lvl(g, u.id), c = nextCost(u);
+      const l = lvl(g, u.id), pl = DEFERRED_UP.includes(u.id) ? projectedUpgradeLevel(u.id) : l, c = nextCost(u);
       const locked = u.id === 'store' && c != null && listedCount(g) < STOR_STAGES[l + 1].need;
       const can = c != null && c <= g.coins && !locked;
-      const info = u.id === 'floor' && c != null ? 'دلوقتي ' + stageRect(g).area + ' م² · ' + u.info[l] + ' · موظفين لحد ' + staffCap() : u.id === 'store' && c != null ? u.info[l] + ' · كتالوجك ' + listedCount(g) + ' صنفًا' : u.info[l];
-      let pips = ''; for (let k = 0; k < u.costs.length; k++) pips += k < l ? '●' : '○';
-      const emoji = u.emoji;
-      return '<div class="mm-card' + (can ? ' can' : '') + (c == null ? ' max' : '') + (flash === u.id ? ' flash' : '') + '">' +
-        '<div class="mm-ce">' + emoji + '</div><b>' + u.name + '</b><div class="mm-pips">' + pips + '</div>' +
-        '<small>' + (c == null ? 'اتكمّلت ✓' : info) + '</small>' +
-        (c == null ? '<span class="mm-done">تم</span>' : '<button class="mm-buy" data-up="' + u.id + '"' + (can ? '' : ' disabled') + '>🪙 ' + c + '</button>') +
+      const pend = pl > l;
+      const info = u.id === 'floor' && c != null ? 'دلوقتي ' + stageRect(g).area + ' م² · ' + u.info[l] + ' · موظفين لحد ' + staffCap()
+        : u.id === 'store' && c != null ? u.info[l] + ' · كتالوجك ' + listedCount(g) + ' صنفًا'
+        : c == null ? (pend ? '⏳ مستوى ' + pl + ' هيوصل بكرة أول اليوم الجديد' : 'اتكمّلت ✓')
+        : (pend ? '⏳ مستوى ' + pl + ' هيوصل بكرة · اللي بعده: ' : '') + u.info[pl] + (DEFERRED_UP.includes(u.id) && runMode === 'story' ? ' · الشراء دلوقتي والتفعيل بكرة' : '');
+      let pips = ''; for (let k = 0; k < u.costs.length; k++) pips += k < l ? '●' : k < pl ? '◐' : '○';
+      return '<div class="mm-card' + (can ? ' can' : '') + (c == null && !pend ? ' max' : '') + (flash === u.id ? ' flash' : '') + '">' +
+        '<div class="mm-ce">' + u.emoji + '</div><b>' + u.name + '</b><div class="mm-pips">' + pips + '</div>' +
+        '<small>' + info + '</small>' +
+        (c == null ? '<span class="mm-done">' + (pend ? '⏳ هيوصل بكرة' : 'تم') + '</span>' : '<button class="mm-buy" data-up="' + u.id + '"' + (can ? '' : ' disabled') + '>🪙 ' + c + (DEFERRED_UP.includes(u.id) && runMode === 'story' ? ' · ييجي بكرة' : '') + '</button>') +
         '</div>';
     }).join('');
   }
@@ -3798,21 +3908,26 @@ function startGame(root, opts) {
     return '<div class="mm-acc"><div class="mm-pnl">' + rows + '</div><div class="mm-st">' + stats + '</div></div>';
   }
   function staffHTML() {
-    const capH = '<div class="mm-tip">👥 سعة الموظفين على قد وسع المحل: <b>' + staffCount() + '/' + staffCap() + '</b> · مرحلة ٠-١: موظف · ٢-٤: اتنين · ٥-٧: تلاتة · ٨-١٠: أربعة · الموجودين ما بيتمشّوش</div>';
+    const proj = projectedStaffCount();
+    const capH = '<div class="mm-tip">👥 سعة الموظفين على قد وسع المحل: <b>' + staffCount() + '/' + staffCap() + '</b>' + (proj !== staffCount() ? ' · بكرة <b>' + proj + '/' + staffCap() + '</b> بالمعلقين' : '') + ' · مرحلة ٠-١: موظف · ٢-٤: اتنين · ٥-٧: تلاتة · ٨-١٠: أربعة · الموجودين ما بيتمشّوش</div>';
     const stars = (n) => '⭐'.repeat(n >= 1.6 ? 3 : n >= 1.25 ? 2 : 1);
     return capH + Object.keys(CONFIG.staff).map((k) => {
       const S = CONFIG.staff[k], need = k === 'cashier' && !lvl(g, 'till2');
-      const cur = g.staff[k] ? (g.staffLv[k] || 1) : 0;
+      const cur = g.staff[k] ? (g.staffLv[k] || 1) : 0, pend = pendingStaff(k);
       const cards = CONFIG.cands[k].map((c, i) => {
         const mine = cur === i + 1;
-        return '<div class="mm-card' + (mine ? ' can' : '') + '"><div class="mm-ce">' + c.e + '</div><b>' + c.n + '</b><small>' + c.d + '</small>' +
-          '<small style="min-height:0">' + stars(c.sk) + ' · <b>' + c.wage + ' ج</b>/يوم</small>' +
-          (need ? '<span class="mm-done">لازم كاشير تاني</span>'
-            : mine ? '<button class="mm-hire fire" data-hire="' + k + ':0">مشتغل ✓ · سرّحه</button>'
-            : (!cur && staffCount() >= staffCap()) ? '<span class="mm-done">المحل ضيق · وسّعه</span>' : '<button class="mm-hire" data-hire="' + k + ':' + (i + 1) + '">' + (cur ? 'بدّله بيه' : 'وظّفه') + '</button>') + '</div>';
+        const act = need && !pend ? '<span class="mm-done">لازم كاشير تاني</span>'
+          : pend && pend.level === i + 1 ? '<span class="mm-done">⏳ هييجي بكرة</span>'
+          : pend && mine ? '<span class="mm-done">' + (pend.level ? 'مشتغل النهاردة · هيتبدل بكرة' : 'مشتغل النهاردة · هيمشي بكرة') + '</span>'
+          : pend ? '<span class="mm-done">فيه تغيير معلق لبكرة</span>'
+          : mine ? '<button class="mm-hire fire" data-hire="' + k + ':0">مشتغل ✓ · سرّحه من بكرة</button>'
+          : (!cur && proj >= staffCap()) ? '<span class="mm-done">المحل ضيق · وسّعه</span>'
+          : '<button class="mm-hire" data-hire="' + k + ':' + (i + 1) + '">' + (cur ? 'بدّله بيه من بكرة' : 'وظّفه · ييجي بكرة') + '</button>';
+        return '<div class="mm-card' + (mine || (pend && pend.level === i + 1) ? ' can' : '') + '"><div class="mm-ce">' + c.e + '</div><b>' + c.n + '</b><small>' + c.d + '</small>' +
+          '<small style="min-height:0">' + stars(c.sk) + ' · <b>' + c.wage + ' ج</b>/يوم</small>' + act + '</div>';
       }).join('');
       return '<div class="mm-sec">' + S.emoji + ' ' + S.name + ' <small>' + (need ? '· اطلب الكاشير التاني من تطبيق 🏗️ التوسعة الأول' : '· ' + S.info) + '</small></div><div class="mm-ups">' + cards + '</div>';
-    }).join('') + '<div class="mm-tip">كل موظف ليه مرتب يومي بيتخصم آخر اليوم · الأحسن أسرع وأغلى · بيشتغل من اليوم الجاي</div>';
+    }).join('') + '<div class="mm-tip">التوظيف مفتوح في أي وقت · العامل الجديد أو البديل ييجي بكرة أول اليوم الجديد، ومرتبه ما يتخصمش عن النهاردة · الأحسن أسرع وأغلى</div>';
   }
   function shortagePlan() {
     const rows = unlocked().map((it) => ({ it: it, all: unitsAll(it.id), shelf: g.shelves[it.id].stock }))
@@ -3940,9 +4055,9 @@ function startGame(root, opts) {
     { id: 'acc', ico: '📊', name: 'الحساب', col: '#8e5bd1' },
     { id: 'fit', ico: '🏪', name: 'تجهيز المحل', col: '#7b4fd1' },
     { id: 'stats', ico: '📈', name: 'إحصائيات', col: '#2a9d8f' },
-    { id: 'staff', ico: '👥', name: 'التوظيف', col: '#d1495b', night: 1 },
+    { id: 'staff', ico: '👥', name: 'التوظيف', col: '#d1495b' },
     { id: 'expand', ico: '🏗️', name: 'التوسعة', col: '#c9702b' },
-    { id: 'up', ico: '🛠️', name: 'الترقيات', col: '#3a7d44', night: 1 },
+    { id: 'up', ico: '🛠️', name: 'الترقيات', col: '#3a7d44' },
   ];
   const PAYN = { cash: ['كاش', '💵'], card: ['كارت', '💳'], wallet: ['محفظة', '📱'] };
   function posHTML() {   // إعدادات وإحصاءات بس في الإدارة؛ الحساب نفسه فيزيائي عند الكاونتر
@@ -3959,9 +4074,8 @@ function startGame(root, opts) {
   function homeHTML(night) {
     const lowN = lowItems().length, upN = affordableCount();
     const tiles = APPS.map((a) => {
-      const lockd = a.night && !night;
-      const bd = a.id === 'online' && ensureV2(g).online.length ? '<i>' + ensureV2(g).online.length + '</i>' : a.id === 'town' && ensureV2(g).dirt.length >= 3 ? '<i>!</i>' : a.id === 'order' && lowN && !cartCount() ? '<i>!</i>' : a.id === 'pos' && g.till && (g.till.state === 'pay' || g.till.state === 'change') ? '<i>!</i>' : (a.id === 'up' || a.id === 'expand') && upN && night ? '<i>' + upN + '</i>' : '';
-      return '<button class="mm-app' + (lockd ? ' lk' : '') + '" ' + (lockd ? 'disabled' : 'data-tab="' + a.id + '"') + ' style="--c:' + a.col + '"><span class="ic">' + a.ico + bd + '</span><b>' + a.name + '</b>' + (lockd ? '<small>بعد قفل المحل</small>' : '') + '</button>';
+      const bd = a.id === 'online' && ensureV2(g).online.length ? '<i>' + ensureV2(g).online.length + '</i>' : a.id === 'town' && ensureV2(g).dirt.length >= 3 ? '<i>!</i>' : a.id === 'order' && lowN && !cartCount() ? '<i>!</i>' : a.id === 'pos' && g.till && (g.till.state === 'pay' || g.till.state === 'change') ? '<i>!</i>' : (a.id === 'staff' || a.id === 'up') && pendingList().length ? '<i>⏳</i>' : (a.id === 'up' || a.id === 'expand') && upN ? '<i>' + upN + '</i>' : '';
+      return '<button class="mm-app" data-tab="' + a.id + '" style="--c:' + a.col + '"><span class="ic">' + a.ico + bd + '</span><b>' + a.name + '</b></button>';
     }).join('');
     return '<div class="mm-desk">' + tiles + '</div>';
   }
@@ -3969,7 +4083,7 @@ function startGame(root, opts) {
     const night = ui.mode === 'night';
     if (flash) ui.flash = flash;
     ui.station = 'mgmt';
-    if (ui.tab !== 'home' && !APPS.some((a) => a.id === ui.tab && (!a.night || night))) ui.tab = 'home';
+    if (ui.tab !== 'home' && !APPS.some((a) => a.id === ui.tab)) ui.tab = 'home';
     const lowN = lowItems().length;
     const old = sp.querySelector('.mm-sp-body'); const sy = old ? old.scrollTop : 0;
     let body = '', left = '';
@@ -4004,10 +4118,12 @@ function startGame(root, opts) {
       left = '<span style="opacity:.85">🧾 قبول الدفع والإحصاءات · الحساب عند الكاونتر نفسه</span>';
     } else if (ui.tab === 'staff') {
       body = staffHTML();
-      left = '<span>👷 مرتبات بكرة <b>' + wagesNow() + ' ج</b> · بتتخصم آخر اليوم</span>';
+      left = '<span>👷 مرتبات النهاردة <b>' + wagesNow() + ' ج</b> · بكرة <b>' + wagesProjected() + ' ج</b></span>';
     } else {
       body = '<div class="mm-ups">' + upgradeCards(ui.flash, ui.tab) + '</div>';
     }
+    if (['home', 'staff', 'up'].includes(ui.tab)) body = pendingHTML() + body;
+    if (runMode === 'daily' && (ui.tab === 'staff' || ui.tab === 'up')) body = '<div class="mm-tip">📅 التحدي يوم واحد · دي للتصفح بس هنا عشان مفيش يوم جديد يوصل فيه الشراء</div>' + body;
     const app = APPS.find((a) => a.id === ui.tab);
     sp.innerHTML = '<div class="mm-sp-head"><div class="mm-tabs">' +
       (ui.tab !== 'home' ? '<button class="mm-tab" data-tab="home" style="flex:0 0 auto;padding:7px 12px">🏠 سطح المكتب</button>' : '') +
@@ -4036,11 +4152,9 @@ function startGame(root, opts) {
     if (b.hasAttribute('data-o')) { const id = b.getAttribute('data-o'); g.cart[id] = clamp((g.cart[id] || 0) + d, 0, maxOrder(id)); renderShop(); return; }
     if (b.hasAttribute('data-p')) { const id = b.getAttribute('data-p'); g.prices[id] = clamp(priceOf(id) + d, 1, Math.round(refOf(id) * E.priceMaxMul)); if (g.tut && g.tut.step === 4) g.tut.priced = true; if (g.phase === 'dayEnd') writeSave(); renderShop(); return; }
     if (b.hasAttribute('data-hire')) {
-      const hp = b.getAttribute('data-hire').split(':'), k = hp[0], lv = +hp[1] || 0;
-      if (k === 'cashier' && !lvl(g, 'till2')) return;
-      if (lv > 0 && !g.staff[k] && staffCount() >= staffCap()) { toast('سعة الموظفين ' + staffCap() + ' على قد المرحلة · وسّع المحل', 2800); return; }
-      g.staff[k] = lv > 0; g.staffLv[k] = lv || 1; snd(g.staff[k] ? 'coin' : 'click', 0.7); if (g.staff[k]) unlockAch('hire');
-      if (g.phase === 'dayEnd') writeSave(); renderShop(); return;
+      const hp = b.getAttribute('data-hire').split(':');
+      if (queueStaff(hp[0], +hp[1] || 0)) renderShop();
+      return;
     }
     if (b.hasAttribute('data-up')) { const id = b.getAttribute('data-up'); if (buy(id)) { ui.flash = id; renderShop(id); } return; }
     const act = b.getAttribute('data-act');
@@ -4050,6 +4164,7 @@ function startGame(root, opts) {
   });
   function openShop(mode, tab, station) {
     if (mode === 'day' && (station === 'pos')) { enterTill(); return; }
+    releasePointerLock();   // الإدارة محتاجة مؤشر
     ui.station = 'mgmt';
     ui.open = true; ui.sub = 'order'; ui.cf = 'all'; ui.pick = -1; ui.mode = mode;
     ui.tab = tab ? tab : (mode === 'night' ? 'acc' : 'home'); ui.flash = null;
@@ -4151,6 +4266,7 @@ function startGame(root, opts) {
   const TILLCAM4 = { pos: [-5.5, 2.15, -14.55], yaw: 0, pitch: -0.30 };
   function enterTill() {
     if (g.phase !== 'playing' || paused) return false;
+    releasePointerLock();   // الكاشير الفيزيائي محتاج مؤشر للنقر على السير والشاشة
     closeShop(); tillMode = true; stick = null; lookP = null; pend.x = 0; pend.y = 0;
     player.x = TILL_SPOT[0]; player.z = TILL_SPOT[1]; player.yaw = 0; look.pitch = 0; playerAtTill = true;
     toast('🧾 دوس كل منتج على السير، وبعدين أزرار شاشة الكاشير نفسها · Esc أو ✕ للخروج', 3200);
@@ -4270,6 +4386,21 @@ function startGame(root, opts) {
   const keys = {};
   let stick = null, lookP = null, photoMode = false;
   const pend = { x: 0, y: 0 };   // حركة النظر المتراكمة (بتتوزع بنعومة)
+  // السبب القديم: اتجاهات WASD نفسها كانت صحيحة ونسبية للكاميرا، لكن المفاتيح
+  // كانت بتتقرا بـ e.key فبتختفي مع لغة كيبورد عربية؛ والماوس كان سحبًا بس
+  // (أي زر مضغوط، بلا Pointer Lock). دلوقتي أماكن المفاتيح الفيزيائية e.code
+  // الأول، وPointer Lock حقيقي في التجول الحر بس.
+  let mouseSeen = false;
+  function freeRoam() { return !!(g && g.phase === 'playing' && !ui.open && !tillMode && !paused && !panel.classList.contains('on')); }
+  function pointerLocked() { return document.pointerLockElement === canvas; }
+  function releasePointerLock() { if (pointerLocked()) { try { document.exitPointerLock(); } catch (e) {} } }
+  function capturePointer() {
+    if (!freeRoam() || pointerLocked() || !canvas.requestPointerLock) return false;
+    try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); return true; } catch (e) { return false; }
+  }
+  document.addEventListener('pointerlockchange', () => { lookP = null; pend.x = 0; pend.y = 0; });
+  document.addEventListener('pointerlockerror', () => {});
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   function togglePhoto(force) {
     const on = force == null ? !photoMode : !!force;
     if (on && (!g || g.phase !== 'playing' || ui.open || tillMode)) return;
@@ -4277,9 +4408,12 @@ function startGame(root, opts) {
     if (photoMode) toast('📸 وضع التصوير · امشي وبص براحتك، وP أو الزرار للخروج', 1800);
   }
   $('mm-photo').onclick = () => togglePhoto(false);
+  const KEY_CODES = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyE: 'e', KeyF: 'f', KeyR: 'r', KeyQ: 'q', KeyP: 'p', ArrowUp: 'arrowup', ArrowDown: 'arrowdown', ArrowLeft: 'arrowleft', ArrowRight: 'arrowright', Escape: 'escape', Enter: 'enter', NumpadEnter: 'enter' };
+  const keyOf = (e) => KEY_CODES[e.code] || (e.key || '').toLowerCase();
   const onKeyDown = (e) => {
-    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '')) return;
-    const k = (e.key || '').toLowerCase(); keys[k] = true;
+    if (e.target && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '') || e.target.isContentEditable)) return;
+    const k = keyOf(e); keys[k] = true;
+    if (k.startsWith('arrow') && g && g.phase === 'playing') e.preventDefault();
     if (!e.repeat && k === 'p' && g && g.phase === 'playing' && !ui.open && !paused) togglePhoto();
     if (!e.repeat && g && g.phase === 'playing' && !paused && !(tillMode && !['escape', 'f'].includes(k))) {
       if (tillMode && (k === 'escape' || k === 'f')) exitTill();
@@ -4291,7 +4425,7 @@ function startGame(root, opts) {
     }
     if (k === 'escape' && photoMode) togglePhoto(false);
   };
-  const onKeyUp = (e) => { keys[(e.key || '').toLowerCase()] = false; };
+  const onKeyUp = (e) => { keys[keyOf(e)] = false; };
   const clearInput = () => { Object.keys(keys).forEach((k) => { keys[k] = false; }); stick = null; lookP = null; pend.x = 0; pend.y = 0; };
   const onVisibilityInput = () => { if (document.hidden) clearInput(); };
   window.addEventListener('keydown', onKeyDown);
@@ -4307,20 +4441,35 @@ function startGame(root, opts) {
   }
   let tillPtr = null;
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse') mouseSeen = true;
+    if (pointerLocked()) return;   // الماوس ممسوك للنظر؛ النقرات ما تعملش تفاعل مفاجئ
     const [px, py] = localPt(e);
     if (tillMode) { tillPtr = { id: e.pointerId, x: px, y: py, t: performance.now() }; }
-    else if (e.pointerType !== 'mouse' && px < W * 0.5) { if (!stick) stick = { id: e.pointerId, ox: px, oy: py, x: px, y: py }; }
+    else if (e.pointerType === 'mouse') {
+      // نقرة شمال واحدة في التجول الحر تمسك الماوس وبس. لو المتصفح بلا
+      // Pointer Lock أصلًا، السحب القديم يفضل احتياطي بدل ما النظر يموت.
+      if (freeRoam() && e.button === 0 && !capturePointer() && !canvas.requestPointerLock && !lookP) lookP = { id: e.pointerId, lx: px, ly: py };
+      return;
+    }
+    else if (px < W * 0.5) { if (!stick) stick = { id: e.pointerId, ox: px, oy: py, x: px, y: py }; }
     else if (!lookP) lookP = { id: e.pointerId, lx: px, ly: py };
     try { canvas.setPointerCapture(e.pointerId); } catch (er) {}
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse') mouseSeen = true;
+    if (pointerLocked()) {
+      if (!freeRoam()) { releasePointerLock(); return; }
+      pend.x += clamp(e.movementX || 0, -140, 140);
+      pend.y += clamp(e.movementY || 0, -140, 140);
+      return;
+    }
     const [px, py] = localPt(e);
     if (tillMode) { const _h = tillHit(px, py); canvas.style.cursor = _h && _h.type !== 'screen' ? 'pointer' : 'default'; return; }
     if (stick && stick.id === e.pointerId) { stick.x = px; stick.y = py; }
     if (lookP && lookP.id === e.pointerId) {
       const dx = px - lookP.lx, dy = py - lookP.ly;
       lookP.lx = px; lookP.ly = py;
-      if (g.phase === 'playing') { pend.x += dx; pend.y += dy; }
+      if (freeRoam()) { pend.x += dx; pend.y += dy; }
     }
   });
   const endStick = (e) => {
@@ -5039,9 +5188,9 @@ function startGame(root, opts) {
       pend.x -= ax; pend.y -= ay;
       if (Math.abs(pend.x) < 0.02) pend.x = 0;
       if (Math.abs(pend.y) < 0.02) pend.y = 0;
-      if (play && !ui.open && camMix < 0.5) { player.yaw -= ax * 0.0062 * meta.sens; look.pitch = clamp(look.pitch - ay * 0.0055 * meta.sens, -0.95, 0.95); }
+      if (freeRoam() && camMix < 0.5) { player.yaw -= ax * 0.0062 * meta.sens; look.pitch = clamp(look.pitch - ay * 0.0055 * meta.sens, -0.95, 0.95); }
     }
-    if (g.phase === 'playing' && !ui.open && camMix < 0.5) {
+    if (freeRoam() && camMix < 0.5) {
       if (keys['arrowleft']) player.yaw += 2.2 * dt;
       if (keys['arrowright']) player.yaw -= 2.2 * dt;
     }
@@ -5049,7 +5198,7 @@ function startGame(root, opts) {
     ovMix += ((g.phase === 'playing' ? 0 : 1) - ovMix) * Math.min(1, dt * 3);
     if (Math.abs(ovMix - (g.phase === 'playing' ? 0 : 1)) < 0.003) ovMix = g.phase === 'playing' ? 0 : 1;
     playerAtTill = tillMode || Math.hypot(player.x - TILL_SPOT[0], player.z - TILL_SPOT[1]) < TILL_R;
-    if (playerAtTill && g.phase === 'playing') { player.yaw += angd(TILL_FACE, player.yaw) * Math.min(1, dt * 6); look.pitch *= Math.max(0, 1 - dt * 6); }
+    if (tillMode && g.phase === 'playing') { player.yaw += angd(TILL_FACE, player.yaw) * Math.min(1, dt * 6); look.pitch *= Math.max(0, 1 - dt * 6); }   // القرب لوحده ما يسرقش الكاميرا من الماوس
     tillMix = clamp(tillMix + (tillMode ? dt / 0.45 : -dt / 0.35), 0, 1); camMix = tillMix;
     if (cleanJob) {
       const d = ensureV2(g).dirt.find((x) => x.id === cleanJob.id);
@@ -6037,6 +6186,7 @@ function startGame(root, opts) {
     hintEl.textContent = hint;
     const inPlay = g.phase === 'playing';
     gearEl.style.display = inPlay && !ui.open && !paused && !tillMode ? 'block' : 'none';
+    mouseHintEl.style.display = freeRoam() && !pointerLocked() && !!canvas.requestPointerLock && (mouseSeen || (window.matchMedia && window.matchMedia('(pointer:fine)').matches)) ? 'block' : 'none';
     {
       const ev = g.ev; let ch = '', cc = '';
       if (inPlay && !ui.open && !paused && ev && !ev.done) {
@@ -6070,6 +6220,7 @@ function startGame(root, opts) {
   let last = (window.performance && performance.now()) ? performance.now() : Date.now();
   let raf = 0;
   function advance(dt) {
+    if (pointerLocked() && !freeRoam()) releasePointerLock();   // شبكة أمان لأي انتقال حالة
     if (paused) return;
     if (tillMode && g && g.phase === 'playing') update(dt, true);   // تجميد وقت/صبر الكاشير السابق محفوظ
     else if (!(ui.open && ui.mode === 'day')) update(dt);
@@ -6123,6 +6274,8 @@ function startGame(root, opts) {
       shortages: shortagePlan, orientation: () => ({ rotated: rotated, W: W, H: H, transform: box.style.transform }),
       localPt: (x, y) => localPt({ clientX: x, clientY: y }),
     },
+    controls: { keys: () => Object.assign({}, keys), vel: () => Object.assign({}, vel), locked: pointerLocked, freeRoam: freeRoam, capture: capturePointer, release: releasePointerLock, hint: () => mouseHintEl.style.display, input: inputVec, pend: () => Object.assign({}, pend) },
+    pending: () => pendingList().map((e) => Object.assign({}, e)), queueStaff: queueStaff, projectedStaff: projectedStaffLevels, projectedUpgrade: projectedUpgradeLevel, wagesProjected: wagesProjected,
     glr: GLR, DS: DS, toggleDoor: toggleDoor, aimf2: function () { return aim; }, dbg: function () { return { f: faces.length, bg: bgFaces.length, t: texts.length, W: W, H: H, focal: Math.round(cam.focal), px: Math.round(cam.px), py: Math.round(cam.py), phase: g.phase }; },
   };
 

@@ -159,10 +159,11 @@ const CONFIG = {
     { id: 'restock', emoji: '🛒', name: 'تعبئة أسرع',    costs: [150, 320], info: ['بتجري أسرع بالكراتين', 'جري أسرع كمان'] },
     { id: 'scan',    emoji: '🔦', name: 'سكانر أسرع',    costs: [100, 240], info: ['مسح ودفع أسرع', 'سكانر ذهبي أسرع كمان'] },
     { id: 'till2',   emoji: '🧾', name: 'كاشير تاني',     costs: [400],     info: ['الكاشير التاني · وظّف له كاشير من 👥 التوظيف'] },
-    { id: 'store',   emoji: '🏗️', name: 'مخزن أكبر',      costs: [180, 380, 650, 950], info: ['المخزن يشيل ٤٨ قطعة للصنف · رف حديد', 'المخزن يشيل ٧٢ قطعة للصنف · رف تاني', 'المخزن يشيل ٩٦ قطعة للصنف · رف تالت', 'المخزن يشيل ١٢٠ قطعة للصنف · رف رابع'] },
+        { id: 'store',   emoji: '🏗️', name: 'توسعة المخزن',  costs: [120, 200, 300, 420], info: ['أوضة أكبر · سعة ٤٨ للصنف · لازم ٨ أصناف في الكتالوج', 'أوضة أوسع غربًا · سعة ٧٢ · لازم ١٤ صنفًا', 'عمق أكبر · سعة ٩٦ · لازم ٢٠ صنفًا', 'أكبر مخزن · سعة ١٢٠ · لازم ٢٧ صنفًا'] },
     { id: 'sdoor',   emoji: '🚪', name: 'باب المخزن',       costs: [260],     info: ['باب يقفل المخزن · الحرامي مش بياخد منه'] },
     { id: 'island',  emoji: '🛍️', name: 'قسم العروض',     costs: [320],     info: ['جزيرة عروض في نص المحل · زباين وسلال أكبر'] },
-    { id: 'floor',   emoji: '🧱', name: 'افتح النصف التاني', costs: [900],   info: ['يشيل الفاصل ويفتح ٥١٦ م² زيادة (١٧٫٢×٣٠ م) للرفوف الحرة والممرات'] },
+        { id: 'floor',   emoji: '🧱', name: 'توسعة المحل', costs: [70, 80, 90, 100, 110, 130, 140, 160, 180, 200], info: ['مرحلة ١ · ٤١٠٫٤ م²', 'مرحلة ٢ · ٤٧٨٫٨ م²', 'مرحلة ٣ · ٥٤٧٫٢ م²', 'مرحلة ٤ · ٦١٥٫٦ م²', 'مرحلة ٥ · ٦٨٤ م²', 'مرحلة ٦ · ٧٨٧٫٢ م²', 'مرحلة ٧ · ٨٩٠٫٤ م²', 'مرحلة ٨ · ٩٩٣٫٦ م²', 'مرحلة ٩ · ١٠٩٦٫٨ م²', 'مرحلة ١٠ · ١٢٠٠ م² كاملة'] },
+    { id: 'carts',   emoji: '🛒', name: 'عربات تسوق', costs: [220], info: ['صف عربات جنب البوابة · بعض الزباين بياخدوا عربة وسلتهم تكبر لحد ٣ قطع'] },
   ],
   saveKey: 'market-mania-3d-save',
   // ---------- الأهداف اليومية: هدف واحد كل يوم بيتبدل ----------
@@ -286,8 +287,14 @@ function syncBays(gg) {
   gg.bplace = Array.from({ length: NB }, (_, i) => { const q = gg.bplace[i] || {}; return { x: Number.isFinite(+q.x) ? +q.x : ((gg.bpos && Number.isFinite(+gg.bpos[i])) ? +gg.bpos[i] : BAY_L[i][0]), z: Number.isFinite(+q.z) ? +q.z : BAY_L[i][1], a: Number.isFinite(+q.a) ? +q.a : BAY_L[i][2] }; });
   gg.bpos = gg.bplace.map((q) => q.x); BPLACE = gg.bplace; BAYP = gg.bpos;
 }
-const floorOpen = (gg) => lvl(gg, 'floor') > 0;
-const openX1 = (gg) => floorOpen(gg) ? X1 : PART_X;
+const stageOf = (gg) => Math.max(0, Math.min(10, lvl(gg, 'floor') | 0));
+const floorOpen = (gg) => stageOf(gg) >= 10;   // «مفتوح كله» بس؛ كل الحدود من stageRect
+function stageRect(gg) { const st = stageOf(gg), q = STAGES[st]; return { stage: st, x0: X0, z0: Z0, x1: q.x1, z1: q.z1, area: +((q.x1 - X0) * (q.z1 - Z0)).toFixed(1) }; }
+const openX1 = (gg) => stageRect(gg).x1;
+const openZ1 = (gg) => stageRect(gg).z1;
+const listedCount = (gg) => gg && gg.listed ? Object.keys(gg.listed).filter((k) => gg.listed[k] && IDX[k] != null).length : 0;
+function storRect(gg) { const l = Math.max(0, Math.min(4, lvl(gg, 'store') | 0)), q = STOR_STAGES[l]; return { level: l, w: q.w, x0: X0 - q.w, x1: X0, z0: q.z0, z1: q.z1, need: q.need, area: +(q.w * (q.z1 - q.z0)).toFixed(1) }; }
+let CURG = null;   // آخر حالة مرسومة/متزامنة: للإضاءة والمناطق العالمية بس
 // تحويل نقطة من إطار الوحدة (حول مركزها عند z=0.55) للإحداثيات العالمية
 function bayP(b, dx, dz) {
   const a = bayA(b), c = Math.cos(a), s = Math.sin(a);
@@ -305,12 +312,20 @@ function tfp(x, z) {
 function tfa(yaw) { return TF ? (yaw || 0) + TF.a : yaw; }
 
 const doorS = (s) => -7.6 + (s % 22) * 0.42;
-function doorP(gg, s) { let k = 0; if (gg) for (let i = 0; i < s; i++) if (slotItem(gg, i)) k++; return [-7.6 + (k % 22) * 0.42, (Z1 - 0.9) - Math.floor(k / 22) * 0.8]; }
-const pileS = (s) => LX0 - 5.9 + (s % 13) * 0.42;
-function pileP(gg, s) {   // ترتيب الأصناف المعروضة فعلًا في رفوف المخزن الملحق (مش رقم خانة يطلع برة الأوضة)
+function doorP(gg, s) {   // منصة استلام جنب الحيطة الغربية جوه بداية ٣٤٢م²؛ الكراتين اللي وصلت بس، من غير تراكب
+  let k = 0, n = 0;
+  if (gg) for (let i = 0; i < NS; i++) { const it = slotItem(gg, i); if (it && (gg.door[it.id] || 0) > 0) { if (i < s) k++; n++; } }
+  const cols = Math.max(1, Math.min(4, Math.ceil(Math.max(1, n) / 7)));
+  return [-19.35 + (k % cols) * 0.56, -4.25 + Math.floor(k / cols) * 0.56];
+}const pileS = (s) => LX0 - 5.9 + (s % 13) * 0.42;
+function pileP(gg, s) {   // أكوام المخزن من مستطيل مرحلته: ممر باب فاضي وممر شرقي، ومواضع مختلفة لكل صنف معروض
   let k = 0; if (gg) { for (let i = 0; i < s; i++) if (slotItem(gg, i)) k++; }
-  const rows = [0.85, 8.15, 2.35, 6.75];   // حيطان ثم صفين بممرات؛ الباب في النص z=5.1 فاضي
-  return [LX0 - 5.9 + (k % 13) * 0.42, rows[Math.min(rows.length - 1, Math.floor(k / 13))]];
+  const R = storRect(gg || {}), cols = Math.max(4, Math.floor((R.w - 1.9) / 0.47) + 1);
+  const rows = [];
+  for (let z = R.z0 + 0.68; z <= R.z1 - 0.55; z += 1.28) if (Math.abs(z - (-6.5)) > 1.05) rows.push(+z.toFixed(2));
+  if (!rows.length) rows.push(R.z0 + 0.8);
+  const per = cols * rows.length, kk = k % per, tier = Math.floor(k / per);
+  return [R.x0 + 0.58 + (kk % cols) * 0.47 + tier * 0.07, rows[Math.floor(kk / cols)] + tier * 0.09];
 }
 const SLN = Array.from({ length: NS }, (_, i) => i);
 function slotItem(g, s) { const id = g.slots[s]; if (!id) return null; const t = g.bays[s >> 1]; const it = ITEMS[IDX[id]]; return t && BAY_TYPES[t].cat === it.cat ? it : null; }
@@ -320,14 +335,23 @@ function waitPt(slot, off, extra) {
   return bayP(b, dx, (WAIT_Z - 0.55) + (extra || 0));
 }
 function slotOf(g, id) { for (let s = 0; s < NS; s++) if (g.slots[s] === id && slotItem(g, s)) return s; return -1; }
-const levelsTotal = (g) => Object.values(g.up || {}).reduce((a, b) => a + b, 0);
+const levelsTotal = (g) => Object.entries(g.up || {}).reduce((a, [k, b]) => a + (k === 'floor' ? 0 : (+b || 0)), 0);   // المساحة ليها عاملها؛ ما تتحسبش كهربا/زحمة مرتين
 
 // ---------- أبعاد المحل ----------
 const X0 = -40 * SC, X1 = 40 * SC, Z0 = -30 * SC, Z1 = 30 * SC, WALL_H = 6;
 let LX0 = X0, BAYP = null;   // الحيط الشمال بيتحرك مع التوسيع · أماكن الرفوف
-const PART_X = 2.8;   // فاصل حقيقي: غربي ٢٢٫٨×٣٠=٦٨٤ م² من ١٢٠٠، والباقي ٥١٦ م² بالتوسعة
+const PART_X = 2.8;
+const STAGES = [   // جدول واحد موثوق: بداية ٢٢٫٨×١٥=٣٤٢م²، ٥ جنوبًا ×٣م، ثم ٥ شرقًا ×٣٫٤٤م حتى ١٢٠٠
+  { x1: 2.8, z1: 0 }, { x1: 2.8, z1: 3 }, { x1: 2.8, z1: 6 }, { x1: 2.8, z1: 9 }, { x1: 2.8, z1: 12 }, { x1: 2.8, z1: 15 },
+  { x1: 6.24, z1: 15 }, { x1: 9.68, z1: 15 }, { x1: 13.12, z1: 15 }, { x1: 16.56, z1: 15 }, { x1: 20, z1: 15 },
+];
+const STOR_STAGES = [   // ملحق غربي خارج البيع دايمًا؛ الباب الداخلي ثابت z=-7.3..-5.7
+  { w: 6.6, z0: -11, z1: -2, need: 0 }, { w: 6.6, z0: -12.5, z1: -0.5, need: 8 }, { w: 9, z0: -12.5, z1: -0.5, need: 14 },
+  { w: 9, z0: -14, z1: 1, need: 20 }, { w: 11, z0: -14, z1: 1, need: 27 },
+];
+const BROOM_SPOT = [-19.25, -5.02], DOCK = { x: -18.75, z: -2.6, hw: 1.15, hd: 1.95 }, CARTS_SPOT = [2.18, -11.7];
 const DOOR_Z0 = 2.0, DOOR_Z1 = 3.6;
-const ENTRY_Z = 5.1;
+const ENTRY_Z = -6.5;
 const shelfX = (i) => -4.9 + i * 1.45;
 const pileX = (i) => 4.55 + i * 1.0;
 const WAIT_Z = 2.15;
@@ -335,7 +359,7 @@ const FRONT_Z = 1.35;
 // الكاشير
 // ===== الكاشير على الحيطة الشمالية زي خريطة 80×60 =====
 const TILL_ROT = Math.PI;
-const TILL_X = -11.25 * SC, TILL_Z = -25 * SC, TILL_W = 3.8, TILL_D = 1.0, TILL_H = 1.0;
+const TILL_X = -11.25 * SC, TILL_Z = -25 * SC, TILL_W = 3.8, TILL_D = 1.2, TILL_H = 1.0;
 const tillW = (lx, lz) => { const c = Math.cos(TILL_ROT), sn = Math.sin(TILL_ROT); return [TILL_X + lx * c + lz * sn, TILL_Z - lx * sn + lz * c]; };
 const TILL_SPOT = tillW(0.05, 1.0);
 const SERVICE_SPOT = tillW(0.3, -0.87);
@@ -349,16 +373,15 @@ const QUEUE_SPOTS = [
 ];   // طابور مستقيم ورا الكاشير بمسافة متر تقريبًا؛ مفيش مكان أخير مشترك يكدّس الناس فوق بعض
 const TILL_R = 0.78;
 const TILL_FACE = TILL_ROT + Math.PI;
-const PICK_Z = Z1 - 0.9;   // منصة استلام الطلبيات على الحيطة الجنوبية   // الكاشير واقف ورا الكاونتر ووشه للجوّه (المحل)
+const PICK_Z = -2.6;   // منصة استلام غرب المحل جوه البداية   // الكاشير واقف ورا الكاونتر ووشه للجوّه (المحل)
 const TILL2_X = -11.25 * SC - 4.5, TILL2_Z = -25 * SC;
 const till2W = (lx, lz) => { const c = Math.cos(TILL_ROT), sn = Math.sin(TILL_ROT); return [TILL2_X + lx * c + lz * sn, TILL2_Z - lx * sn + lz * c]; };
 const SERVICE2 = till2W(0, -0.87);
 const TILL2_SPOT = till2W(0, 0.89);
-const TABLE = [-20 * SC, 2 * SC];
 // محطة مستقلة تمامًا للتطويرات والإدارة شرق البوابة، بعيدًا عن كاونتر الكاشير
 const MGMT_X = -16.8, MGMT_Z = -13.72, MGMT_W = 2.45, MGMT_D = 0.82;
 const MGMT_SPOT = [MGMT_X, -12.12];
-const HELPER_SPOT = [1.75, -11.7];
+const HELPER_SPOT = [-2.2, -10.8];
 const GUARD_SPOT = [-3.05, -13.75];
 const FRIDGE = { x: 8 * SC, z: -29.1 * SC, fix: [8 * SC, -27.9 * SC] };
 const ISLAND = { x: -14 * SC, z: -9.3 * SC, hw: 2.5 * SC, hd: 1.75 * SC };
@@ -466,7 +489,7 @@ function ensureV2(gg) {
     payout: Math.max(0, Math.round(+o.payout || 0)), fee: Math.max(0, Math.round(+o.fee || 0)),
     lines: o.lines.filter((l) => l && IDX[l.id] != null).map((l) => ({ id: l.id, qty: clamp(Math.round(+l.qty || 1), 1, 4), got: !!l.got })),
   })).filter((o) => o.lines.length).slice(0, 3) : [];
-  v.dirt = Array.isArray(v.dirt) ? v.dirt.filter((x) => x && Number.isFinite(+x.x) && Number.isFinite(+x.z)).map((x) => ({ id: +x.id || 1, x: +x.x, z: +x.z, kind: x.kind === 'trash' ? 'trash' : 'spill', age: Math.max(0, +x.age || 0) })).slice(0, 6) : [];
+  v.dirt = Array.isArray(v.dirt) ? v.dirt.filter((x) => x && Number.isFinite(+x.x) && Number.isFinite(+x.z)).map((x) => ({ id: +x.id || 1, x: +x.x, z: +x.z, kind: x.kind === 'trash' ? 'trash' : 'spill', age: Math.max(0, +x.age || 0) })).slice(0, 14) : [];
   ['freshness', 'prevStock'].forEach((k) => {
     const src = v[k] && typeof v[k] === 'object' && !Array.isArray(v[k]) ? v[k] : {};
     v[k] = {}; Object.keys(src).forEach((id) => { if (IDX[id] != null && Number.isFinite(+src[id])) v[k][id] = clamp(+src[id], 0, 100); });
@@ -502,12 +525,7 @@ function lightAt(n, region) {
   const k = (0.40 + 0.68 * kk + 0.14 * kf) * region;
   return [k * 1.03, k * 0.995, k * (0.94 + 0.10 * kf)];
 }
-function regionLight(x) {
-  // المخزن أهدى شوية
-  if (x <= PART_X - 0.5) return 1;
-  if (x >= PART_X + 1.2) return 0.83;
-  return lerp(1, 0.83, (x - (PART_X - 0.5)) / 1.7);
-}
+function regionLight(x) { return x < X0 ? 0.95 : 1; }
 
 // ---------- الكاميرا ----------
 const NEAR = 0.35;
@@ -517,7 +535,7 @@ const CAM_WIDE = { pos: [3, 7.6, 16.8], tgt: [3, 1.0, 3.0], pts: [[LX0 - 0.1, WA
 const CAM_TILL = { pos: [1.3, 5.6, 11.0], tgt: [0, 1.2, 5.2], pts: [[-2.0, 0.3, 4.1], [2.0, 0.3, 4.1], [-2.0, 2.5, 6.3], [2.0, 2.5, 6.3], [0, 0.3, 6.3]] };
 let camMix = 0, camMixT = 0, framed = false;
 const TILLCAM = { pos: [0.45, 1.95, 6.45], yaw: Math.PI, pitch: -0.3 };
-const OVCAM = { pos: [1.2, 4.3, 7.3], yaw: Math.PI, pitch: -0.34 };
+const OVCAM = { pos: [-7.0, 3.8, -0.8], yaw: Math.PI, pitch: -0.28 };   // جوه بداية ٣٤٢م²، مش ورا فاصل
 let FPV = { pos: [0, 1.56, 5.9], yaw: Math.PI, pitch: 0, focal: 400 };
 function fitCam() {
   const yaw = FPV.yaw, pt = FPV.pitch, cp = Math.cos(pt);
@@ -548,10 +566,11 @@ function rgbOf(c) {
 }
 // نجف المحل: كل لمبة بتنور اللي حواليها
 const LAMPS = [];
-for (const lx of [-4.2, -0.2, 3.8, 7.8, 11.8]) for (const lz of [2.6, 5.9]) LAMPS.push([lx, 3.1, lz, 0.9]);
+[[-14,-10],[-6,-10],[0,-6],[-14,-3],[-6,-3],[6,-8],[13,-8],[-8,6],[2,8],[12,8]].forEach((q) => LAMPS.push([q[0], 3.1, q[1], 0.9]));
 function lampGain(cx, cy, cz, n) {
   let gsum = 0;
   for (let i = 0; i < LAMPS.length; i++) {
+    if (CURG && CURG.maint && CURG.maint.lamp === i) continue;   // اللمبة البايظة ما بتنورش في Canvas كمان
     const l = LAMPS[i], dx = l[0] - cx, dy = l[1] - cy, dz = l[2] - cz;
     const d2 = dx * dx + dy * dy + dz * dz;
     let ndl = 0.55;
@@ -1345,15 +1364,35 @@ const C_WOOD = '#b9824a', C_WOOD_D = '#8a5a2b', C_WOOD_L = '#d0a06a';
 const C_FLOOR_A = '#f7f5f0', C_FLOOR_B = '#ebe9e3', C_CONC_A = '#c3cad0', C_CONC_B = '#b6bec6';
 
 // إحداثيات عالمية صريحة: لا تحويل دوران حوالين الكاونتر يزوّح الأجهزة بعيدًا عنه.
-const PC_X = MGMT_X, REG_X = -4.45, BELT_X0 = -6.85, BELT_X1 = -5.35, SCAN_X = -5.02;
+const PC_X = MGMT_X, REG_X = -4.35, BELT_X0 = -7.32, BELT_X1 = -5.58, SCAN_X = -5.34;
+function tillUnits(g) { const T = g.till; return T.units && T.units.length ? T.units : (T.cust ? (T.cust.basket || []).flatMap((bb) => Array.from({ length: bb.qty }, () => ({ id: bb.id, scanned: false }))) : []); }
+function tillUnitLayout(g) {   // مصدر واحد للرسم وشعاع اللمس: كل الوحدات، فهرس أصلي، خانات ثابتة مهما اتمسح
+  const units = tillUnits(g), n = units.length; if (!n) return [];
+  const cols = n <= 6 ? 3 : n <= 12 ? 4 : n <= 20 ? 5 : 6, rows = Math.ceil(n / cols);
+  const x0 = BELT_X0 + 0.08, x1 = BELT_X1 - 0.08, z0 = TILL_Z - 0.40, z1 = TILL_Z + 0.44;
+  const cw = (x1 - x0) / cols, cd = (z1 - z0) / rows;
+  return units.map((u, i) => { const c = i % cols, r = Math.floor(i / cols);
+    return { i: i, unit: u, x: x0 + (c + 0.5) * cw, z: z0 + (r + 0.5) * cd, y: 1.19, w: Math.min(0.26, cw * 0.80), d: Math.min(0.24, cd * 0.80), h: 0.20, cw: cw, cd: cd }; });
+}
+function posButtons(g) {   // مستطيلات منطقية ٣٢٠×٢٠٠ واحدة لرسم الشاشة الفيزيائية ولمسها
+  const T = g.till, out = [];
+  if (T.state === 'pay' && T.cust) {
+    const names = { cash: '💵 كاش', card: '💳 كارت', wallet: '📱 محفظة' };
+    CONFIG.pay.forEach((m, i) => out.push({ id: 'pay:' + m, x: 8 + i * 104, y: 132, w: 96, h: 56, label: names[m], want: T.want === m, disabled: !(g.pos && g.pos.accept[m]) }));
+  } else if (T.state === 'change' && T.cust) {
+    const bs = [['chg:1','+1'],['chg:5','+5'],['chg:10','+10'],['chg:20','+20'],['chg:50','+50'],['chg:100','+100'],['chg:clr','↺ مسح'],['chg:all','الكل ' + T.change],['chg:ok','✓ OK']];
+    bs.forEach((b, i) => out.push({ id: b[0], x: 8 + (i % 3) * 104, y: 84 + Math.floor(i / 3) * 38, w: 96, h: 35, label: b[1], want: b[0] === 'chg:ok' }));
+  }
+  return out;
+}
 function pcQuad() {
   const zs = MGMT_Z - 0.052, xp = PC_X;
   return [[xp - 0.47, 1.76, zs], [xp + 0.47, 1.76, zs], [xp + 0.47, 1.20, zs], [xp - 0.47, 1.20, zs]];
 }
 function regQuad() {
-  // الشاشة وشها للكاشير شمال الكاونتر؛ شمال الصورة من مكانه هو +x
-  const zs = TILL_Z + 0.19, xr = REG_X;
-  return [[xr + 0.47, 1.92, zs], [xr - 0.47, 1.92, zs], [xr - 0.47, 1.34, zs], [xr + 0.47, 1.34, zs]];
+  // شاشة فيزيائية كبيرة وشها للكاشير شمال الكاونتر؛ شمال الصورة من مكانه هو +x
+  const zs = TILL_Z + 0.10, xr = REG_X;
+  return [[xr + 0.65, 2.08, zs], [xr - 0.65, 2.08, zs], [xr - 0.65, 1.27, zs], [xr + 0.65, 1.27, zs]];
 }
 function drawManagement(g) {
   const x = MGMT_X, z = MGMT_Z;
@@ -1390,24 +1429,24 @@ function drawTill(g) {
   box(tx, 0.92, tz, TILL_W + 0.16, 0.03, TILL_D + 0.16, 0, '#d5d4ce', {});
   shadowEllipse(tx, tz, TILL_W * 0.62, 0.72, 0.18);
   // سير المنتجات غرب جهاز القراءة
-  const bl = BELT_X1 - BELT_X0, bcx = (BELT_X0 + BELT_X1) / 2, beltZ = tz + 0.08;
-  box(bcx, 1.045, beltZ, bl + 0.1, 0.06, 0.56, 0, '#3b4148', { grad: true });
-  box(bcx, 1.082, beltZ, bl, 0.014, 0.46, 0, '#20242a', {});
-  for (let k = 0; k < 9; k++) box(BELT_X0 + (k + 0.5) * bl / 9, 1.093, beltZ, 0.025, 0.005, 0.43, 0, '#343b44', { noedge: true });
-  box(bcx, 1.10, beltZ - 0.27, bl + 0.1, 0.11, 0.035, 0, '#d8dde2', {});
-  box(bcx, 1.10, beltZ + 0.27, bl + 0.1, 0.11, 0.035, 0, '#d8dde2', {});
-  const units = T.units && T.units.length ? T.units : (T.cust ? (T.cust.basket || []).flatMap((bb) => Array.from({ length: bb.qty }, () => ({ id: bb.id, scanned: false }))) : []);
+  const bl = BELT_X1 - BELT_X0, bcx = (BELT_X0 + BELT_X1) / 2, beltZ = tz + 0.02;
+  box(bcx, 1.045, beltZ, bl + 0.1, 0.06, 1.02, 0, '#3b4148', { grad: true });
+  box(bcx, 1.082, beltZ, bl, 0.014, 0.92, 0, '#20242a', {});
+  for (let k = 0; k < 12; k++) box(BELT_X0 + (k + 0.5) * bl / 12, 1.093, beltZ, 0.025, 0.005, 0.88, 0, '#343b44', { noedge: true });
+  box(bcx, 1.10, beltZ - 0.50, bl + 0.1, 0.11, 0.035, 0, '#d8dde2', {});
+  box(bcx, 1.10, beltZ + 0.50, bl + 0.1, 0.11, 0.035, 0, '#d8dde2', {});
+  if (g.maint && g.maint.belt) { box(bcx, 1.10, beltZ - 0.53, 0.7, 0.16, 0.03, 0, '#8a2b20', {}); label3([bcx, 1.10, beltZ - 0.552], 'سير بطيء', 0.11, '#ffffff', { plane: true, yaw: Math.PI, w: 0.64, h: 0.14 }); }
   if (T.cust && ['scan', 'pay', 'change', 'paying'].includes(T.state)) {
-    units.filter((u) => !u.scanned).slice(0, 9).forEach((u, k) => {
-      const it = ITEMS[IDX[u.id]], px = BELT_X1 - 0.16 - (k % 5) * 0.27, pz = beltZ + (Math.floor(k / 5) ? 0.15 : -0.10);
-      box(px, 1.17, pz, 0.17, 0.18, 0.15, 0.12 * k, it.color, { grad: true });
-      box(px, 1.18, pz - 0.082, 0.10, 0.10, 0.008, 0, '#ffffff', { noedge: true });
-      box(px, 1.18, pz - 0.09, 0.065, 0.065, 0.006, 0, '#151515', { noedge: true });
-    });
-    units.filter((u) => u.scanned).slice(0, 8).forEach((u, k) => {
-      const it = ITEMS[IDX[u.id]];
-      box(-4.02 + (k % 3) * 0.13, 1.10 + Math.floor(k / 3) * 0.12, tz + 0.34, 0.11, 0.12, 0.11, 0.2 * k, it.color, { grad: true });
-    });
+    for (const q of tillUnitLayout(g)) {
+      const it = ITEMS[IDX[q.unit.id]], slide = q.unit.scanned && T.lastScan === q.i && T.beam > 0 ? (0.55 - T.beam) * 0.10 : 0;
+      const px = q.x + slide;
+      box(px, q.y, q.z, q.w, q.h, q.d, 0, it.color, { grad: true });
+      box(px, q.y + q.h / 2 + 0.004, q.z, q.w * 0.72, 0.008, q.d * 0.72, 0, q.unit.scanned ? '#2f9e5f' : '#ffffff', { noedge: true });
+      box(px, q.y, q.z - q.d / 2 - 0.005, Math.min(0.11, q.w * 0.55), 0.11, 0.008, 0, '#ffffff', { noedge: true });
+      box(px, q.y, q.z - q.d / 2 - 0.011, Math.min(0.075, q.w * 0.38), 0.075, 0.006, 0, '#151515', { noedge: true });
+      label3([px, q.y + 0.015, q.z - q.d / 2 - 0.02], q.unit.id, 0.085, '#fff', { kind: 'icon', plane: true, yaw: Math.PI, w: 0.13, h: 0.13 });
+      if (q.unit.scanned) box(px, q.y - 0.055, q.z - q.d / 2 - 0.014, q.w * 0.8, 0.025, 0.008, 0, '#35d07f', { emis: 0.35, noedge: true });
+    }
   }
   // جهاز QR/باركود ثابت على قاعدة + قارئ يدوي في حامل، وكلاهما على الكاونتر
   box(SCAN_X, 1.06, beltZ, 0.34, 0.07, 0.36, 0, '#252b32', { grad: true });
@@ -1418,14 +1457,14 @@ function drawTill(g) {
   boxR(SCAN_X + 0.02, 1.52, beltZ + 0.205, 0.20, 0.11, 0.018, 0, -0.38, 0, T.beam > 0 ? '#ff3030' : '#a11224', { emis: 0.65, noedge: true });
   box(SCAN_X - 0.02, 1.68, beltZ + 0.08, 0.07, 0.035, 0.07, 0, T.beam > 0 ? '#4ade80' : '#ffd166', { emis: 0.7, noedge: true });
   if (T.beam > 0) {
-    // شعاع أحمر واضح من رأس القارئ لمنتج على السير وقت القراءة
-    pushFace([[SCAN_X - 0.02, 1.50, beltZ - 0.03], [SCAN_X + 0.08, 1.50, beltZ - 0.03], [BELT_X1 - 0.05, 1.16, beltZ - 0.18], [BELT_X1 - 0.28, 1.16, beltZ + 0.10]], null, [255, 35, 35], [1, 1, 1], { alpha: 0.48, unlit: true, noedge: true });
-    box(BELT_X1 - 0.16, 1.19, beltZ - 0.04, 0.035, 0.035, 0.34, 0, '#ff2020', { emis: 1, noedge: true });
+    const q = tillUnitLayout(g).find((x) => x.i === T.lastScan) || { x: BELT_X1 - 0.16, z: beltZ, y: 1.19 };
+    pushFace([[SCAN_X - 0.02, 1.50, beltZ - 0.03], [SCAN_X + 0.08, 1.50, beltZ - 0.03], [q.x + 0.08, q.y + 0.08, q.z + 0.08], [q.x - 0.08, q.y + 0.08, q.z - 0.08]], null, [255, 35, 35], [1, 1, 1], { alpha: 0.48, unlit: true, noedge: true });
+    box(q.x, q.y + 0.10, q.z, 0.035, 0.035, 0.30, 0, '#ff2020', { emis: 1, noedge: true });
   }
   // كمبيوتر POS مستقل: قاعدة على الكاونتر، شاشة، كيبورد، درج وطابعة
   box(xr, 1.08, tz + 0.08, 0.92, 0.12, 0.58, 0, '#30373f', { grad: true });
-  box(xr, 1.63, tz + 0.24, 1.04, 0.72, 0.09, 0, '#20262e', { grad: true });
-  box(xr, 1.20, tz + 0.22, 0.18, 0.22, 0.14, 0, '#39424c', {});
+  box(xr, 1.675, tz + 0.16, 1.40, 0.91, 0.09, 0, '#20262e', { grad: true });
+  box(xr, 1.17, tz + 0.18, 0.18, 0.20, 0.14, 0, '#39424c', {});
   box(xr, 1.075, tz + 0.20, 0.52, 0.045, 0.32, 0, '#39424c', {});
   pushFace(regQuad(), [0, 0, -1], [10, 20, 30], [1, 1, 1], {});
   box(xr, 1.06, tz - 0.28, 0.72, 0.04, 0.24, 0, '#252b32', {});
@@ -1444,8 +1483,8 @@ function drawTill(g) {
   box(tx - 0.72, 3.35, tz, 0.035, 1.25, 0.035, 0, '#555b62', { noedge: true });
   box(tx + 0.72, 3.35, tz, 0.035, 1.25, 0.035, 0, '#555b62', { noedge: true });
   box(tx, 2.66, tz, 1.85, 0.44, 0.07, 0, v2Theme(g).accent, { grad: true });
-  label3([tx, 2.66, tz + 0.042], 'الكاشير POS', 0.27, '#ffffff', { plane: true, yaw: 0, w: 1.68, h: 0.37 });
-  label3([tx, 2.66, tz - 0.042], 'الكاشير POS', 0.27, '#ffffff', { plane: true, yaw: Math.PI, w: 1.68, h: 0.37 });
+  label3([tx, 2.66, tz + 0.042], 'الكاشير', 0.27, '#ffffff', { plane: true, yaw: 0, w: 1.68, h: 0.37 });
+  label3([tx, 2.66, tz - 0.042], 'الكاشير', 0.27, '#ffffff', { plane: true, yaw: Math.PI, w: 1.68, h: 0.37 });
   for (let i = 1; i < Math.min(6, QUEUE_SPOTS.length); i++) {
     const p = QUEUE_SPOTS[i];
     pushFace([[p[0] - 0.22, 0.014, p[1] - 0.1], [p[0] + 0.22, 0.014, p[1] - 0.1], [p[0] + 0.22, 0.014, p[1] + 0.1], [p[0] - 0.22, 0.014, p[1] + 0.1]], null, [255, 226, 150], [1, 1, 1], { alpha: 0.45 });
@@ -1473,13 +1512,13 @@ function drawTill2(g) {
 }
 
 // ---------- الشارع والمخزن (أوضة برة جنب المحل) ----------
-const ROOM_W = 6.6, ROOM_D = 9.0, ROOM_H = 3.2, ROOM_T = 0.2, RDW = 0.8;   // مخزن ملحق غرب المبنى z=0..9، برة مساحة البيع كلها
-const FD0 = 4.3, FD1 = 5.9, FDH = 2.35;
+const ROOM_H = 3.2, ROOM_T = 0.2, RDW = 0.8;   // مخزن ملحق بمراحل storRect، برة مساحة البيع
+const FD0 = -7.3, FD1 = -5.7, FDH = 2.35;
 const ENV = { cz: 0, ov: false };
 const SG = 0;   // مفيش شارع: المخزن أوضة ملحقة بالمبنى وبابها الداخلي في حيطة المحل الغربية
 const DS = { shop: { o: 0, want: false }, store: { o: 0, want: false }, gate: { o: 1, want: true } };
 const roomDX = () => LX0 - SG - 1.1;
-const zoneOf = (x, z) => (z < Z0 ? 3 : x >= LX0 ? 0 : (z >= -0.15 && z < ROOM_D + 0.15 && x >= LX0 - ROOM_W - 0.15 ? 2 : 1));
+const zoneOf = (x, z) => { const R = storRect(CURG || {}); return z < Z0 ? 3 : x >= LX0 ? 0 : (z >= R.z0 - 0.15 && z < R.z1 + 0.15 && x >= R.x0 - 0.15 ? 2 : 1); };
 // المحل والشارع الشمالي منطقة بصرية واحدة حوالين الزجاج الحقيقي؛ الحيطان المعتمة نفسها
 // بتكتب عمق وبتحجب اللي وراها، فمش محتاجين نخفي الداخل أو الناس بالفلترة.
 const zoneVisible = (z) => true;   // الحيطان المعتمة الديناميكية بعمق هي اللي تحجب، مش فلترة مناطق تخفي الداخل
@@ -1538,7 +1577,7 @@ function drawNorthGlass(g) {
   }
 }
 function drawOutsideBase(g, cz) {
-  const L = LX0 - SG, R0 = L - ROOM_W, D = ROOM_D, H = ROOM_H, T = ROOM_T, dx = L - 1.1;
+  const L = LX0 - SG, SR = storRect(g), R0 = SR.x0, A = SR.z0, D = SR.z1, H = ROOM_H, T = ROOM_T, dx = L - 1.1;
   const Q = (a, b, c, d, n, col, Lc, o) => pushFace([a, b, c, d], n, col, Lc, o || { noedge: true });
   const dayFrac = clamp(1 - ((g && g.timeLeft) || CONFIG.daySeconds) / CONFIG.daySeconds, 0, 1);
   const sky = mixc(mixc([186, 222, 247], [246, 166, 105], clamp((dayFrac - 0.48) / 0.34, 0, 1)), [42, 52, 92], clamp((dayFrac - 0.82) / 0.18, 0, 1)), SK = [1.12, 1.12, 1.12];
@@ -1560,27 +1599,27 @@ function drawOutsideBase(g, cz) {
   // ===== المخزن الملحق: أوضة برة مساحة البيع، بابها الوحيد داخلي في حيطة المحل الغربية =====
   const nz = [0, 0, -1], np = [0, 0, 1], nxp = [1, 0, 0], nxm = [-1, 0, 0];
   const lRoom = 0.95, wl = (n, reg) => lightAt(n, reg);
-  for (let ix = 0; ix < 7; ix++) for (let iz = 0; iz < 9; iz++) {
-    const x0 = R0 + ix * (ROOM_W / 7), x1 = x0 + ROOM_W / 7, z0 = iz, z1 = iz + 1, j = (0.96 + hash(ix * 5 + iz * 11) * 0.06) * lRoom;
+  for (let ix = 0; ix < Math.ceil(SR.w); ix++) for (let iz = 0; iz < Math.ceil(D - A); iz++) {
+    const x0 = R0 + ix, x1 = Math.min(L, x0 + 1), z0 = A + iz, z1 = Math.min(D, z0 + 1), j = (0.96 + hash(ix * 5 + iz * 11) * 0.06) * lRoom;
     Q([x0 + 0.02, 0.004, z0 + 0.02], [x1 - 0.02, 0.004, z0 + 0.02], [x1 - 0.02, 0.004, z1 - 0.02], [x0 + 0.02, 0.004, z1 - 0.02], [0, 1, 0], ((ix + iz) & 1) ? [188, 194, 199] : [176, 183, 190], [LU[0] * j, LU[1] * j, LU[2] * j]);
   }
   baseMode = false;   // كل حيطان المخزن معتمة بعمق حقيقي (WebGL) وقطع صغيرة لفرز Canvas
-  Q([R0, H, 0], [L, H, 0], [L, H, D], [R0, H, D], [0, -1, 0], [240, 238, 230], [1.0, 1.0, 0.97]);
-  for (const lz of [1.8, 4.5, 7.2]) Q([R0 + 1.2, H - 0.02, lz - 0.5], [L - 1.2, H - 0.02, lz - 0.5], [L - 1.2, H - 0.02, lz + 0.5], [R0 + 1.2, H - 0.02, lz + 0.5], [0, -1, 0], [255, 252, 238], [1.25, 1.25, 1.2]);
+  Q([R0, H, A], [L, H, A], [L, H, D], [R0, H, D], [0, -1, 0], [240, 238, 230], [1.0, 1.0, 0.97]);
+  for (const lz of [A + 1.8, (A + D) / 2, D - 1.8]) Q([R0 + 1.2, H - 0.02, lz - 0.5], [L - 1.2, H - 0.02, lz - 0.5], [L - 1.2, H - 0.02, lz + 0.5], [R0 + 1.2, H - 0.02, lz + 0.5], [0, -1, 0], [255, 252, 238], [1.25, 1.25, 1.2]);
   const segX = (xa, xb, fn) => { const n = Math.max(1, Math.ceil(Math.abs(xb - xa) / 0.8)); for (let k = 0; k < n; k++) fn(xa + (xb - xa) * k / n, xa + (xb - xa) * (k + 1) / n); };
   const wallZ = (zz, n, xa, xb, y0, y1, col) => segX(xa, xb, (u, v) => Q(n[2] > 0 ? [u, y0, zz] : [v, y0, zz], n[2] > 0 ? [v, y0, zz] : [u, y0, zz], n[2] > 0 ? [v, y1, zz] : [u, y1, zz], n[2] > 0 ? [u, y1, zz] : [v, y1, zz], n, col, wl(n, 1.0), { noedge: true, grad: true }));
   const wallX = (xx, n, za, zb, y0, y1, col) => segX(za, zb, (u, v) => Q(n[0] > 0 ? [xx, y0, u] : [xx, y0, v], n[0] > 0 ? [xx, y0, v] : [xx, y0, u], n[0] > 0 ? [xx, y1, v] : [xx, y1, u], n[0] > 0 ? [xx, y1, u] : [xx, y1, v], n, col, wl(n, 1.0), { noedge: true, grad: true }));
   // جوه: شمال وجنوب وغرب مصمتة، والشرقية المشتركة فيها فتحة الباب الداخلي بس
-  wallZ(0, np, R0, L, 0, H, [231, 226, 212]); wallZ(0.012, np, R0, L, 0, 0.95, [138, 150, 162]); wallZ(0.014, np, R0, L, 0.95, 1.03, [42, 157, 143]);
+  wallZ(A, np, R0, L, 0, H, [231, 226, 212]); wallZ(A + 0.012, np, R0, L, 0, 0.95, [138, 150, 162]); wallZ(A + 0.014, np, R0, L, 0.95, 1.03, [42, 157, 143]);
   wallZ(D, nz, R0, L, 0, H, [231, 226, 212]); wallZ(D - 0.012, nz, R0, L, 0, 0.95, [138, 150, 162]); wallZ(D - 0.014, nz, R0, L, 0.95, 1.03, [42, 157, 143]);
-  wallX(R0, nxp, 0, D, 0, H, [226, 221, 207]); wallX(R0 + 0.012, nxp, 0, D, 0, 0.95, [138, 150, 162]);
-  wallX(L - 0.02, nxm, 0, FD0, 0, H, [228, 223, 209]); wallX(L - 0.02, nxm, FD1, D, 0, H, [228, 223, 209]); wallX(L - 0.02, nxm, FD0, FD1, FDH, H, [228, 223, 209]);
+  wallX(R0, nxp, A, D, 0, H, [226, 221, 207]); wallX(R0 + 0.012, nxp, A, D, 0, 0.95, [138, 150, 162]);
+  wallX(L - 0.02, nxm, A, FD0, 0, H, [228, 223, 209]); wallX(L - 0.02, nxm, FD1, D, 0, H, [228, 223, 209]); wallX(L - 0.02, nxm, FD0, FD1, FDH, H, [228, 223, 209]);
   // بره: جسم ملحق بالمبنى من غير أي باب أو شباك شارع
-  wallZ(-T, nz, R0 - T, L, 0, H + 0.18, [236, 235, 229]); wallZ(D + T, np, R0 - T, L, 0, H + 0.18, [236, 235, 229]);
-  wallX(R0 - T, nxm, -T, D + T, 0, H + 0.18, [232, 231, 225]);
-  wallX(R0 - T - 0.012, nxm, -T, D + T, 0, 0.5, [205, 205, 198]); wallX(R0 - T - 0.012, nxm, -T, D + T, H - 0.24, H + 0.18, hex(v2Theme(g).accent));
-  wallZ(D + T + 0.012, np, R0 - T, L, H - 0.24, H + 0.18, hex(v2Theme(g).accent)); wallZ(-T - 0.012, nz, R0 - T, L, H - 0.24, H + 0.18, hex(v2Theme(g).accent));
-  Q([R0 - T, H + 0.18, -T], [L, H + 0.18, -T], [L, H + 0.18, D + T], [R0 - T, H + 0.18, D + T], [0, 1, 0], [96, 100, 106], LU, { noedge: true });
+  wallZ(A - T, nz, R0 - T, L, 0, H + 0.18, [236, 235, 229]); wallZ(D + T, np, R0 - T, L, 0, H + 0.18, [236, 235, 229]);
+  wallX(R0 - T, nxm, A - T, D + T, 0, H + 0.18, [232, 231, 225]);
+  wallX(R0 - T - 0.012, nxm, A - T, D + T, 0, 0.5, [205, 205, 198]); wallX(R0 - T - 0.012, nxm, A - T, D + T, H - 0.24, H + 0.18, hex(v2Theme(g).accent));
+  wallZ(D + T + 0.012, np, R0 - T, L, H - 0.24, H + 0.18, hex(v2Theme(g).accent)); wallZ(A - T - 0.012, nz, R0 - T, L, H - 0.24, H + 0.18, hex(v2Theme(g).accent));
+  Q([R0 - T, H + 0.18, A - T], [L, H + 0.18, A - T], [L, H + 0.18, D + T], [R0 - T, H + 0.18, D + T], [0, 1, 0], [96, 100, 106], LU, { noedge: true });
   baseMode = true;
   // ===== الواجهة الجنوبية الزجاج (الواجهة الطويلة على الشارع زي الخريطة) =====
   {
@@ -1614,11 +1653,11 @@ function drawOutsideBase(g, cz) {
   baseMode = false;
   { const fcX = LX0 - 0.2, lf = wl(nxm, 1.05);
     const fp = (za, zb, y0, y1, col) => { const n = Math.max(1, Math.ceil(Math.abs(zb - za) / 0.8)); for (let k = 0; k < n; k++) { const u = za + (zb - za) * k / n, v = za + (zb - za) * (k + 1) / n; Q([fcX, y0, v], [fcX, y0, u], [fcX, y1, u], [fcX, y1, v], nxm, col, lf, { noedge: true, grad: true }); } };
-    fp(Z0, 0, 0, WALL_H, [244, 243, 238]); fp(ROOM_D, Z1, 0, WALL_H, [244, 243, 238]);
-    fp(Z0, 0, 0, 0.35, [213, 213, 207]); fp(ROOM_D, Z1, 0, 0.35, [213, 213, 207]);
-    fp(Z0, 0, WALL_H - 0.32, WALL_H, hex(v2Theme(g).accent)); fp(ROOM_D, Z1, WALL_H - 0.32, WALL_H, hex(v2Theme(g).accent));
+    fp(Z0, A, 0, WALL_H, [244, 243, 238]); fp(D, Z1, 0, WALL_H, [244, 243, 238]);
+    fp(Z0, A, 0, 0.35, [213, 213, 207]); fp(D, Z1, 0, 0.35, [213, 213, 207]);
+    fp(Z0, A, WALL_H - 0.32, WALL_H, hex(v2Theme(g).accent)); fp(D, Z1, WALL_H - 0.32, WALL_H, hex(v2Theme(g).accent));
     // شبابيك عرض مقفولة على الحيطة (زجاج على سطح مصمت، مش باب)
-    for (const [za, zb] of [[Z0 + 1.2, -1.2], [ROOM_D + 0.8, Z1 - 0.8]]) {
+    for (const [za, zb] of [[D + 0.8, Z1 - 0.8]]) {
       Q([fcX - 0.02, 0.5, zb], [fcX - 0.02, 0.5, za], [fcX - 0.02, 2.35, za], [fcX - 0.02, 2.35, zb], nxm, [150, 190, 205], [1.02, 1.04, 1.04], { noedge: true });
       for (let mz = za; mz <= zb + 0.01; mz += 1.15) box(fcX - 0.04, 1.42, mz, 0.06, 1.95, 0.07, 0, '#e8ecec', {});
       box(fcX - 0.04, 2.4, (za + zb) / 2, 0.06, 0.09, zb - za + 0.1, 0, '#e8ecec', {});
@@ -1628,7 +1667,7 @@ function drawOutsideBase(g, cz) {
   baseMode = true;
 }
 function drawOutsideDyn(g, cz, ov) {
-  const L = LX0 - SG, R0 = L - ROOM_W, D = ROOM_D;
+  const L = LX0 - SG, SR = storRect(g), R0 = SR.x0, D = SR.z1;
   { // دايمًا: حيطان المخزن الديناميكية تحجبها من أي منطقة غلط
     const region2 = 0.95, stBoards = 2 + lvl(g, 'store');
     for (let i = 0; i < NS; i++) {
@@ -1647,7 +1686,7 @@ function drawOutsideDyn(g, cz, ov) {
       label3([px, uh + 0.42, pz + 0.065], n > 0 ? '‪×' + n + '‬' : 'فاضي', 0.12, n > 0 ? '#fff' : '#ffb3a3', { plane:true, yaw:0, w:0.36, h:0.17 });
       shadowEllipse(px, pz + 0.02, 0.24, 0.36, 0.18);
     }
-    box(L - 3.3, 2.82, 0.045, 1.5, 0.38, 0.05, 0, '#173d35', {}); label3([L - 3.3, 2.82, 0.078], 'المخزن', 0.25, '#ffffff', { plane:true, yaw:0, w:1.35, h:0.32 });
+    box((R0 + L) / 2, 2.82, SR.z0 + 0.045, 1.5, 0.38, 0.05, 0, '#173d35', {}); label3([(R0 + L) / 2, 2.82, SR.z0 + 0.078], 'المخزن', 0.25, '#ffffff', { plane:true, yaw:0, w:1.35, h:0.32 });
   }
 }
 
@@ -1669,7 +1708,7 @@ function drawDoorLeaves() {
 function stepDoors(dt, g, actors, player) {
   const near = (o, cx, cz, r) => o && Math.abs(o.x - cx) < r && Math.abs(o.z - cz) < r;
   const mv = [].concat(actors); if (g.rs) mv.push(g.rs); if (g.os) mv.push(g.os);
-  let auto = false; for (const a of mv) if (near(a, LX0, 5.1, 1.6)) auto = true;
+  let auto = false; for (const a of mv) if (near(a, LX0, ENTRY_Z, 1.6)) auto = true;
   const k = Math.min(1, dt * 7);
   DS.shop.o += (((DS.shop.want || auto) ? 1 : 0) - DS.shop.o) * k; DS.store = DS.shop;
   // بوابة الشارع: مفتوحة مع اليافطة؛ وهي مغلقة بتفتح لحظيًا لخروج اللي جوه أو مرور اللاعب بس
@@ -1721,7 +1760,7 @@ function drawNorthStreet(g) {
 }
 
 function drawEnvironment(g, carrying) {
-  LX0 = X0; syncBays(g);   // مساحة البيع ثابتة؛ المخزن ملحق براها والتوسعة بتفتح النصف الشرقي
+  LX0 = X0; CURG = g; syncBays(g);   // الحدود من جدول المراحل؛ المخزن ملحق برة البيع
   baseMode = true; drawOutsideBase(g, ENV.cz); baseMode = false;
   drawDoorLeaves();
   drawOutsideDyn(g, ENV.cz, false);   // الداخل والمخزن يترسموا دايمًا والحيطان بعمق تحجب الصح
@@ -1751,7 +1790,7 @@ function drawEnvironment(g, carrying) {
       const mx = ix + 0.5, mz = iz + 0.5;
       const dW = Math.min(mx - LX0, X1 - mx, mz - Z0, Z1 - mz);
       let ao = 0.70 + 0.30 * sstep(0.2, 1.7, dW);
-      if (mz < 1.1 && mx < PART_X) ao *= 0.8;
+      if (mx > openX1(g) || mz > openZ1(g)) ao *= 0.78;
       const j = (0.965 + hash(ix * 31 + iz * 17) * 0.07) * ao;
       const gr = store ? [150, 154, 158] : [210, 208, 202];
       quadF([ix, 0, iz], [ix + 1, 0, iz], [ix + 1, 0, iz + 1], [ix, 0, iz + 1], [0, 1, 0], gr, [LU[0] * ao, LU[1] * ao, LU[2] * ao], { noedge: true });
@@ -1774,14 +1813,6 @@ function drawEnvironment(g, carrying) {
     for (let i = 0; i < 14; i++) { const t = i / 14 * Math.PI * 2, k = 0.8 + 0.25 * hash(i * 3.1 + x); pts.push([x + Math.cos(t) * r * k, 0.007, z + Math.sin(t) * r * 0.7 * k]); }
     pushFace(pts, null, [30, 28, 26], [1, 1, 1], { alpha: a, noedge: true });
   };
-  // بلاطة لون فاتح تحت الرفوف
-  const LW = lightAt([0, 1, 0], 1);
-  quadF([-5.6, 0.008, 0.9], [3.2, 0.008, 0.9], [3.2, 0.008, 2.7], [-5.6, 0.008, 2.7], [0, 1, 0], hex('#ffe9c9'), [LW[0] * 0.9, LW[1] * 0.9, LW[2] * 0.9], { noedge: true });
-  // ممر الكاشير (خطوط أرضية)
-  quadF([-5.6, 0.009, 2.68], [3.2, 0.009, 2.68], [3.2, 0.009, 2.74], [-5.6, 0.009, 2.74], [0, 1, 0], hex(v2Theme(g).accent), [LW[0] * 0.9, LW[1] * 0.9, LW[2] * 0.9], { noedge: true, alpha: 0.55 });
-  // مسار أحمر على الأرض من الباب للكاشير (زي خط الخريطة)
-  quadF([LX0 + 0.2, 0.010, 5.02], [1.6, 0.010, 5.02], [1.6, 0.010, 5.18], [LX0 + 0.2, 0.010, 5.18], [0, 1, 0], hex(v2Theme(g).accent), [LW[0] * 0.92, LW[1] * 0.92, LW[2] * 0.92], { noedge: true, alpha: 0.5 });
-
   // الحيطة الشمالية الداخلية بنفس فتحات الواجهة. ديناميكية عمدًا: في WebGL بتكتب عمق
   // وتحجب العربيات والناس غير من الزجاج، وفي Canvas قطعها الصغيرة بتتفرز مع باقي المشهد.
   const nBack = [0, 0, 1];
@@ -1804,7 +1835,7 @@ function drawEnvironment(g, carrying) {
   baseMode = false;   // حيطة المخزن/المحل الغربية ديناميكية: تحجب باب وكراتين المخزن إلا من فتحتها
   // الحيطة الغربية فيها باب المخزن الداخلي
   const nL = [1, 0, 0], ll = lightAt(nL, 1);
-  const DZ0 = 4.3, DZ1 = 5.9, DH = 2.35;
+  const DZ0 = FD0, DZ1 = FD1, DH = FDH;
   const wseg = (za, zb, y0, y1, col, xx) => { const n = Math.max(1, Math.ceil(Math.abs(zb - za) / 0.8)); for (let k = 0; k < n; k++) { const u = za + (zb - za) * k / n, v = za + (zb - za) * (k + 1) / n; quadF([xx == null ? LX0 : xx, y0, u], [xx == null ? LX0 : xx, y0, v], [xx == null ? LX0 : xx, y1, v], [xx == null ? LX0 : xx, y1, u], nL, col, ll, { grad: true, noedge: true }); } };
   wseg(Z0, DZ0, 0, WALL_H, hex(C_WALL2)); wseg(DZ1, Z1, 0, WALL_H, hex(C_WALL2)); wseg(DZ0, DZ1, DH, WALL_H, hex(C_WALL2));
   wseg(Z0, DZ0, 0, 0.95, hex(C_WAIN), LX0 + 0.012); wseg(DZ1, Z1, 0, 0.95, hex(C_WAIN), LX0 + 0.012);
@@ -1848,7 +1879,7 @@ function drawEnvironment(g, carrying) {
   }
   // لوحة الأسعار (سبورة) على الحيطة الشمال
   {
-    const bz0 = 1.1, bz1 = 3.5, by0 = 1.1, by1 = 2.5, bx = LX0 + 0.025;
+    const bz0 = -4.5, bz1 = -2.1, by0 = 1.1, by1 = 2.5, bx = LX0 + 0.025;
     quadF([bx, by0 - 0.07, bz0 - 0.07], [bx, by0 - 0.07, bz1 + 0.07], [bx, by1 + 0.07, bz1 + 0.07], [bx, by1 + 0.07, bz0 - 0.07], nL, hex('#6b4a2a'), ll, { noedge: true });
     quadF([bx + 0.004, by0, bz0], [bx + 0.004, by0, bz1], [bx + 0.004, by1, bz1], [bx + 0.004, by1, bz0], nL, hex('#22302c'), [0.95, 0.97, 0.95], { grad: true, noedge: true });
     const zc = (bz0 + bz1) / 2;
@@ -1884,19 +1915,15 @@ function drawEnvironment(g, carrying) {
     for (let tx2 = LX0 + 2.4; tx2 < X1 - 0.4; tx2 += 3.6) box(tx2, WALL_H - 0.3, (Z0 + Z1) / 2, 0.15, 0.24, Z1 - Z0 - 0.2, 0, '#a9b1b9', {});
   }
   // ألواح إضاءة في السقف
-  for (const lp of LAMPS) {
-    quadF([lp[0] - 0.95, WALL_H - 0.14, lp[2] - 0.42], [lp[0] + 0.95, WALL_H - 0.14, lp[2] - 0.42], [lp[0] + 0.95, WALL_H - 0.14, lp[2] + 0.42], [lp[0] - 0.95, WALL_H - 0.14, lp[2] + 0.42], [0, -1, 0], [255, 252, 238], [1.35, 1.35, 1.3], { noedge: true });
-  }
+  LAMPS.forEach((lp, li) => {
+    const broken = g.maint && g.maint.lamp === li, flick = broken && Math.sin(clockNow() * 2.2 + li) > 0.86;
+    quadF([lp[0] - 0.95, WALL_H - 0.14, lp[2] - 0.42], [lp[0] + 0.95, WALL_H - 0.14, lp[2] - 0.42], [lp[0] + 0.95, WALL_H - 0.14, lp[2] + 0.42], [lp[0] - 0.95, WALL_H - 0.14, lp[2] + 0.42], [0, -1, 0], broken ? (flick ? [120, 105, 80] : [52, 52, 58]) : [255, 252, 238], broken ? [0.7, 0.7, 0.7] : [1.35, 1.35, 1.3], { noedge: true });
+    if (broken) { box(lp[0], WALL_H - 0.28, lp[2], 0.5, 0.08, 0.18, 0, '#3a3a40', {}); }
+  });
   const nF = [0, 0, -1], lfk = [0.97, 0.94, 0.9];
   quadF([X1, 0, Z1], [LX0, 0, Z1], [LX0, WALL_H, Z1], [X1, WALL_H, Z1], nF, hex(C_WALL2), lfk, { grad: true, noedge: true });
   quadF([X1, 0, Z1 - 0.01], [LX0, 0, Z1 - 0.01], [LX0, 0.95, Z1 - 0.01], [X1, 0.95, Z1 - 0.01], nF, hex(C_WAIN), lfk, { noedge: true });
   quadF([X1, 0.95, Z1 - 0.01], [LX0, 0.95, Z1 - 0.01], [LX0, 1.06, Z1 - 0.01], [X1, 1.06, Z1 - 0.01], nF, hex(v2Theme(g).accent), lfk, { noedge: true });
-  // براويز على حيطة ورا اللاعب
-  for (const fx of [-4.2, -1.6, 4.4, 8.8, 12.6]) {
-    quadF([fx + 0.5, 1.5, Z1 - 0.012], [fx - 0.5, 1.5, Z1 - 0.012], [fx - 0.5, 2.4, Z1 - 0.012], [fx + 0.5, 2.4, Z1 - 0.012], nF, hex(v2Theme(g).accent), lfk, {});
-    quadF([fx + 0.43, 1.57, Z1 - 0.014], [fx - 0.43, 1.57, Z1 - 0.014], [fx - 0.43, 2.33, Z1 - 0.014], [fx + 0.43, 2.33, Z1 - 0.014], nF, hex(fx < 0 ? '#bfe0ea' : '#ffd9a0'), lfk, { grad: true, noedge: true });
-    quadF([fx + 0.43, 1.57, Z1 - 0.016], [fx - 0.43, 1.57, Z1 - 0.016], [fx - 0.2, 1.95, Z1 - 0.016], [fx + 0.2, 1.8, Z1 - 0.016], nF, hex('#57a83f'), lfk, { noedge: true });
-  }
   // لافتة اسم المحل: لوحة على الحيطة الجنوبية (بعد حيطة الجنوب عشان تترسم فوقها)
   {
     const ln2 = [0, 0, -1], lS = lightAt(ln2, 1.0), zS = Z1 - 0.012;
@@ -1912,21 +1939,33 @@ function drawEnvironment(g, carrying) {
   // اللوحات بتترسم بعد الأساس (المرور الأساسي للنص كان بيقصّها)
   for (const q of PEND_LBL) label3([q[0], q[1], q[2]], q[3], q[4], '#ffffff', { plane:true, yaw:q[5]||0, w:q[6]||2, h:q[7]||0.5 });
 
-  // فاصل النصف الشرقي: حيطة/ألواح إنشاءات حقيقية بعمق، بتتشال كلها بترقية «افتح النصف التاني»
-  if (!floorOpen(g)) {
-    for (let z = Z0; z < Z1 - 0.001; z += 0.75) {
-      const z1 = Math.min(Z1, z + 0.75), mid = (z + z1) / 2;
-      box(PART_X, WALL_H / 2, mid, 0.18, WALL_H, z1 - z, 0, (Math.round(z * 2) & 1) ? '#e6e0d2' : '#ded5c4', { grad: true });
-      box(PART_X - 0.12, 1.35, mid, 0.05, 2.7, z1 - z - 0.04, 0, (Math.round(z * 2) & 1) ? '#b9824a' : '#a9713d', { grad: true });
-      box(PART_X + 0.12, 1.35, mid, 0.05, 2.7, z1 - z - 0.04, 0, '#c9c2b2', { grad: true });
+  // فواصل المرحلة: شرقي و/أو جنوبي، ديناميكية مقطعة بعمق حقيقي من جدول واحد
+  {
+    const R = stageRect(g), next = R.stage < 10 ? CONFIG.upgrades.find((u) => u.id === 'floor').costs[R.stage] : 0;
+    const signTxt = '🧱 مرحلة ' + (R.stage + 1) + ' · ' + next + ' ج';
+    if (R.x1 < X1 - 0.001) {
+      for (let z = Z0; z < R.z1 - 0.001; z += 0.75) {
+        const z1 = Math.min(R.z1, z + 0.75), mid = (z + z1) / 2;
+        box(R.x1, WALL_H / 2, mid, 0.18, WALL_H, z1 - z, 0, (Math.round(z * 2) & 1) ? '#e6e0d2' : '#ded5c4', { grad: true });
+        box(R.x1 - 0.12, 1.35, mid, 0.05, 2.7, z1 - z - 0.04, 0, (Math.round(z * 2) & 1) ? '#b9824a' : '#a9713d', { grad: true });
+      }
+      for (let z = Z0 + 0.4; z < R.z1; z += 1.5) box(R.x1 - 0.17, 1.35, z, 0.07, 2.85, 0.09, 0, '#68401d', {});
+      const sz = (Z0 + R.z1) / 2;
+      box(R.x1 - 0.22, 2.05, sz, 0.06, 0.86, 2.6, 0, '#173d5c', { grad: true });
+      label3([R.x1 - 0.27, 2.22, sz], '🧱 توسعة المحل', 0.28, '#ffffff', { plane: true, yaw: -Math.PI / 2, w: 2.4, h: 0.38 });
+      label3([R.x1 - 0.27, 1.82, sz], signTxt + ' من الإدارة', 0.16, '#ffd166', { plane: true, yaw: -Math.PI / 2, w: 2.4, h: 0.26 });
     }
-    for (let z = Z0 + 0.4; z < Z1; z += 1.5) { box(PART_X - 0.17, 1.35, z, 0.07, 2.85, 0.09, 0, '#68401d', {}); }
-    box(PART_X - 0.17, 2.78, 0, 0.07, 0.14, Z1 - Z0, 0, '#68401d', {});
-    box(PART_X - 0.17, 0.12, 0, 0.07, 0.18, Z1 - Z0, 0, '#54351f', {});
-    for (const sz of [-8, 0, 8]) {
-      box(PART_X - 0.22, 2.05, sz, 0.06, 0.86, 2.6, 0, '#173d5c', { grad: true });
-      label3([PART_X - 0.27, 2.22, sz], '🧱 النصف التاني', 0.30, '#ffffff', { plane: true, yaw: -Math.PI / 2, w: 2.4, h: 0.40 });
-      label3([PART_X - 0.27, 1.82, sz], 'بيتفتح من التوسعة · ٩٠٠ ج', 0.17, '#ffd166', { plane: true, yaw: -Math.PI / 2, w: 2.4, h: 0.26 });
+    if (R.z1 < Z1 - 0.001) {
+      for (let x = X0; x < R.x1 - 0.001; x += 0.75) {
+        const x1 = Math.min(R.x1, x + 0.75), mid = (x + x1) / 2;
+        box(mid, WALL_H / 2, R.z1, x1 - x, WALL_H, 0.18, 0, (Math.round(x * 2) & 1) ? '#e6e0d2' : '#ded5c4', { grad: true });
+        box(mid, 1.35, R.z1 - 0.12, x1 - x - 0.04, 2.7, 0.05, 0, (Math.round(x * 2) & 1) ? '#b9824a' : '#a9713d', { grad: true });
+      }
+      for (let x = X0 + 0.4; x < R.x1; x += 1.5) box(x, 1.35, R.z1 - 0.17, 0.09, 2.85, 0.07, 0, '#68401d', {});
+      const sx2 = -8.5;
+      box(sx2, 2.05, R.z1 - 0.22, 2.6, 0.86, 0.06, 0, '#173d5c', { grad: true });
+      label3([sx2, 2.22, R.z1 - 0.27], '🧱 توسعة المحل', 0.28, '#ffffff', { plane: true, yaw: Math.PI, w: 2.4, h: 0.38 });
+      label3([sx2, 1.82, R.z1 - 0.27], signTxt + ' من الإدارة', 0.16, '#ffd166', { plane: true, yaw: Math.PI, w: 2.4, h: 0.26 });
     }
   }
   // الرفوف والتلاجات (كل وحدة = منتجين، ومكانها حر)
@@ -1940,7 +1979,29 @@ function drawEnvironment(g, carrying) {
       return;
     }
     const fr = bt !== 'shelf', fcol = bt === 'juice' ? '#3f86b8' : '#a8423c';
-    // خشب واضح: ضهر ألواح رأسية بعروق، جوانب وقوائم سميكة (التلاجة خشب بزجاج وحلية لونها)
+    if (fr) {
+      // تلاجة ستانلس حقيقية: هيكل معدن، ضهر داخلي فاتح، أرفف سلك، زجاج، مقابض، تهوية وحرارة — صفر خشب
+      box(sx, 1.04, 0.17, 1.24, 2.08, 0.09, 0, '#d7e2e8', { grad: true });
+      for (let k = 0; k < 7; k++) box(sx - 0.48 + k * 0.16, 1.04, 0.225, 0.018, 1.82, 0.012, 0, '#aebec8', { noedge: true });
+      box(sx - 0.62, 1.04, 0.52, 0.09, 2.12, 0.82, 0, '#9fb0bc', { grad: true });
+      box(sx + 0.62, 1.04, 0.52, 0.09, 2.12, 0.82, 0, '#9fb0bc', { grad: true });
+      box(sx, 2.12, 0.52, 1.34, 0.12, 0.86, 0, '#7f929f', { grad: true });
+      box(sx, 0.10, 0.52, 1.30, 0.20, 0.84, 0, '#5d6d78', { grad: true });
+      box(sx - 0.67, 1.04, 0.52, 0.03, 1.95, 0.76, 0, fcol, {}); box(sx + 0.67, 1.04, 0.52, 0.03, 1.95, 0.76, 0, fcol, {});
+      [0.42, 0.95, 1.48].forEach((by) => {
+        for (let k = 0; k < 9; k++) box(sx - 0.52 + k * 0.13, by, 0.55, 0.018, 0.025, 0.68, 0, '#c7d3db', { noedge: true, bias: 0.2 });
+        box(sx, by, 0.24, 1.16, 0.03, 0.035, 0, '#8fa2af', { bias: 0.2 });
+        box(sx, by - 0.005, 0.905, 1.18, 0.07, 0.035, 0, fcol, { bias: 0.2 });
+        box(sx, by + 0.07, 0.30, 1.08, 0.025, 0.025, 0, '#eaf7ff', { emis: 0.55, noedge: true });   // نور داخلي
+      });
+      box(sx, 1.04, 0.968, 1.16, 1.82, 0.015, 0, '#d6ecf7', { alpha: 0.20, noedge: true });
+      box(sx, 1.04, 0.985, 0.045, 1.86, 0.035, 0, '#718593', {});
+      box(sx - 0.10, 1.05, 1.02, 0.035, 0.78, 0.045, 0, '#e2ebf0', {}); box(sx + 0.10, 1.05, 1.02, 0.035, 0.78, 0.045, 0, '#e2ebf0', {});   // مقابض
+      for (let k = 0; k < 6; k++) box(sx - 0.42 + k * 0.17, 0.10, 0.955, 0.11, 0.025, 0.02, 0, '#26313a', { noedge: true });   // تهوية
+      box(sx + 0.42, 2.12, 0.965, 0.34, 0.16, 0.025, 0, '#101820', {});
+      label3([sx + 0.42, 2.12, 0.985], (g.maint && g.maint.fridge) ? '9°C !' : '3°C', 0.11, (g.maint && g.maint.fridge) ? '#ff9a86' : '#7ee0ff', { plane: true, yaw: 0, w: 0.30, h: 0.13 });
+      label3([sx - 0.28, 2.12, 0.965], bt === 'juice' ? '❄ عصاير' : '❄ لحوم وجبن', 0.12, '#ffffff', { plane: true, yaw: 0, w: 0.72, h: 0.16 });
+    } else {
     for (let k = 0; k < 6; k++) {
       box(sx - 0.51 + k * 0.204, 1.02, 0.16, 0.19, 2.04, 0.07, 0, k % 2 ? '#a9713d' : '#96622f', { grad: true });
       box(sx - 0.56 + k * 0.204 + (k % 3) * 0.035, 1.02, 0.205, 0.018, 1.9, 0.012, 0, '#68401d', { noedge: true });
@@ -1950,20 +2011,17 @@ function drawEnvironment(g, carrying) {
     box(sx + 0.6, 1.02, 0.5, 0.09, 2.08, 0.80, 0, '#835322', { grad: true });
     for (const px2 of [-0.62, 0.62]) for (const pz2 of [0.14, 0.88]) box(sx + px2, 1.04, pz2, 0.11, 2.14, 0.11, 0, '#68401d', { grad: true });
     box(sx, 0.10, 0.52, 1.28, 0.20, 0.82, 0, '#7a4d20', { grad: true });
-    if (fr) { box(sx - 0.66, 1.02, 0.5, 0.035, 2.0, 0.76, 0, fcol, {}); box(sx + 0.66, 1.02, 0.5, 0.035, 2.0, 0.76, 0, fcol, {}); }
-    const TOFF = fr ? [0, 0, 0] : [0.2, 0.05, -0.1];
     [0.42, 0.95, 1.48].forEach((by, ti) => {
-      const o = TOFF[ti];
+      const o = [0.2, 0.05, -0.1][ti];
       for (let k = 0; k < 4; k++) box(sx, by, 0.22 + k * 0.20 + o, 1.2, 0.075, 0.185, 0, k % 2 ? '#c08a4e' : '#b27a3f', { grad: true, bias: 0.2 });
       for (let k = 0; k < 5; k++) box(sx - 0.42 + (k % 2) * 0.22, by + 0.043, 0.27 + k * 0.14 + o, 0.62 - (k % 3) * 0.12, 0.008, 0.016, 0, '#7a4d20', { noedge: true, bias: 0.2 });
-      box(sx, by - 0.005, 0.915 + o, 1.2, 0.075, 0.03, 0, fr ? fcol : v2Theme(g).accent, { bias: 0.2 });
-      if (!fr) { box(sx, by + 0.055, 0.935 + o, 1.2, 0.09, 0.035, 0, '#8a5a2b', { bias: 0.1 }); for (let k = 0; k < 4; k++) box(sx - 0.38 + k * 0.24, by + 0.055, 0.958 + o, 0.15, 0.014, 0.008, 0, '#5e3a1a', { noedge: true }); }
+      box(sx, by + 0.055, 0.935 + o, 1.2, 0.09, 0.035, 0, '#8a5a2b', { bias: 0.1 });
       box(sx, by + 0.03, 0.93 + o, 1.16, 0.075, 0.012, 0, '#f6f0e2', { bias: 0.1 });
-      box(sx, by + 0.035, 0.94 + o, 0.30, 0.05, 0.006, 0, '#d94a3a', { bias: 0.05, noedge: true });
     });
     for (let k = 0; k < 4; k++) box(sx, 2.08, 0.22 + k * 0.20, 1.34, 0.09, 0.19, 0, k % 2 ? '#a9713d' : '#96622f', { grad: true, bias: 0.2 });
-    box(sx, 2.08, 0.94, 1.34, 0.11, 0.05, 0, fr ? fcol : '#68401d', { grad: true });
-    if (fr) { box(sx, 0.10, 0.95, 1.2, 0.18, 0.04, 0, fcol, { grad: true }); box(sx, 1.04, 0.968, 1.16, 1.82, 0.015, 0, '#d6ecf7', { alpha: 0.22, noedge: true }); box(sx, 1.04, 0.958, 0.03, 1.82, 0.02, 0, '#8fa5b5', { noedge: true }); box(sx, 1.02, 0.96, 0.04, 1.9, 0.03, 0, fcol, {}); label3([sx, 0.1, 0.95], bt === 'juice' ? '❄ عصاير' : '❄ لحوم وجبن', 0.12, '#ffffff', { plane:true, yaw:0, w:1.05, h:0.17 }); }
+    box(sx, 2.08, 0.94, 1.34, 0.11, 0.05, 0, '#68401d', { grad: true });
+    }
+    const TOFF = fr ? [0, 0, 0] : [0.2, 0.05, -0.1];
     if (sl && !fr) box(sx, 2.3, 0.44, 1.34, 0.5, 0.07, 0, sl >= 2 ? '#f4c430' : '#c0c8d0', {});
     box(sx, 1.99, 0.9, 1.2, 0.035, 0.02, 0, fr ? '#ffffff' : '#fff6d8', { bias: 0.3, noedge: true });
     const tiers = [0.47, 1.0, 1.53], cap = capOf(g);
@@ -2000,13 +2058,10 @@ function drawEnvironment(g, carrying) {
       box(x, 2.68, z, 1.75, 0.06, 0.07, 0, '#ffffff', { noedge: true });
       label3([x, 3.02, z + 0.042], txt, 0.28, '#ffffff', { plane:true, yaw:0, w:1.58, h:0.50 }); label3([x, 3.02, z - 0.042], txt, 0.28, '#ffffff', { plane:true, yaw:Math.PI, w:1.58, h:0.50 });
     };
-    hang(-25 * SC, -16 * SC, 'خضار وفواكه', '#2e9e5b');
-    if (floorOpen(g)) hang(25 * SC, -24 * SC, 'ألبان وبيض', '#2a6fb0');
-    hang(-25 * SC, 24 * SC, 'لحوم ودواجن', '#d64541');
-    hang(-8 * SC, 12 * SC, 'بقالة معلبة', '#e8a13c');
-    if (floorOpen(g)) hang(13 * SC, 12 * SC, 'وجبات خفيفة', '#8e44ad');
-    if (floorOpen(g)) hang(18 * SC, 24 * SC, 'مجمدات', '#3f86b8');
-    if (floorOpen(g)) hang(36 * SC, 8 * SC, 'مشروبات', '#2e9e5b');
+    const _R = stageRect(g), hangIn = (x, z, t, c) => { if (x < _R.x1 - 0.5 && z < _R.z1 - 0.5) hang(x, z, t, c); };
+    hangIn(-12.5, -8, 'خضار وفواكه', '#2e9e5b'); hangIn(12.5, -12, 'ألبان وبيض', '#2a6fb0');
+    hangIn(-12.5, 12, 'لحوم ودواجن', '#d64541'); hangIn(-4, 6, 'بقالة معلبة', '#e8a13c');
+    hangIn(6.5, 6, 'وجبات خفيفة', '#8e44ad'); hangIn(9, 12, 'مجمدات', '#3f86b8'); hangIn(18, 4, 'مشروبات', '#2e9e5b');
   }
   drawNorthGlass(g);
   // ------- بوابة المدخل الشمالي -------
@@ -2032,22 +2087,6 @@ function drawEnvironment(g, carrying) {
   drawTill(g); drawManagement(g);
   if (lvl(g, 'till2')) drawTill2(g);
 
-  // طربيزة عروض
-  box(TABLE[0], 0.42, TABLE[1], 1.0, 0.84, 0.7, 0, '#8a5a2b', { grad: true });
-  box(TABLE[0], 0.86, TABLE[1], 1.1, 0.08, 0.8, 0, C_WOOD_L, { grad: true, bias: 0.15 });
-  for (let b = 0; b < 3; b++) {
-    box(TABLE[0] - 0.33 + b * 0.33, 1.02, TABLE[1], 0.3, 0.22, 0.6, 0, b % 2 ? '#d98c4a' : '#c96a3a', { grad: true });
-    for (let f = 0; f < 3; f++) ball(TABLE[0] - 0.33 + b * 0.33, 1.18, TABLE[1] - 0.2 + f * 0.2, 0.08, 0.07, 0.08, b % 2 ? '#e07a5f' : '#f2c14e', { seg: 6, rings: 2 });
-  }
-  shadowEllipse(TABLE[0], TABLE[1], 0.7, 0.5, 0.16);
-  // نباتات
-  const plant = (x, z) => {
-    box(x, 0.2, z, 0.34, 0.4, 0.34, 0, '#e8e8e2');
-    ball(x, 0.62, z, 0.34, 0.36, 0.34, '#3f7d3a', { seg: 8, rings: 3 });
-    ball(x - 0.18, 0.5, z + 0.1, 0.2, 0.22, 0.2, '#4c9143', { seg: 7, rings: 3 });
-    ball(x + 0.2, 0.48, z - 0.08, 0.18, 0.2, 0.18, '#4c9143', { seg: 7, rings: 3 });
-    shadowEllipse(x, z, 0.3, 0.26, 0.14);
-  };
   {
     const fx = FRIDGE.x, fz = FRIDGE.z, on = !!(g.phase === 'playing' && g.nearPC), pulse = g.blink;
     // تلاجة على الحيطة الشمال
@@ -2071,48 +2110,18 @@ function drawEnvironment(g, carrying) {
     label3([ix, 1.92, iz + 0.04], 'عروض اليوم', 0.22, '#fff', { plane:true, yaw:0, w:1.72, h:0.29 }); label3([ix, 1.92, iz - 0.04], 'عروض اليوم', 0.22, '#fff', { plane:true, yaw:Math.PI, w:1.72, h:0.29 });
     shadowEllipse(ix, iz, 1.2, 0.55, 0.16);
   }
-  plant(2.05, 6.0);
-  // منصة استلام الطلبيات عند الباب
-  box(-3.2, 0.06, PICK_Z, 9.6, 0.12, 0.46, 0, '#8b6b43', { grad: true });
+  // منصة استلام غرب المحل جوه البداية، جنب باب المخزن
+  box(DOCK.x, 0.06, DOCK.z, DOCK.hw * 2, 0.12, DOCK.hd * 2, 0, '#8b6b43', { grad: true });
   for (let sI = 0; sI < NS; sI++) {
-    const it = slotItem(g, sI); if (!it) continue;
+    const it = slotItem(g, sI); if (!it || !(g.door[it.id] > 0)) continue;
     const dp = doorP(g, sI), x = dp[0], PZ = dp[1], cn = Math.ceil((g.door[it.id] || 0) / E.cartonSize);
-    box(x, 0.125, PZ, 0.3, 0.014, 0.42, 0, '#9a7348', { noedge: true });
-    if (cn >= 1) {
-      box(x, 0.3, PZ, 0.28, 0.34, 0.4, 0, '#c8955a', { grad: true });
-      box(x, 0.3, PZ - 0.21, 0.16, 0.14, 0.012, 0, it.color, { noedge: true });
-    }
-    if (cn >= 2) box(x, 0.64, PZ, 0.27, 0.32, 0.38, 0, '#d6a56a', { grad: true });
-    if (cn >= 1) {
-      const top = cn >= 2 ? 0.98 : 0.64;
-      label3([x, 0.30, PZ - 0.225], it.id, 0.11, '#fff', { kind:'icon', plane:true, yaw:Math.PI, w:0.15, h:0.14 });
-      
-    }
+    box(x, 0.3, PZ, 0.34, 0.36, 0.42, 0, '#c8955a', { grad: true });
+    box(x + 0.18, 0.3, PZ, 0.012, 0.16, 0.22, 0, it.color, { noedge: true });
+    if (cn >= 2) box(x, 0.66, PZ, 0.32, 0.34, 0.40, 0, '#d6a56a', { grad: true });
+    label3([x + 0.20, 0.30, PZ], it.id, 0.13, '#fff', { kind:'icon', plane:true, yaw:Math.PI/2, w:0.18, h:0.16 });
   }
-  box(-3.57, 1.18, PICK_Z + 0.18, 1.65, 0.34, 0.05, 0, '#6b4423', {}); box(-4.25, 0.62, PICK_Z + 0.18, 0.05, 1.05, 0.05, 0, '#54351f', {}); box(-2.89, 0.62, PICK_Z + 0.18, 0.05, 1.05, 0.05, 0, '#54351f', {}); label3([-3.57, 1.18, PICK_Z + 0.148], 'استلام الطلبيات', 0.19, '#ffffff', { plane:true, yaw:Math.PI, w:1.5, h:0.29 });
-  shadowEllipse(-3.57, PICK_Z, 2.1, 0.4, 0.14);
-  if (floorOpen(g)) plant(13.9, 7.4);
-
-  // سبوتات معلّقة حديثة (اسطوانات بيضا)
-  const lamp = (x, z) => {
-    box(x, 4.02, z, 0.03, 1.56, 0.03, 0, '#c9c9c4', { noedge: true });
-    frustum(x, 3.12, z, 0.3, 0.3, 0.2, 0.2, 0.16, 0, '#f4f2ec', {});
-    ball(x, 3.03, z, 0.13, 0.07, 0.13, '#fff6d8', { seg: 8, rings: 3, region: 1, emis: 0.35 });
-  };
-  lamp(-2.4, 2.4);
-  lamp(1.4, 2.2);
-  // بقع نور على الأرض
-  const pool = (x, z, r, a) => {
-    const pts = [];
-    for (let i = 0; i < 18; i++) { const t = i / 18 * Math.PI * 2; pts.push([x + Math.cos(t) * r, 0.015, z + Math.sin(t) * r * 0.62]); }
-    pushFace(pts, null, [255, 245, 220], [1, 1, 1], { alpha: a });
-  };
-  pool(-2.4, 2.4, 1.5, 0.10);
-  pool(1.4, 2.2, 1.3, 0.09);
-  pool(7.2, 3.0, 1.4, 0.09);
-  pool(-4.2, 6.9, 1.3, 0.08);
-  pool(11.4, 6.9, 1.3, 0.08);
-
+  box(LX0 + 0.06, 2.72, DOCK.z, 0.07, 0.38, 1.7, 0, '#6b4423', { grad: true });
+  label3([LX0 + 0.11, 2.72, DOCK.z], 'استلام الطلبيات', 0.20, '#ffffff', { plane:true, yaw:Math.PI/2, w:1.55, h:0.30 });
   if (ENV.ov) drawOutsideDyn(g, 0, true);
 }
 
@@ -2164,10 +2173,6 @@ const CSS = `
 .mm-buy:disabled{background:#4a4038;color:#9b8f84;box-shadow:none;cursor:default}
 .mm-done{font-size:12px;font-weight:800;color:#7ee0c0;padding:5px 0}
 .mm-panel.up .mm-btn{font-size:15px;padding:7px 26px}
-.mm-rot{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#140f0c;color:#fff;text-align:center;padding:18px}
-.mm-rot.on{display:flex}
-.mm-phone{width:44px;height:74px;border:3px solid #ffd166;border-radius:9px;animation:mmspin 2.4s ease-in-out infinite}
-@keyframes mmspin{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(90deg)}}
 .mm-phonebtn{position:absolute;top:36px;right:9px;z-index:4;display:none;appearance:none;border:1.5px solid rgba(255,209,102,.75);background:rgba(22,16,12,.68);color:#fff;border-radius:999px;padding:4px 12px;font-weight:800;font-size:13px;font-family:inherit;cursor:pointer;white-space:nowrap;touch-action:manipulation}
 .mm-phonebtn.warn{border-color:#ff9a86;animation:mmpulse 1.2s ease-in-out infinite}
 @keyframes mmpulse{50%{box-shadow:0 0 12px #ff9a86}}
@@ -2224,29 +2229,6 @@ const CSS = `
 .mm-pos{color:#7ee0c0}.mm-neg{color:#ff9a86}.mm-mid2{color:#ffd166}
 .mm-st{flex:1;display:flex;flex-direction:column;gap:5px;font-size:12px;min-width:0}
 .mm-chip{background:rgba(30,22,16,.92);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:4px 9px}
-.mm-poswrap{display:grid;grid-template-columns:1.18fr .82fr;gap:8px;min-height:225px;flex:1 0 225px}
-.mm-belt{background:linear-gradient(180deg,#26313d,#151d26);border:1.5px solid #536273;border-radius:14px;padding:7px;display:flex;flex-direction:column;gap:6px;min-width:0}
-.mm-scanner{display:flex;align-items:center;gap:9px;background:#0b1118;border:1px solid #435264;border-radius:11px;padding:5px 9px}
-.mm-scanner .dev{width:58px;height:42px;flex:none;border-radius:9px;background:linear-gradient(145deg,#3a4654,#111820);border:2px solid #667585;position:relative;box-shadow:inset 0 0 0 5px #0a0f15}
-.mm-scanner .dev:before{content:"";position:absolute;inset:9px 10px;border-radius:4px;background:radial-gradient(circle,#ff6b6b 0 3px,#7a1020 4px 8px,#21050a 9px)}
-.mm-scanner .dev:after{content:"";position:absolute;left:7px;right:7px;top:20px;height:2px;background:#ff2d2d;box-shadow:0 0 8px #ff2d2d}
-.mm-scanner.beam{border-color:#ff5a5a;box-shadow:0 0 16px rgba(255,45,45,.45)}
-.mm-products{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;overflow-y:auto;padding:2px}
-.mm-product{appearance:none;border:2px solid #ffd166;background:linear-gradient(180deg,#fffaf0,#e9dfca);color:#241a10;border-radius:12px;padding:5px 6px;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:92px;touch-action:manipulation;position:relative}
-.mm-product:active{transform:scale(.97)}
-.mm-product .mm-ico{width:34px;height:34px}
-.mm-product b{font-size:12.5px;line-height:1.15}.mm-product small{font-size:10.5px;font-weight:800}
-.mm-qr{width:42px;height:22px;margin-top:2px;background:repeating-linear-gradient(90deg,#111 0 2px,#fff 2px 4px,#111 4px 7px,#fff 7px 9px);border:3px solid #fff;outline:1px solid #999;position:relative}
-.mm-qr:before,.mm-qr:after{content:"";position:absolute;width:8px;height:8px;background:#111;border:2px solid #fff;top:1px}.mm-qr:before{left:1px}.mm-qr:after{right:1px}
-.mm-product.done{border-color:#2a9d8f;background:#cfe9df;opacity:.72;cursor:default}
-.mm-product.done:after{content:"✓ اتقرأ";position:absolute;top:4px;left:4px;background:#14705f;color:#fff;border-radius:99px;padding:1px 6px;font-size:10px;font-weight:900}
-.mm-product.flash{animation:mmflash .65s ease-out}
-.mm-receipt{background:linear-gradient(180deg,#fffef8,#f1eadc);color:#211a12;border-radius:8px;padding:8px 11px;font-family:inherit;box-shadow:0 8px 24px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:3px;min-width:0;overflow-y:auto}
-.mm-receipt h3{margin:0;text-align:center;font-size:15px}.mm-receipt .meta{text-align:center;font-size:10.5px;border-bottom:1px dashed #888;padding-bottom:5px}
-.mm-rrow{display:grid;grid-template-columns:1fr auto auto;gap:7px;font-size:12px;border-bottom:1px dotted #c9c0ae;padding:2px 0}
-.mm-rtotal{border-top:2px solid #333;margin-top:4px;padding-top:5px;display:flex;justify-content:space-between;font-size:19px;font-weight:900}
-.mm-poswrap .mm-pms{margin-top:5px}.mm-poswrap .mm-pm{color:#fff;background:#26313d;padding:5px 2px}.mm-poswrap .mm-pm span{font-size:19px}
-@media(max-height:430px){.mm-product{min-height:82px}.mm-products{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.mm-receipt{padding:6px 8px}}
 .mm-tip{background:rgba(255,209,102,.13);border:1px solid rgba(255,209,102,.5);border-radius:10px;padding:5px 9px;font-size:12px}
 .mm-warnline{color:#ffb3a3;font-weight:700;font-size:12px}
 .mm-sp .mm-ups{max-width:none;flex-wrap:wrap}
@@ -2897,14 +2879,14 @@ function startGame(root, opts) {
     '<button class="mm-phonebtn" id="mm-rotb" style="top:auto;bottom:128px;right:50%;transform:translateX(110%);font-size:15px;padding:8px 16px">⟳ لف الرف (R)</button>' +
     '<button class="mm-phonebtn" id="mm-canb" style="top:auto;bottom:128px;right:50%;transform:translateX(-10%);font-size:15px;padding:8px 16px">↩ رجّعه</button>' +
     '<div class="mm-panel mm-sp" id="mm-sp"></div>' +
-    '<div class="mm-rot" id="mm-rot"><div class="mm-phone"></div><h2 style="margin:0;font-size:20px">لف الموبايل 📱</h2><p style="margin:0;font-size:13.5px;opacity:.85">اللعبة معمولة بالعرض عشان تبان كويسة</p><button class="mm-btn2" id="mm-anyway">العب كده</button></div>';
+    '<button class="mm-phonebtn" id="mm-tillexit" style="top:auto;bottom:10px;right:10px">✕ اخرج من الكاشير</button>';
   root.appendChild(box);
   const canvas = box.querySelector('canvas');
   const ctx = canvas.getContext('2d');
   const glc = document.createElement('canvas'); glc.className = 'mm-gl'; box.insertBefore(glc, canvas);
   GLR.init(glc);
   const $ = (id) => box.querySelector('#' + id);
-  const panel = $('mm-panel'), rot = $('mm-rot'), hintEl = $('mm-hint');
+  const panel = $('mm-panel'), hintEl = $('mm-hint');
   const tutEl = $('mm-tut'), goalEl = $('mm-goal'), gearEl = $('mm-gear'), toastEl = $('mm-toast');
 
   // ---------- إعدادات اللاعب (بتتحفظ لوحدها) ----------
@@ -2971,12 +2953,12 @@ function startGame(root, opts) {
   }
   // ---------- التعليم ----------
   const TUT = [
-    'انت عند مكتب 🛠️ التطويرات والإدارة شمال غرب المحل · افتحه (F) وافتح 🚚 المورد واطلب كرتونة (الكاشير POS كمبيوتر تاني عند الكاشير)',
+    'انت عند مكتب 🛠️ التطويرات والإدارة شمال غرب المحل · افتحه (F) وافتح 🚚 المورد واطلب كرتونة (الكاشير الفيزيائي عند الكاونتر)',
     'تمام! المندوب جاي بالكرتونة · استنى 🚚',
-    'روح لمنصة الاستلام جنوب المحل وخد الكرتونة بـ E',
+    'روح لمنصة الاستلام غرب المحل جنب باب المخزن وخد الكرتونة بـ E',
     'شيل الكرتونة لرفها · وقف جنبه',
     'ارجع لمكتب 🛠️ التطويرات والإدارة (الدايرة الزرقا) وافتح 🏷️ الأسعار وغيّر سعر أي صنف',
-    'اقلب يافطة «مفتوح» عند باب الشارع بـ E، وبعدين روح لكمبيوتر 🧾 الكاشير POS غرب البوابة · دوس كل منتج على السير عشان قارئ QR يقراه، وبعد آخر قطعة اختار الدفع وطلّع الباقي لو فيه',
+    'اقلب يافطة «مفتوح» عند باب الشارع بـ E، وبعدين روح للكاشير الفيزيائي غرب البوابة ودوس F · دوس كل منتج نفسه على السير، وبعد آخر قطعة اختار الدفع من شاشة الكاشير نفسها',
   ];
   function tutSkip() { if (!g.tut) return; if (player.carry) { g.door[player.carry] = (g.door[player.carry] || 0) + (player.carryQty || 0); player.carry = null; player.carryQty = 0; } g.tut = null; meta.tutDone = true; saveMeta(); g.spawnIn = Math.min(g.spawnIn, 1.5); toast('تمام · كمّل يومك', 2200); }
   function tutTick() {
@@ -2995,7 +2977,7 @@ function startGame(root, opts) {
     const T = g.tut; if (!T || !ui.open) return '';
     if (T.step === 0) return ui.tab === 'order' ? '<div class="mm-tip">🎓 دوس + جنب أي صنف عشان تزوّد كرتونة، وبعدين دوس «اطلب 🚚» تحت</div>' : '<div class="mm-tip">🎓 افتح تطبيق 🛒 المورد</div>';
     if (T.step === 4) return ui.tab === 'price' ? '<div class="mm-tip">🎓 دوس + أو - جنب أي صنف</div>' : '<div class="mm-tip">🎓 افتح تطبيق 🏷️ الأسعار</div>';
-    if (T.step === 5) return ui.tab === 'pos' ? '<div class="mm-tip">🎓 دوس كل منتج على السير عشان يتقرأ، وبعدين دوس طريقة الدفع</div>' : '<div class="mm-tip">🎓 اقفل الإدارة وروح لكمبيوتر 🧾 الكاشير POS</div>';
+    if (T.step === 5) return '<div class="mm-tip">🎓 اقفل الإدارة وروح للكاشير الفيزيائي ودوس F</div>';
     return '<div class="mm-tip">🎓 ' + TUT[T.step] + ' · دوس «كمّل اليوم»</div>';
   }
 
@@ -3008,12 +2990,13 @@ function startGame(root, opts) {
   // ---------- حالة اللعبة ----------
   let g, actors = [], floats = [], clock = 0, nextId = 1, queueSeq = 0;
   // خطاف اختبار (مش بيأثر على اللعب)
-  window.__mmt = { g: () => g, actors: () => actors, update: (dt) => update(dt), spawn: (k) => newCustomer(k), save: () => writeSave(), nav: (a2, b2, c2, d2) => navPath(a2, b2, c2, d2), p: () => player, grab: (b2) => grabShelf(b2), drop: () => dropShelf(), nr: () => nearRow(), free: (x) => holdSpotFree(x), hx: () => holdTargetX(), hold: () => holdBay, bayX: (b2) => bayX(b2), bayZ: (b2) => bayZ(b2), bayA: (b2) => bayA(b2), walk: (x, z) => walkable(x, z), C: { TILL_X, TILL_Z, TILL_W, TILL_D, TILL2_X, TILL2_Z, GATE, FRIDGE, ISLAND, TABLE, X0, X1, Z0, Z1, ENTRY_IN, ENTRY_OUT, SERVICE_SPOT, QUEUE_SPOTS, NB, NS } };
+  window.__mmt = { g: () => g, actors: () => actors, update: (dt) => update(dt), spawn: (k) => newCustomer(k), save: () => writeSave(), nav: (a2, b2, c2, d2) => navPath(a2, b2, c2, d2), p: () => player, grab: (b2) => grabShelf(b2), drop: () => dropShelf(), nr: () => nearRow(), free: (x) => holdSpotFree(x), hx: () => holdTargetX(), hold: () => holdBay, bayX: (b2) => bayX(b2), bayZ: (b2) => bayZ(b2), bayA: (b2) => bayA(b2), walk: (x, z) => walkable(x, z), C: { TILL_X, TILL_Z, TILL_W, TILL_D, TILL2_X, TILL2_Z, GATE, FRIDGE, ISLAND, X0, X1, Z0, Z1, ENTRY_IN, ENTRY_OUT, SERVICE_SPOT, QUEUE_SPOTS, NB, NS } };
   const look = { pitch: 0 };
   let ovMix = 1, handTap = 0, tapX = 0, tapY = 0;
   const angd = (a, b) => ((a - b + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
   const player = { x: MGMT_SPOT[0], z: MGMT_SPOT[1], yaw: Math.PI, phase: 0, moving: false, carry: null, carryQty: 0, lock: null, still: 0, cool: 0 };
   let holdBay = -1, holdX0 = 0, holdA = 0, holdOld = null, holdNew = false;
+  let tillMode = false, tillMix = 0, tillFrom = null, lastTillHit = null, cleanJob = null, rotated = false;
 
   function planEvent(day) {
     const C = CONFIG.events;
@@ -3030,7 +3013,7 @@ function startGame(root, opts) {
       door: Object.fromEntries(ITEMS.map((it) => [it.id, 0])),
       orders: [], cart: {}, courier: null, cogs: 0, refused: 0, stockouts: 0, sold: {}, fixed: null, net: 0, rescued: 0,
       staffLv: {}, bays: (() => { const a = new Array(NB).fill(null); a[0] = 'shelf'; a[1] = 'juice'; a[2] = 'meat'; return a; })(), slots: (() => { const a = new Array(NS).fill(null); a[0] = 'bread'; a[1] = 'apple'; a[2] = 'milk'; a[4] = 'cheese'; return a; })(), listed: { bread: 1, milk: 1, apple: 1, cheese: 1 }, room: { w: 0 }, shopOpen: false, bpos: BAY_L.map((b) => b[0]), bplace: BAY_L.map((b) => ({ x: b[0], z: b[1], a: b[2] })), pos: { accept: { cash: true, card: true, wallet: true } }, payStat: { cash: { n: 0, s: 0 }, card: { n: 0, s: 0 }, wallet: { n: 0, s: 0 } }, salesLog: [],
-      v2: v2Fresh(day), till: { cust: null, state: 'idle', want: null, lines: [], total: 0, scanI: 0, scanT: 0, method: null, t: 0, flash: 0, drawer: 0, receipt: 0, led: 'green', doneT: 0, lastTotal: 0 } };
+      r4: 1, maint: { lamp: -1, belt: false, fridge: false, t: 110 }, broomHeld: false, v2: v2Fresh(day), till: { cust: null, state: 'idle', want: null, lines: [], total: 0, scanI: 0, scanT: 0, method: null, t: 0, flash: 0, drawer: 0, receipt: 0, led: 'green', doneT: 0, lastTotal: 0 } };
   }
   g = fresh(1, 0, {}); g.phase = 'start';
 
@@ -3045,7 +3028,7 @@ function startGame(root, opts) {
       if (!sd || typeof sd !== 'object' || Array.isArray(sd) || !Number.isFinite(+sd.day) || !Number.isFinite(+sd.coins)) return null;
       sd.day = Math.max(1, Math.floor(+sd.day)); sd.coins = Math.round(+sd.coins);
       const obj = (v) => v && typeof v === 'object' && !Array.isArray(v) ? v : undefined;
-      ['up','sl','v2','listed','room','soldAll','pos','staff','stock','prices','store','door','ds'].forEach((k) => { sd[k] = obj(sd[k]); });
+      ['up','sl','v2','listed','room','soldAll','pos','staff','stock','prices','store','door','ds','maint','payStat'].forEach((k) => { sd[k] = obj(sd[k]); });
       if (Array.isArray(sd.bays)) sd.bays = Array.from({ length: NB }, (_, i) => BAY_TYPES[sd.bays[i]] ? sd.bays[i] : null); else delete sd.bays;
       if (Array.isArray(sd.slots)) sd.slots = Array.from({ length: NS }, (_, i) => IDX[sd.slots[i]] != null ? sd.slots[i] : null); else delete sd.slots;
       if (Array.isArray(sd.bpos)) sd.bpos = Array.from({ length: NB }, (_, i) => Number.isFinite(+sd.bpos[i]) ? +sd.bpos[i] : BAY_L[i][0]); else delete sd.bpos;
@@ -3060,7 +3043,7 @@ function startGame(root, opts) {
   }
   function writeSave() {
     if (!sv || runMode !== 'story') return;
-    try { sv.save({ v: 4, v2: ensureV2(g), hist: g.hist, soldAll: g.soldAll, bays: g.bays, bpos: g.bpos, bplace: g.bplace, shopOpen: !!g.shopOpen, pendingHold: g.pendingHold == null ? null : g.pendingHold, room: g.room, slots: g.slots, listed: g.listed, sl: g.staffLv, pos: g.pos, staff: g.staff, loss: g.loss, extra: g.extra, thefts: g.thefts, caught: g.caught, tips: g.tips, evLog: g.evLog, day: g.day, coins: g.coins, up: g.up, stock: Object.fromEntries(ITEMS.map((it) => [it.id, g.shelves[it.id].stock])), dayCoins: g.dayCoins, served: g.served, walkouts: g.walkouts, prices: g.prices, store: g.store, door: g.door, orders: g.orders, ds: { cogs: g.cogs, refused: g.refused, stockouts: g.stockouts, fixed: g.fixed, net: g.net, rescued: g.rescued, sold: g.sold, goal: g.goal } }); } catch (e) {}
+    try { sv.save({ v: 5, r4: 1, maint: g.maint, broomHeld: !!g.broomHeld, payStat: g.payStat, salesLog: g.salesLog, v2: ensureV2(g), hist: g.hist, soldAll: g.soldAll, bays: g.bays, bpos: g.bpos, bplace: g.bplace, shopOpen: !!g.shopOpen, pendingHold: g.pendingHold == null ? null : g.pendingHold, room: g.room, slots: g.slots, listed: g.listed, sl: g.staffLv, pos: g.pos, staff: g.staff, loss: g.loss, extra: g.extra, thefts: g.thefts, caught: g.caught, tips: g.tips, evLog: g.evLog, day: g.day, coins: g.coins, up: g.up, stock: Object.fromEntries(ITEMS.map((it) => [it.id, g.shelves[it.id].stock])), dayCoins: g.dayCoins, served: g.served, walkouts: g.walkouts, prices: g.prices, store: g.store, door: g.door, orders: g.orders, ds: { cogs: g.cogs, refused: g.refused, stockouts: g.stockouts, fixed: g.fixed, net: g.net, rescued: g.rescued, sold: g.sold, goal: g.goal } }); } catch (e) {}
   }
   function clearSave() { try { if (sv && runMode === 'story') sv.clear(); } catch (e) {} }
 
@@ -3202,14 +3185,14 @@ function startGame(root, opts) {
       '<span>🪵 الرفوف خشب وبوضع حر · اشتري أو شيل رف وحطه في أي مكان ولفّه</span>' +
       '<span>📦 المخزن أوضة ملحقة بباب داخلي في الحيطة الغربية</span>' +
       '<span>📦 رف فضي؟ هات كرتونة من المخزن أو من الباب</span>' +
-      '<span>🧾 كمبيوتر الكاشير POS غرب البوابة · دوس كل منتج عشان قارئ QR يقراه وبعدين اقبض</span>' +
+      '<span>🧾 كاشير فيزيائي غرب البوابة · F عنده، دوس المنتجات على السير وأزرار شاشته بنفسك · Esc للخروج</span>' +
       '<span>💸 غالي = زباين تمشي · رخيص = ربح أقل</span>' +
       '<span>🎯 كل يوم له هدف · لو حققته بتاخد مكافأة</span>' +
       '<span>🧮 آخر اليوم: إيجار وكهربا ومرتبات وصافي ربحك</span>' +
       '<span>🕛 اليوم من ١٢ لـ ٩ · وبيخلص لما آخر زبون يمشي</span>' +
       '<span>🛵 طلبات أونلاين من كمبيوتر الإدارة · اجمعها من الرفوف وسلّمها للمندوب</span>' +
       '<span>⭐ سمعتك و🌦️ الطقس والمواسم والمنافس بيغيّروا الزباين والطلب</span>' +
-      '<span>🧹 نضّف البقع وراجع صلاحية البضاعة · و🎨 خصّص محلك</span>' +
+      '<span>🧹 خد المقشة من جنب باب المخزن ونضّف البقع · وصلّح اللمبات والسير والتلاجة لو عطلوا</span>' +
       '<span>😡 ٥ زباين زعلانين = المحل يقفل</span>' +
       '</div><button class="mm-btn" id="mm-back">رجوع</button>');
     box.querySelector('#mm-back').onclick = () => (g.phase === 'start' ? showStart() : showPause());
@@ -3220,11 +3203,11 @@ function startGame(root, opts) {
     const shopNm = sd && sd.v2 && sd.v2.custom && sd.v2.custom.name ? sd.v2.custom.name : '';
     const baysN = sd && sd.bays ? sd.bays.filter(Boolean).length : 0;
     setPanel('<div class="mm-home"><section class="mm-hero"><div class="awn">' + '<i></i>'.repeat(10) + '</div>' +
-      '<h1>🛒 ' + CONFIG.title + '</h1><div class="tag">محلك الخشب · رصّ، رتّب، اقلب اليافطة، وبِع</div>' +
+      '<h1>🛒 ' + CONFIG.title + '</h1><div class="tag">محل صغير يكبر بجد · رصّ، رتّب، اقلب اليافطة، وبِع</div>' +
       '<div class="goods">🍞 🍎 🥛 🧀 🧃 🍫</div></section>' +
       '<section class="mm-side">' +
-      (sd ? '<div class="mm-savecard"><b>🏪 ' + v2Esc(shopNm || 'محلك المحفوظ') + '</b><small>اليوم ' + sd.day + ' · 🪙 ' + sd.coins + ' جنيه · ' + baysN + ' رفوف' + (sd.up && sd.up.floor ? ' · النصف التاني مفتوح' : '') + (best ? ' · 🏆 أعلى نتيجة ' + best : '') + '</small><small>اليوم هيبدأ مغلق لحد ما تقلب اليافطة</small></div>'
-          : '<div class="mm-savecard"><b>🏪 محل جديد من الصفر</b><small>نصف المحل في البداية، ومخزن ملحق، ورفوف خشب بوضع حر' + (best ? ' · 🏆 أعلى نتيجة ' + best : '') + '</small></div>') +
+      (sd ? '<div class="mm-savecard"><b>🏪 ' + v2Esc(shopNm || 'محلك المحفوظ') + '</b><small>اليوم ' + sd.day + ' · 🪙 ' + sd.coins + ' جنيه · ' + baysN + ' رفوف' + (sd.r4 === 1 ? ' · مساحة ' + stageRect({ up: sd.up || {} }).area + ' م²' : sd.up && sd.up.floor ? ' · المحل الكامل محفوظ' : '') + (best ? ' · 🏆 أعلى نتيجة ' + best : '') + '</small><small>اليوم هيبدأ مغلق لحد ما تقلب اليافطة</small></div>'
+          : '<div class="mm-savecard"><b>🏪 محل جديد من الصفر</b><small>بداية ٣٤٢ م² و١٠ توسعات لحد ١٢٠٠، ومخزن ملحق، وكاشير فيزيائي' + (best ? ' · 🏆 أعلى نتيجة ' + best : '') + '</small></div>') +
       (sd ? '<button class="mm-btn" id="mm-cont">▶ متابعة · اليوم ' + sd.day + '</button><button class="mm-btn2" id="mm-go">🏪 لعبة جديدة</button>'
           : '<button class="mm-btn" id="mm-go">▶ ابدأ محل جديد</button>') +
       '<div class="mm-row2"><button class="mm-btn2" id="mm-how">❓ طريقة اللعب</button><button class="mm-btn2" id="mm-set">⚙️ الإعدادات</button></div>' +
@@ -3308,7 +3291,26 @@ function startGame(root, opts) {
     if (sd.sl) Object.assign(g.staffLv, sd.sl);
     if (sd.bays) g.bays = sd.bays; if (sd.slots) g.slots = sd.slots; if (sd.listed) g.listed = sd.listed; if (sd.bpos) g.bpos = sd.bpos; if (sd.bplace) g.bplace = sd.bplace; else delete g.bplace; if (sd.room) g.room = sd.room; if (sd.hist) g.hist = sd.hist; if (sd.soldAll) g.soldAll = sd.soldAll;
     syncBays(g);
-    if (!floorOpen(g) && g.bays.some((t, i) => t && g.bplace[i].x > PART_X - 0.75)) { g.up.floor = 1; g.floorGranted = true; }   // حفظ قديم عنده رفوف شرق الفاصل: التوسعة هدية، مفيش ممتلكات محبوسة
+    if (sd.maint) g.maint = { lamp: Number.isInteger(sd.maint.lamp) ? sd.maint.lamp : -1, belt: !!sd.maint.belt, fridge: !!sd.maint.fridge, t: Number.isFinite(+sd.maint.t) ? +sd.maint.t : 110 };
+    g.broomHeld = !!sd.broomHeld; if (sd.payStat) g.payStat = sd.payStat; if (Array.isArray(sd.salesLog)) g.salesLog = sd.salesLog;
+    if (sd.r4 !== 1) {
+      // ترحيل جولة٤ مرة واحدة بعلامة r4: floor=1 القديم كان ١٢٠٠ كاملة؛ غيره أصغر مرحلة تحتوي أركان كل رف مملوك والأساسيات
+      if (lvl(g, 'floor') >= 1) g.up.floor = 10;
+      else {
+        const pts = [[TILL_X, TILL_Z], [MGMT_X, MGMT_Z], [LX0, ENTRY_Z], [DOCK.x + DOCK.hw, DOCK.z + DOCK.hd]];
+        if (lvl(g, 'island')) pts.push([ISLAND.x + ISLAND.hw, ISLAND.z + ISLAND.hd]);
+        if (lvl(g, 'till2')) pts.push([TILL2_X + TILL_W / 2, TILL2_Z + TILL_D / 2]);
+        g.bays.forEach((t, i) => { if (t) rectCorners(g.bplace[i].x, g.bplace[i].z, 0.68, 0.46, g.bplace[i].a).forEach((c) => pts.push(c)); });
+        let st = 10; for (let k = 0; k <= 10; k++) if (pts.every((c) => c[0] <= STAGES[k].x1 + 0.001 && c[1] <= STAGES[k].z1 + 0.001)) { st = k; break; }
+        g.up.floor = st;
+      }
+      g.migratedStage = g.up.floor;
+      const _v = ensureV2(g), _ref = (_v.custom.owned || []).reduce((a, k) => a + (V2_DECOR[k] ? V2_DECOR[k].cost : 0), 0);
+      if (_ref) { g.coins += _ref; g.decorRefund = _ref; }
+      _v.custom.decor = 'none'; _v.custom.owned = ['none'];
+      { const _R = stageRect(g); _v.dirt = _v.dirt.filter((d) => d.x <= _R.x1 && d.z <= _R.z1); }   // وسخ قديم في جزء لسه مقفول ما يعاقبش اللاعب
+    } else g.up.floor = stageOf(g);
+    g.r4 = 1; CURG = g;
     g.shopOpen = false; g.pendingHold = Number.isInteger(sd.pendingHold) ? sd.pendingHold : null;   // كل يوم/استكمال يبدأ مغلق لحد قلب اليافطة
     if (sd.pos && sd.pos.accept) Object.assign(g.pos.accept, sd.pos.accept);
     if (sd.staff) Object.assign(g.staff, sd.staff);
@@ -3339,7 +3341,7 @@ function startGame(root, opts) {
     Object.keys(old.sold || {}).forEach((k) => { g.soldAll[k] = (g.soldAll[k] || 0) + old.sold[k]; });
     g.v2 = old.v2; ensureV2(g); v2SetupDay(g);
     if (g.day >= 5) unlockAch('day5');
-    g.pendingHold = old.pendingHold; hidePanel(); closeShop(); v2Announce(); if (g.pendingHold != null && g.bays[g.pendingHold]) { const _b = g.pendingHold; g.pendingHold = null; grabShelf(_b, true); }
+    g.r4 = 1; g.maint = old.maint || { lamp: -1, belt: false, fridge: false, t: 110 }; g.broomHeld = !!old.broomHeld; g.payStat = old.payStat; g.salesLog = old.salesLog; g.pendingHold = old.pendingHold; hidePanel(); closeShop(); v2Announce(); if (g.pendingHold != null && g.bays[g.pendingHold]) { const _b = g.pendingHold; g.pendingHold = null; grabShelf(_b, true); }
   }
   function nextCost(u) { const l = lvl(g, u.id); return l < u.costs.length ? u.costs[l] : null; }
   function affordableCount() { return CONFIG.upgrades.filter((u) => { const c = nextCost(u); return c != null && c <= g.coins; }).length; }
@@ -3347,22 +3349,29 @@ function startGame(root, opts) {
     const u = CONFIG.upgrades.find((x) => x.id === id); if (!u) return false;
     const c = nextCost(u);
     if (c == null || c > g.coins) return false;
+    if (id === 'store' && listedCount(g) < STOR_STAGES[lvl(g, 'store') + 1].need) { toast('توسعة المخزن دي محتاجة ' + STOR_STAGES[lvl(g, 'store') + 1].need + ' صنفًا في الكتالوج · عندك ' + listedCount(g), 3000); return false; }
     const oldCap = capOf(g);
     g.coins -= c; g.up[id] = lvl(g, id) + 1; snd('coin', 0.8);
     unlockAch('upgrade'); if (id === 'store' || id === 'island' || id === 'floor') unlockAch('expand');
-    if (id === 'floor') { NAV.ready = false; toast('🧱 النصف التاني اتفتح! ٥١٦ م² زيادة للرفوف الحرة', 4200); }
+    if (['floor', 'store', 'carts', 'island', 'till2'].includes(id)) NAV.ready = false;
+    if (id === 'floor') toast('🧱 مرحلة ' + stageOf(g) + ' اتفتحت · المحل بقى ' + stageRect(g).area + ' م²', 4200);
+    if (id === 'store') toast('🏗️ المخزن كبر · ' + storRect(g).area + ' م² وسعة ' + storeCap(g) + ' للصنف', 3600);
+    if (id === 'carts') toast('🛒 عربات التسوق وصلت جنب البوابة', 3200);
     writeSave();
     return true;
   }
-  const EXPAND = ['floor', 'till2', 'store', 'island', 'sdoor'];
+  const EXPAND = ['floor', 'till2', 'store', 'carts', 'island', 'sdoor'];
   function upgradeCards(flash, kind) {
     return CONFIG.upgrades.filter((u) => !kind || (kind === 'expand') === EXPAND.includes(u.id)).map((u) => {
-      const l = lvl(g, u.id), c = nextCost(u), can = c != null && c <= g.coins;
+      const l = lvl(g, u.id), c = nextCost(u);
+      const locked = u.id === 'store' && c != null && listedCount(g) < STOR_STAGES[l + 1].need;
+      const can = c != null && c <= g.coins && !locked;
+      const info = u.id === 'floor' && c != null ? 'دلوقتي ' + stageRect(g).area + ' م² · ' + u.info[l] + ' · موظفين لحد ' + staffCap() : u.id === 'store' && c != null ? u.info[l] + ' · كتالوجك ' + listedCount(g) + ' صنفًا' : u.info[l];
       let pips = ''; for (let k = 0; k < u.costs.length; k++) pips += k < l ? '●' : '○';
       const emoji = u.emoji;
       return '<div class="mm-card' + (can ? ' can' : '') + (c == null ? ' max' : '') + (flash === u.id ? ' flash' : '') + '">' +
         '<div class="mm-ce">' + emoji + '</div><b>' + u.name + '</b><div class="mm-pips">' + pips + '</div>' +
-        '<small>' + (c == null ? 'اتكمّلت ✓' : u.info[l]) + '</small>' +
+        '<small>' + (c == null ? 'اتكمّلت ✓' : info) + '</small>' +
         (c == null ? '<span class="mm-done">تم</span>' : '<button class="mm-buy" data-up="' + u.id + '"' + (can ? '' : ' disabled') + '>🪙 ' + c + '</button>') +
         '</div>';
     }).join('');
@@ -3452,13 +3461,12 @@ function startGame(root, opts) {
   }
   function v2SpawnMul() {
     const v = ensureV2(g);
-    const rep = clamp(1.16 - (v.rep - 1) * 0.085, 0.82, 1.16);
     let rival = 1;
     if (v.rival) {
       const items = unlocked().filter((it) => it.cat === v.rival.cat);
       if (items.length) rival = items.some((it) => priceOf(it.id) <= it.price * (1 - v.rival.off + 0.03)) ? 0.97 : 1.10;
     }
-    const m = clamp(rep * V2_WEATHER[v.weather].spawn * V2_SEASONS[v.season].spawn * rival, 0.88, 1.20);
+    const m = clamp(V2_WEATHER[v.weather].spawn * V2_SEASONS[v.season].spawn * rival, 0.88, 1.20);
     return g.ev && g.ev.type === 'promo' && !g.ev.done ? Math.max(1, m) : m;
   }
   function v2TolMul(id) {
@@ -3466,6 +3474,45 @@ function startGame(root, opts) {
     let m = v.season === 'normal' ? 1 : 1.04;
     if (v.rival && it.cat === v.rival.cat && priceOf(id) > it.price * (1 - v.rival.off + 0.03)) m *= 0.90;
     return m;
+  }
+  function staffCap() { const st = stageOf(g); return st <= 1 ? 1 : st <= 4 ? 2 : st <= 7 ? 3 : 4; }
+  const staffCount = () => Object.keys(CONFIG.staff).filter((k) => g.staff[k]).length;
+  function customerRate() {
+    const R = stageRect(g), v = ensureV2(g), u = unlocked();
+    const fA = Math.sqrt(R.area / 342);
+    const fR = clamp(0.72 + (v.rep - 1) * 0.14, 0.72, 1.28);
+    const p = u.length ? u.reduce((a, it) => a + priceOf(it.id) / it.price, 0) / u.length : 1;
+    const fP = clamp(Math.pow(Math.max(0.2, p), -0.7), 0.55, 1.25);
+    const fM = (g.maint && g.maint.lamp >= 0 ? 0.96 : 1) * (g.maint && g.maint.fridge ? 0.95 : 1);
+    return { area: R.area, stage: R.stage, fA: +fA.toFixed(3), fR: +fR.toFixed(3), priceRatio: +p.toFixed(3), fP: +fP.toFixed(3), fM: fM,
+      rate: +clamp(fA * fR * fP * fM, 0.40, 2.60).toFixed(3), max: clamp(Math.round(5 + R.area / 110), 7, 16) };
+  }
+  const MAINT_COST = { lamp: 25, belt: 45, fridge: 60 };
+  function ensureMaint() { if (!g.maint) g.maint = { lamp: -1, belt: false, fridge: false, t: 110 }; return g.maint; }
+  function forceMaint(kind) {
+    const m = ensureMaint(), R = stageRect(g);
+    if (kind === 'lamp') { const cs = LAMPS.map((l, i) => i).filter((i) => LAMPS[i][0] < R.x1 - 0.5 && LAMPS[i][2] < R.z1 - 0.5); m.lamp = cs.length ? cs[Math.floor(Math.random() * cs.length)] : 0; toast('💡 لمبة باظت · روح تحتها وصلّحها بـ ' + MAINT_COST.lamp + ' ج (E)', 3800); }
+    else if (kind === 'belt') { m.belt = true; toast('🧾 سير الكاشير بطيء · صلّحه عند الكاونتر بـ ' + MAINT_COST.belt + ' ج (E)', 3800); }
+    else if (kind === 'fridge') { m.fridge = true; toast('🧊 تلاجة محتاجة صيانة · صلّحها عند تلاجة الحيطة الغربية بـ ' + MAINT_COST.fridge + ' ج (E)', 3800); }
+    snd('angry', 0.45); return Object.assign({}, m);
+  }
+  function maintTick(dt) {
+    const m = ensureMaint();
+    if (!g.shopOpen || g.phase !== 'playing' || g.tut || g.closing || g.failing) return;   // صفر أعطال ومؤقّت واقف والمحل مقفول
+    if (m.fridge) { const v = ensureV2(g); COLD.forEach((id) => { if (v.freshness[id] != null) v.freshness[id] = Math.max(5, v.freshness[id] - dt * 0.12); }); }
+    m.t -= dt; if (m.t > 0) return;
+    m.t = 85 + Math.random() * 70;
+    if (Math.random() < 0.42) return;
+    const func = [!m.belt ? 'belt' : null, !m.fridge ? 'fridge' : null].filter(Boolean);
+    if (m.lamp < 0 && (!func.length || m.belt || m.fridge || Math.random() < 0.55)) forceMaint('lamp');
+    else if (func.length && !m.belt && !m.fridge) forceMaint(pick(func));
+  }
+  function repairMaint(kind) {
+    const m = ensureMaint(), c = MAINT_COST[kind];
+    if (kind === 'lamp' ? m.lamp < 0 : !m[kind]) return false;
+    if (g.coins < c) { toast('الإصلاح محتاج ' + c + ' ج · معاك ' + g.coins, 2600); snd('angry', 0.35); return false; }
+    g.coins -= c; if (kind === 'lamp') m.lamp = -1; else m[kind] = false; m.t = Math.max(m.t, 70);
+    snd('coin', 0.7); toast('🔧 اتصلّح وركّبنا البديل · -' + c + ' ج', 2800); writeSave(); return true;
   }
   function v2MakeOnline(force) {
     const v = ensureV2(g);
@@ -3520,12 +3567,15 @@ function startGame(root, opts) {
     return true;
   }
   function v2AddDirt(force) {
-    const v = ensureV2(g); if (v.dirt.length >= 5) return null;
-    const free = V2_DIRT_SPOTS.filter((s) => s[0] < openX1(g) - 0.7 && !v.dirt.some((d) => Math.hypot(d.x - s[0], d.z - s[1]) < 1));
-    if (!free.length) return null;
-    const s = free[Math.floor(Math.random() * free.length)];
-    const d = { id: v.dirtSeq++, x: s[0] + rand(-0.35, 0.35), z: s[1] + rand(-0.35, 0.35), kind: Math.random() < 0.5 ? 'spill' : 'trash', age: 0 };
-    v.dirt.push(d); if (!force) toast(d.kind === 'spill' ? '🧽 فيه بقعة في المحل · قرّب ونضّفها' : '🧹 فيه زبالة في المحل · قرّب ونضّفها', 2600);
+    const v = ensureV2(g), R = stageRect(g);
+    if (!g.shopOpen || v.dirt.length >= clamp(Math.round(R.area / 85), 5, 14)) return null;   // صفر جديد والمحل مقفول، حتى بالقوة
+    const spots = [];
+    for (let x = R.x0 + 2; x < R.x1 - 1; x += 2.3) for (let z = R.z0 + 4.5; z < R.z1 - 1; z += 2.6)
+      if (walkable(x, z) && !v.dirt.some((d) => Math.hypot(d.x - x, d.z - z) < 1.4)) spots.push([x, z]);
+    if (!spots.length) return null;
+    const s = spots[Math.floor(Math.random() * spots.length)];
+    const d = { id: v.dirtSeq++, x: s[0], z: s[1], kind: Math.random() < 0.5 ? 'spill' : 'trash', age: 0 };
+    v.dirt.push(d); if (!force) toast('🧹 فيه وساخة في المحل · خد المقشة من جنب باب المخزن ونضّفها', 3000);
     return d;
   }
   function v2Clean(d) {
@@ -3553,11 +3603,10 @@ function startGame(root, opts) {
     if (!g.closing && !g.failing) {
       v.onlineT -= dt;
       if (v.onlineT <= 0) { v2MakeOnline(false); v.onlineT = (v.weather === 'rain' ? 58 : 82) + Math.random() * 35; }
-      v.dirtT -= dt;
-      if (v.dirtT <= 0) { if (g.served > 0 || actors.length) v2AddDirt(false); v.dirtT = 58 + Math.random() * 38; }
+      if (g.shopOpen) { v.dirtT -= dt; if (v.dirtT <= 0) { if (g.served > 0 || actors.length) v2AddDirt(false); v.dirtT = 58 + Math.random() * 38; } }   // المؤقّت نفسه واقف في القفل
     }
     v.dirt.forEach((d) => { d.age += dt; });
-    if (v.dirt.length >= 3) { v.dirtBadT = (v.dirtBadT || 0) + dt; if (v.dirtBadT >= 45) { v.dirtBadT = 0; v2Review(-0.05, 'المحل محتاج نضافة'); toast('⭐ السمعة نزلت بسبب إهمال النضافة', 2600); } } else v.dirtBadT = 0;
+    if (g.shopOpen && v.dirt.length >= 3) { v.dirtBadT = (v.dirtBadT || 0) + dt; if (v.dirtBadT >= 45) { v.dirtBadT = 0; v2Review(-0.05, 'المحل محتاج نضافة'); toast('⭐ السمعة نزلت بسبب إهمال النضافة', 2600); } } else v.dirtBadT = 0;
     for (let i = v.online.length - 1; i >= 0; i--) {
       const o = v.online[i]; o.left -= dt;
       if (o.left <= 0) {
@@ -3607,6 +3656,8 @@ function startGame(root, opts) {
     return '<div class="mm-acc"><div class="mm-pnl"><div class="mm-pr net"><span>⭐ سمعة المحل</span><b>' + v.rep.toFixed(1) + '/5</b></div><div>' + v2Stars(v.rep) + '</div><div class="mm-pr sub"><span>السعر والانتظار والتوفر والنضافة بيغيّروا عدد الزباين</span></div>' + reviews + '</div>' +
       '<div class="mm-st"><div class="mm-chip">' + w.ico + ' <b>' + w.name + '</b> · ' + w.note + '</div><div class="mm-chip">' + s.ico + ' <b>' + s.name + '</b> · ' + s.note + '</div>' +
       '<div class="mm-chip">' + (v.rival ? '🏬 المنافس: خصم ' + Math.round(v.rival.off * 100) + '% على ' + CATN[v.rival.cat] + ' · قرّب سعرك منه عشان ما تخسرش زباين' : '🏬 المنافس هادي النهاردة') + '</div>' +
+      '<div class="mm-chip">👥 معدل الزباين <b>' + Math.round(customerRate().rate * 100) + '%</b> · مساحة ×' + customerRate().fA.toFixed(2) + ' · سمعة ×' + customerRate().fR.toFixed(2) + ' · أسعار ×' + customerRate().fP.toFixed(2) + ' (متوسطك ' + Math.round(customerRate().priceRatio * 100) + '% من المرجع) · لحد ' + customerRate().max + ' زبون مع بعض</div>' +
+      '<div class="mm-chip">🔧 صيانة: ' + ([g.maint && g.maint.lamp >= 0 ? 'لمبة بايظة ٢٥ج' : '', g.maint && g.maint.belt ? 'سير بطيء ٤٥ج' : '', g.maint && g.maint.fridge ? 'تلاجة ٦٠ج' : ''].filter(Boolean).join(' · ') || 'كله سليم ✓') + '</div>' +
       '<div class="mm-chip">🧹 نضافة: <b>' + v.dirt.length + '</b> بقعة/زبالة · نضّفت ' + v.stats.cleaned + ' قبل كده</div></div></div>' +
       '<div class="mm-sec">صلاحية الرفوف</div>' + (risk.length ? '<div class="mm-grid">' + risk.map((it) => '<div class="mm-or low"><div class="mm-ce">' + icoImg(it.id) + '</div><div class="mm-oi"><b>' + it.name + ' · طازة ' + Math.round(v2FreshOf(it.id)) + '%</b><small>على الرف ' + g.shelves[it.id].stock + ' · خصم سريع يساعدها تتباع</small></div><button class="mm-buy" data-v2discount="' + it.id + '">خصم</button></div>').join('') + '</div>' : '<div class="mm-tip">✅ مفيش بضاعة قريبة من انتهاء الصلاحية</div>');
   }
@@ -3620,17 +3671,13 @@ function startGame(root, opts) {
     return '<div class="mm-pnl" style="flex:none"><div class="mm-pr"><span>🏪 اسم المحل واليافطة</span><b>' + v2Esc(c.name) + '</b></div>' +
       '<div style="display:flex;gap:7px"><input id="mm-v2name" maxlength="24" value="' + v2Esc(c.name) + '" style="flex:1;min-width:0;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;padding:8px;font:800 14px inherit"><button class="mm-buy" data-v2name="1">احفظ الاسم</button></div></div>' +
       '<div class="mm-sec">ألوان اليافطة والمحل</div><div class="mm-ups">' + cards('theme', V2_THEMES, c.theme) + '</div>' +
-      '<div class="mm-sec">الأرضية</div><div class="mm-ups">' + cards('floor', V2_FLOORS, c.floor) + '</div>' +
-      '<div class="mm-sec">الديكورات</div><div class="mm-ups">' + cards('decor', V2_DECOR, c.decor) + '</div>';
+      '<div class="mm-sec">الأرضية</div><div class="mm-ups">' + cards('floor', V2_FLOORS, c.floor) + '</div>';
   }
   function v2StyleAction(str) {
     const v = ensureV2(g), p = String(str).split(':'), kind = p[0], k = p[1];
-    const obj = kind === 'theme' ? V2_THEMES : kind === 'floor' ? V2_FLOORS : V2_DECOR, x = obj[k];
+    if (kind === 'decor') return;   // الديكور اتشال؛ القديم اتعوّض مرة واحدة في الترحيل
+    const obj = kind === 'theme' ? V2_THEMES : V2_FLOORS, x = obj[k];
     if (!x || g.day < x.day) return;
-    if (kind === 'decor' && !v.custom.owned.includes(k)) {
-      if (g.coins < x.cost) return;
-      g.coins -= x.cost; v.custom.owned.push(k);
-    }
     v.custom[kind] = k; snd('coin', 0.7); if (g.phase === 'dayEnd') writeSave(); renderShop();
   }
   function v2ConsAim(cons) {
@@ -3641,7 +3688,7 @@ function startGame(root, opts) {
       cons(cp[0], 0.9, cp[1], { kind: 'v2collect', pri: 4, minCos: 0.35, id: l.id, order: o.id, x: cp[0], z: cp[1], by: 0.85 }, 2.2);
     });
     if (o && o.st === 'ready') cons(V2_RIDER[0], 1.0, V2_RIDER[1], { kind: 'v2deliver', pri: 4, order: o.id, x: V2_RIDER[0], z: V2_RIDER[1], by: 0.95 }, 2.4);
-    v.dirt.forEach((d) => cons(d.x, 0.25, d.z, { kind: 'v2clean', pri: 1, dirt: d.id, x: d.x, z: d.z, by: 0.25 }, 1.9));
+    v.dirt.forEach((d) => cons(d.x, 0.25, d.z, { kind: 'v2clean', pri: g.broomHeld ? 4 : 1, minCos: 0.1, dirt: d.id, x: d.x, z: d.z, by: 0.25 }, 1.9));   // البقعة على الأرض: زاوية واسعة، وأولوية وانت شايل المقشة
   }
   function drawV2World() {
     const v = ensureV2(g);
@@ -3651,19 +3698,19 @@ function startGame(root, opts) {
         else { wbox(d.x, 0.13, d.z, 0.34, 0.24, 0.28, d.id * 0.7, '#776b5d', { grad: true }); wbox(d.x + 0.2, 0.08, d.z + 0.12, 0.18, 0.14, 0.16, 0.4, '#c9c2b4', {}); }
         if (g.phase === 'playing' && !photoMode) pushRing(d.x, d.z, 0.42, 'rgba(126,224,192,.75)', 3);
       });
-      const decor = v.custom.decor;
-      if (decor === 'plants' || decor === 'premium') [[-3.2, Z0 + 1.2], [3.2, Z0 + 1.2], [-8, 11], [8, 11]].forEach((p) => {
-        wbox(p[0], 0.28, p[1], 0.48, 0.56, 0.48, 0, '#9a5a36', { grad: true });
-        ball(p[0], 0.95, p[1], 0.42, 0.5, 0.42, '#2f7d4f', { seg: 8, rings: 4 });
-      });
-      if (decor === 'lights' || decor === 'premium' || v.season !== 'normal') {
-        const cols = v.season === 'ramadan' ? ['#ffd166', '#2a9d8f', '#fff3c4'] : v.season === 'eid' ? ['#ef476f', '#ffd166', '#118ab2'] : v.season === 'school' ? ['#4f6bed', '#ffd166', '#7ee0c0'] : ['#ffd166', '#ef476f', '#7ee0c0'];
-        const n = qLevel >= 3 ? 10 : qLevel >= 1 ? 16 : 24;
-        for (let i = 0; i < n; i++) {
-          const x = -9 + i * (18 / Math.max(1, n - 1)), y = 3.35 - Math.sin(i / Math.max(1, n - 1) * Math.PI) * 0.35;
-          ball(x, y, Z0 + 1.0, 0.09, 0.12, 0.09, cols[i % cols.length], { seg: 6, rings: 3, emis: 0.7 });
-        }
-        if (v.season !== 'normal') { wbox(0, 3.82, Z0 + 0.08, 1.8, 0.34, 0.05, 0, '#173d5c', {}); label3([0, 3.82, Z0 + 0.112], V2_SEASONS[v.season].ico + ' ' + V2_SEASONS[v.season].name, 0.20, '#ffffff', { plane:true, yaw:0, w:1.65, h:0.29 }); }
+      if (!g.broomHeld) {   // مقشة فيزيائية جنب باب المخزن
+        wbox(BROOM_SPOT[0], 0.75, BROOM_SPOT[1], 0.045, 1.5, 0.045, 0, '#9a6a35', { grad: true });
+        wbox(BROOM_SPOT[0], 0.10, BROOM_SPOT[1], 0.34, 0.20, 0.10, 0, '#c9a13c', { grad: true });
+        for (let k = 0; k < 5; k++) wbox(BROOM_SPOT[0] - 0.14 + k * 0.07, 0.035, BROOM_SPOT[1], 0.025, 0.07, 0.08, 0, '#8a6d1f', { noedge: true });
+        wbox(LX0 + 0.05, 1.72, BROOM_SPOT[1], 0.05, 0.26, 0.72, 0, '#175c48', {}); label3([LX0 + 0.09, 1.72, BROOM_SPOT[1]], '🧹 المقشة', 0.14, '#ffffff', { plane: true, yaw: Math.PI / 2, w: 0.66, h: 0.20 });
+      }
+      if (cleanJob) { const d = v.dirt.find((x) => x.id === cleanJob.id); if (d) for (let k = 0; k < 7; k++) ball(d.x + Math.sin(clock * 7 + k * 2.1) * 0.3, 0.12 + (k % 3) * 0.09, d.z + Math.cos(clock * 6 + k) * 0.22, 0.05, 0.04, 0.05, '#cbb99a', { seg: 6, rings: 2, alpha: 0.65 }); }
+      if (lvl(g, 'carts')) for (let k = 0; k < 4; k++) {   // صف عربات جنب البوابة
+        const cz2 = CARTS_SPOT[1] - 1.05 + k * 0.7;
+        wbox(CARTS_SPOT[0], 0.55, cz2, 0.58, 0.5, 0.62, 0, '#aebac4', { grad: true, alpha: 0.92 });
+        for (let q = 0; q < 5; q++) wbox(CARTS_SPOT[0] - 0.24 + q * 0.12, 0.55, cz2 - 0.32, 0.02, 0.5, 0.02, 0, '#6b7782', { noedge: true });
+        wbox(CARTS_SPOT[0], 0.92, cz2 + 0.36, 0.58, 0.05, 0.05, 0, '#c0392b', {});
+        [[-0.24,-0.24],[0.24,-0.24],[-0.24,0.24],[0.24,0.24]].forEach((w) => ball(CARTS_SPOT[0] + w[0], 0.09, cz2 + w[1], 0.09, 0.09, 0.05, '#22262c', { seg: 7, rings: 3 }));
       }
       const o = v.online.find((x) => x.st !== 'pending');
       if (o) {
@@ -3751,8 +3798,9 @@ function startGame(root, opts) {
     return '<div class="mm-acc"><div class="mm-pnl">' + rows + '</div><div class="mm-st">' + stats + '</div></div>';
   }
   function staffHTML() {
+    const capH = '<div class="mm-tip">👥 سعة الموظفين على قد وسع المحل: <b>' + staffCount() + '/' + staffCap() + '</b> · مرحلة ٠-١: موظف · ٢-٤: اتنين · ٥-٧: تلاتة · ٨-١٠: أربعة · الموجودين ما بيتمشّوش</div>';
     const stars = (n) => '⭐'.repeat(n >= 1.6 ? 3 : n >= 1.25 ? 2 : 1);
-    return Object.keys(CONFIG.staff).map((k) => {
+    return capH + Object.keys(CONFIG.staff).map((k) => {
       const S = CONFIG.staff[k], need = k === 'cashier' && !lvl(g, 'till2');
       const cur = g.staff[k] ? (g.staffLv[k] || 1) : 0;
       const cards = CONFIG.cands[k].map((c, i) => {
@@ -3761,10 +3809,21 @@ function startGame(root, opts) {
           '<small style="min-height:0">' + stars(c.sk) + ' · <b>' + c.wage + ' ج</b>/يوم</small>' +
           (need ? '<span class="mm-done">لازم كاشير تاني</span>'
             : mine ? '<button class="mm-hire fire" data-hire="' + k + ':0">مشتغل ✓ · سرّحه</button>'
-            : '<button class="mm-hire" data-hire="' + k + ':' + (i + 1) + '">' + (cur ? 'بدّله بيه' : 'وظّفه') + '</button>') + '</div>';
+            : (!cur && staffCount() >= staffCap()) ? '<span class="mm-done">المحل ضيق · وسّعه</span>' : '<button class="mm-hire" data-hire="' + k + ':' + (i + 1) + '">' + (cur ? 'بدّله بيه' : 'وظّفه') + '</button>') + '</div>';
       }).join('');
       return '<div class="mm-sec">' + S.emoji + ' ' + S.name + ' <small>' + (need ? '· اطلب الكاشير التاني من تطبيق 🏗️ التوسعة الأول' : '· ' + S.info) + '</small></div><div class="mm-ups">' + cards + '</div>';
     }).join('') + '<div class="mm-tip">كل موظف ليه مرتب يومي بيتخصم آخر اليوم · الأحسن أسرع وأغلى · بيشتغل من اليوم الجاي</div>';
+  }
+  function shortagePlan() {
+    const rows = unlocked().map((it) => ({ it: it, all: unitsAll(it.id), shelf: g.shelves[it.id].stock }))
+      .filter((r) => r.all <= carton * 2 || r.shelf === 0).sort((a, b) => a.all - b.all);
+    let budget = g.coins; const plan = {};
+    for (const r of rows) {
+      let n = Math.min(maxOrder(r.it.id), r.all === 0 ? 2 : 1);
+      while (n > 0 && n * carton * costNow(r.it) > budget) n--;
+      if (n > 0) { plan[r.it.id] = n; budget -= n * carton * costNow(r.it); }
+    }
+    return { rows: rows, plan: plan, total: g.coins - budget };
   }
   function orderHTML() {
     const rows = unlocked().map((it) => {
@@ -3779,7 +3838,10 @@ function startGame(root, opts) {
     if (ui.sub === 'cat') return subs + catalogHTML();
     if (!rows) return subs + '<div class="mm-tip">مفيش منتجات معروضة · اعرض منتجات من 🏪 تجهيز المحل</div>';
     const pend = g.orders.length ? '<div class="mm-chip">🚚 طلبية جاية' + (g.phase === 'playing' ? ' بعد ' + Math.ceil(Math.min.apply(null, g.orders.map((o) => o.eta))) + ' ث' : ' أول اليوم') + '</div>' : '';
-    return subs + pend + '<div class="mm-grid">' + rows + '</div>';
+    const _sp = shortagePlan();
+    const _sh = '<div class="mm-pnl" style="flex:none"><div class="mm-pr"><span>🧾 مساعد النواقص</span><b>' + (_sp.rows.length ? _sp.rows.map((r) => r.it.name + ' (' + (r.all === 0 ? 'نافد' : r.all) + ')').join('، ') : 'مفيش نواقص ✓') + '</b></div>' +
+      (_sp.total ? '<div class="mm-pr sub"><span>طلب مقترح بـ ' + _sp.total + ' ج جوه فلوسك وسعة المخزن · التجهيز بيبدّل السلة بس، مفيش شراء لحد ما تدوس «اطلب»</span><button class="mm-buy" data-short="1">جهّز طلب النواقص</button></div>' : '<div class="mm-pr sub"><span>' + (_sp.rows.length ? 'الفلوس أو السعة مش سامحين بطلب مقترح دلوقتي' : 'كل الأصناف فوق حد الأمان') + '</span></div>') + '</div>';
+    return subs + _sh + pend + '<div class="mm-grid">' + rows + '</div>';
   }
   function whereIs(id) { const s2 = slotOf(g, id); return s2 < 0 ? 'مش معروض (حطه من 🏪 تجهيز المحل)' : 'معروض على ' + BAY_TYPES[g.bays[s2 >> 1]].name; }
   function catalogHTML() {
@@ -3812,7 +3874,7 @@ function startGame(root, opts) {
       cards.push('<div class="mm-card can"><div class="mm-ce">' + T.ico + '</div><b>' + T.name + '</b><small style="min-height:0">' + T.info + '</small>' + inner + '</div>');
     }
     const freeSpots = g.bays.filter((x) => !x).length;
-    const buyCards = Object.keys(BAY_TYPES).map((k) => '<div class="mm-card"><div class="mm-ce">🪵</div><b>' + BAY_TYPES[k].ico + ' ' + BAY_TYPES[k].name + ' خشب</b><small>' + BAY_TYPES[k].info + ' · هتشيله وتحطه في أي مكان وتلفّه بنفسك</small><button class="mm-buy" data-fit="buy:' + k + '"' + (freeSpots && g.coins >= BAY_TYPES[k].cost && !player.carry && holdBay < 0 ? '' : ' disabled') + '>🪙 ' + BAY_TYPES[k].cost + ' · اشتري وحط حر</button></div>').join('');
+    const buyCards = Object.keys(BAY_TYPES).map((k) => '<div class="mm-card"><div class="mm-ce">' + (k === 'shelf' ? '🪵' : '❄️') + '</div><b>' + BAY_TYPES[k].ico + ' ' + BAY_TYPES[k].name + (k === 'shelf' ? ' خشب' : ' ستانلس وزجاج') + '</b><small>' + BAY_TYPES[k].info + ' · هتشيله وتحطه في أي مكان وتلفّه بنفسك</small><button class="mm-buy" data-fit="buy:' + k + '"' + (freeSpots && g.coins >= BAY_TYPES[k].cost && !player.carry && holdBay < 0 ? '' : ' disabled') + '>🪙 ' + BAY_TYPES[k].cost + ' · اشتري وحط حر</button></div>').join('');
     return '<div class="mm-tip">🪵 وضع حر: اشتري الرف وهتلاقيه في إيدك · امشي لأي مكان في المساحة المفتوحة، لفّه بـ ⟳ أو R، وحطه بـ E · المنع بس لو داخل في حيطة/رف/كاشير أو سادد باب أو طابور · رف موجود: بص عليه ودوس E «شيل الرف» وبضاعته بتفضل عليه</div><div class="mm-ups">' + buyCards + '</div><div class="mm-sec">رفوفك (' + g.bays.filter(Boolean).length + ')</div><div class="mm-ups" style="flex-wrap:wrap">' + cards.join('') + '</div>';
   }
   const ROOM_MAX = 4;
@@ -3821,7 +3883,7 @@ function startGame(root, opts) {
     if (!g.bays[b] || !d) return;
     const cur = (g.bpos && g.bpos[b] != null) ? g.bpos[b] : bayX(b);
     const nx = cur + d * 1.45;
-    if (nx < LX0 + 0.6 || nx > X1 - 1.0) { toast('مفيش مكان هنا · وسّع المحل الأول', 1900); return; }
+    if (nx < LX0 + 0.6 || nx > openX1(g) - 1.0) { toast('مفيش مكان هنا · وسّع المحل الأول', 1900); return; }
     for (let i = 0; i < NB; i++) { if (i === b || !g.bays[i]) continue; const o = (g.bpos && g.bpos[i] != null) ? g.bpos[i] : (-4.9 + i * 1.45); if (Math.abs(o - nx) < 1.2) { toast('المكان ده واخده رف تاني', 1600); return; } }
     g.bpos = g.bpos || BAY_L.map((b) => b[0]);
     g.bpos[b] = nx; BAYP = g.bpos; snd('click', 0.5); if (g.phase === 'dayEnd') writeSave();
@@ -3871,7 +3933,7 @@ function startGame(root, opts) {
   const APPS = [
     { id: 'order', ico: '🚚', name: 'المورد', col: '#2a9d8f' },
     { id: 'price', ico: '🏷️', name: 'الأسعار', col: '#e9a23b' },
-    { id: 'pos', ico: '🧾', name: 'الكاشير POS', col: '#4f6bed' },
+    { id: 'pos', ico: '🧾', name: 'الكاشير', col: '#4f6bed' },
     { id: 'online', ico: '🛵', name: 'طلبات أونلاين', col: '#12877a' },
     { id: 'town', ico: '🌦️', name: 'الحي والسمعة', col: '#3a7ca5' },
     { id: 'style', ico: '🎨', name: 'شكل المحل', col: '#a23b72' },
@@ -3883,46 +3945,20 @@ function startGame(root, opts) {
     { id: 'up', ico: '🛠️', name: 'الترقيات', col: '#3a7d44', night: 1 },
   ];
   const PAYN = { cash: ['كاش', '💵'], card: ['كارت', '💳'], wallet: ['محفظة', '📱'] };
-  function checkoutHTML() {
-    const T = g.till;
-    if (!T.cust && T.state !== 'done') return '<div class="mm-poswrap"><div class="mm-belt"><div class="mm-scanner"><div class="dev"></div><div><b>قارئ QR / باركود</b><br><small>جاهز · حط منتجات الزبون على السير</small></div></div><div class="mm-tip">السير فاضي · أول ما زبون يقف هتظهر كل قطعة لوحدها وتدوسها عشان تتقرأ.</div></div><div class="mm-receipt"><h3>ماركت مانيا</h3><div class="meta">نقطة بيع POS · كاشير ١</div><div style="text-align:center;padding:18px 0">لا توجد فاتورة مفتوحة</div><div class="mm-rtotal"><span>الإجمالي</span><span>0 ج</span></div></div></div>';
-    const units = T.units || [];
-    const products = units.map((u, i) => {
-      const it = ITEMS[IDX[u.id]];
-      return '<button class="mm-product' + (u.scanned ? ' done' : '') + (T.lastScan === i && T.beam > 0 ? ' flash' : '') + '" data-scan="' + i + '"' + (u.scanned || T.state !== 'scan' ? ' disabled' : '') + '>' + icoImg(u.id) + '<b>' + it.name + '</b><small>' + priceOf(u.id) + ' ج · قطعة ' + (i + 1) + '</small><span class="mm-qr"></span><small>' + (u.scanned ? 'اتسجلت في الفاتورة' : 'دوس للمسح') + '</small></button>';
-    }).join('');
-    const lines = T.lines.length ? T.lines.map((l) => { const it = ITEMS[IDX[l.id]]; return '<div class="mm-rrow"><span>' + it.name + '</span><span>×' + l.q + ' · ' + l.p + '</span><b>' + (l.q * l.p) + ' ج</b></div>'; }).join('') : '<div style="text-align:center;opacity:.65;padding:12px 0">لسه مفيش منتجات اتقرأت</div>';
-    let mid = '';
-    if (T.state === 'scan') mid = '<div class="mm-tip">🔴 دوس على كل منتج على السير · اتقرأ <b>' + T.scanI + '/' + units.length + '</b> · الدفع مقفول لحد آخر قطعة</div>';
-    else if (T.state === 'pay') {
-      const acc2 = g.pos.accept;
-      const btns = CONFIG.pay.map((m) => '<button class="mm-pm' + (T.want === m ? ' want' : '') + '" data-pay="' + m + '"' + (acc2[m] ? '' : ' disabled') + (T.want === m ? '' : ' style="opacity:.55"') + '><span>' + PAYN[m][1] + '</span><b>' + PAYN[m][0] + '</b></button>').join('');
-      mid = '<div class="mm-tip">✓ كل المنتجات اتقرأت · الزبون اختار <b>' + PAYN[T.want][1] + ' ' + PAYN[T.want][0] + '</b>' + (T.change > 0 ? ' · هيدفع ' + T.tender + ' ج' : '') + '</div>' + (T.err > 0 ? '<div class="mm-tip" style="border-color:#ff9a86;background:rgba(229,56,59,.16)">غلط! الزبون عايز ' + PAYN[T.want][0] + '</div>' : '') + '<div class="mm-pms">' + btns + '</div>';
-    } else if (T.state === 'change') {
-      const chips = [1, 5, 10, 20, 50, 100].map((v) => '<button class="mm-pm" data-chg="' + v + '"><span>💵</span><b>+' + v + '</b></button>').join('');
-      mid = '<div class="mm-tip">المدفوع <b>' + T.tender + ' ج</b> · الباقي <b>' + T.change + ' ج</b> · طلّعت <b>' + T.given + ' ج</b></div><div class="mm-pms"><button class="mm-pm" data-chg="clr"><span>↺</span><b>صفّر</b></button><button class="mm-pm" data-chg="all"><span>✔</span><b>' + T.change + ' كامل</b></button><button class="mm-pm want" data-chg="ok"><span>🤝</span><b>سلّم الباقي</b></button></div><div class="mm-pms">' + chips + '</div>';
-    } else if (T.state === 'paying') mid = '<div class="mm-tip">💸 جاري الدفع ' + (PAYN[T.method] ? PAYN[T.method][0] + ' ' + PAYN[T.method][1] : '') + '…</div>';
-    else if (T.state === 'done') mid = '<div class="mm-tip">✓ تم الدفع وطباعة الفاتورة · ' + (T.lastTotal || 0) + ' ج</div>';
-    const paid = T.state === 'change' || T.state === 'paying' || T.state === 'done';
-    return '<div class="mm-poswrap"><section class="mm-belt"><div class="mm-scanner' + (T.beam > 0 ? ' beam' : '') + '"><div class="dev"></div><div><b>قارئ QR / باركود</b><br><small>' + (T.beam > 0 ? '🔴 بيقرأ الكود… بييب ✓' : T.state === 'scan' ? 'مستني تدوس منتج على السير' : 'القراءة خلصت') + '</small></div><b style="margin-right:auto">' + T.scanI + '/' + units.length + '</b></div><div class="mm-products">' + products + '</div></section>' +
-      '<section class="mm-receipt"><h3>' + v2Esc(ensureV2(g).custom.name || 'ماركت مانيا') + '</h3><div class="meta">فاتورة بيع · POS كاشير ١ · اليوم ' + g.day + '</div>' + lines +
-      '<div class="mm-rrow"><span>عدد القطع</span><span></span><b>' + T.scanI + '</b></div><div class="mm-rtotal"><span>الإجمالي</span><span>' + T.total + ' ج</span></div>' +
-      (paid && T.tender ? '<div class="mm-rrow"><span>المدفوع</span><span></span><b>' + T.tender + ' ج</b></div><div class="mm-rrow"><span>الباقي</span><span></span><b>' + T.change + ' ج</b></div>' : '') + mid + '</section></div>';
-  }
-  function posHTML() {
+  function posHTML() {   // إعدادات وإحصاءات بس في الإدارة؛ الحساب نفسه فيزيائي عند الكاونتر
+
     const acc = g.pos.accept, st = g.payStat;
     const tog = CONFIG.pay.map((m) => '<button class="mm-pm' + (acc[m] ? ' on' : '') + '" data-pos="' + m + '"><span>' + PAYN[m][1] + '</span><b>' + PAYN[m][0] + '</b><small>' + (acc[m] ? 'شغّال ✓' : 'واقف') + '</small></button>').join('');
     const rows = CONFIG.pay.map((m) => '<div class="mm-pr"><span>' + PAYN[m][1] + ' ' + PAYN[m][0] + '</span><b>' + st[m].n + ' عملية · ' + st[m].s + ' ج</b></div>').join('');
     const last = (g.salesLog || []).slice(-5).reverse().map((x) => '<div class="mm-pr sub"><span>' + PAYN[x.m][1] + ' ' + PAYN[x.m][0] + ' · ' + x.n + ' قطعة</span><b class="mm-pos">+' + x.t + '</b></div>').join('');
-    if (g.till.cust || g.till.state === 'done') return checkoutHTML();
-    return checkoutHTML() + '<div class="mm-tip">الزبون هو اللي بيختار يدفع إزاي من الطرق اللي انت مشغّلها · لازم تسيب طريقة واحدة على الأقل</div>' +
+    return '<div class="mm-tip">🧾 الحساب نفسه عند الكاشير الفيزيائي (F عنده): دوس المنتجات على السير وأزرار شاشته. هنا إعدادات قبول الدفع والإحصاءات بس.</div>' + '<div class="mm-tip">الزبون هو اللي بيختار يدفع إزاي من الطرق اللي انت مشغّلها · لازم تسيب طريقة واحدة على الأقل</div>' +
       '<div class="mm-pms">' + tog + '</div>' +
       '<div class="mm-acc"><div class="mm-pnl"><div class="mm-pr sub"><span>🧾 مبيعات اليوم على الكاشير</span><b class="mm-pos">+' + g.dayCoins + ' ج</b></div>' + rows + '</div>' +
       '<div class="mm-pnl"><div class="mm-pr sub"><span>آخر العمليات</span></div>' + (last || '<div class="mm-pr"><span>لسه مفيش عمليات</span></div>') + '</div></div>';
   }
   function homeHTML(night) {
     const lowN = lowItems().length, upN = affordableCount();
-    const tiles = APPS.filter((a) => ui.station === 'pos' ? a.id === 'pos' : a.id !== 'pos').map((a) => {
+    const tiles = APPS.map((a) => {
       const lockd = a.night && !night;
       const bd = a.id === 'online' && ensureV2(g).online.length ? '<i>' + ensureV2(g).online.length + '</i>' : a.id === 'town' && ensureV2(g).dirt.length >= 3 ? '<i>!</i>' : a.id === 'order' && lowN && !cartCount() ? '<i>!</i>' : a.id === 'pos' && g.till && (g.till.state === 'pay' || g.till.state === 'change') ? '<i>!</i>' : (a.id === 'up' || a.id === 'expand') && upN && night ? '<i>' + upN + '</i>' : '';
       return '<button class="mm-app' + (lockd ? ' lk' : '') + '" ' + (lockd ? 'disabled' : 'data-tab="' + a.id + '"') + ' style="--c:' + a.col + '"><span class="ic">' + a.ico + bd + '</span><b>' + a.name + '</b>' + (lockd ? '<small>بعد قفل المحل</small>' : '') + '</button>';
@@ -3932,8 +3968,7 @@ function startGame(root, opts) {
   function renderShop(flash) {
     const night = ui.mode === 'night';
     if (flash) ui.flash = flash;
-    if (ui.station === 'pos') ui.tab = 'pos';
-    else if (ui.tab === 'pos') ui.tab = 'home';
+    ui.station = 'mgmt';
     if (ui.tab !== 'home' && !APPS.some((a) => a.id === ui.tab && (!a.night || night))) ui.tab = 'home';
     const lowN = lowItems().length;
     const old = sp.querySelector('.mm-sp-body'); const sy = old ? old.scrollTop : 0;
@@ -3963,10 +3998,10 @@ function startGame(root, opts) {
     } else if (ui.tab === 'town') {
       body = v2TownHTML(); left = '<span style="opacity:.85">⭐ السمعة والطقس والمواسم والنضافة والصلاحية</span>';
     } else if (ui.tab === 'style') {
-      body = v2StyleHTML(); left = '<span style="opacity:.85">🎨 الاسم واليافطة والألوان والأرضية والديكور</span>';
+      body = v2StyleHTML(); left = '<span style="opacity:.85">🎨 الاسم واليافطة والألوان والأرضية</span>';
     } else if (ui.tab === 'pos') {
       body = posHTML();
-      left = '<span style="opacity:.85">🧾 دوس كل منتج للمسح · الدفع بعد آخر قطعة</span>';
+      left = '<span style="opacity:.85">🧾 قبول الدفع والإحصاءات · الحساب عند الكاونتر نفسه</span>';
     } else if (ui.tab === 'staff') {
       body = staffHTML();
       left = '<span>👷 مرتبات بكرة <b>' + wagesNow() + ' ج</b> · بتتخصم آخر اليوم</span>';
@@ -3975,12 +4010,12 @@ function startGame(root, opts) {
     }
     const app = APPS.find((a) => a.id === ui.tab);
     sp.innerHTML = '<div class="mm-sp-head"><div class="mm-tabs">' +
-      (ui.tab !== 'home' && ui.station !== 'pos' ? '<button class="mm-tab" data-tab="home" style="flex:0 0 auto;padding:7px 12px">🏠 سطح المكتب</button>' : '') +
-      '<span class="mm-apptitle">' + (app ? app.ico + ' ' + app.name : (ui.station === 'pos' ? '🧾 كمبيوتر الكاشير POS' : '🛠️ كمبيوتر التطويرات والإدارة')) + '</span>' +
+      (ui.tab !== 'home' ? '<button class="mm-tab" data-tab="home" style="flex:0 0 auto;padding:7px 12px">🏠 سطح المكتب</button>' : '') +
+      '<span class="mm-apptitle">' + (app ? app.ico + ' ' + app.name : '🛠️ كمبيوتر التطويرات والإدارة') + '</span>' +
       '</div><div class="mm-bank">🪙 ' + g.coins + '</div></div>' +
       '<div class="mm-sp-body">' + tutTip() + body + '</div>' +
       '<div class="mm-sp-foot"><div class="mm-foot-l">' + left + '</div>' +
-      '<button class="mm-btn" data-act="' + (night ? 'next' : 'close') + '">' + (night ? '▶ اليوم ' + (g.day + 1) : (ui.station === 'pos' ? '⏻ اقفل الكاشير' : '⏻ اقفل الإدارة')) + '</button></div>';
+      '<button class="mm-btn" data-act="' + (night ? 'next' : 'close') + '">' + (night ? '▶ اليوم ' + (g.day + 1) : '⏻ اقفل الإدارة') + '</button></div>';
     sp.classList.add('on');
     const nb = sp.querySelector('.mm-sp-body'); if (nb) nb.scrollTop = sy;
   }
@@ -3997,14 +4032,13 @@ function startGame(root, opts) {
     if (b.hasAttribute('data-fit')) { fitAction(b.getAttribute('data-fit')); return; }
     if (b.hasAttribute('data-list')) { const id = b.getAttribute('data-list'), it = ITEMS[IDX[id]]; if (it && !g.listed[id] && g.coins >= it.list) { g.coins -= it.list; g.listed[id] = 1; snd('coin', 0.8); toast(it.name + ' اتضاف للكتالوج · حطه على رف من 🏪 تجهيز المحل', 2600); if (g.phase === 'dayEnd') writeSave(); renderShop(); } return; }
     if (b.hasAttribute('data-pos')) { const m = b.getAttribute('data-pos'); const acc = g.pos.accept; const onN = CONFIG.pay.filter((x) => acc[x]).length; if (acc[m] && onN <= 1) { toast('لازم طريقة دفع واحدة شغّالة على الأقل', 1800); return; } acc[m] = !acc[m]; snd('click', 0.5); if (g.phase === 'dayEnd') writeSave(); renderShop(); return; }
-    if (b.hasAttribute('data-chg')) { changeAct(b.getAttribute('data-chg')); renderShop(); return; }
-    if (b.hasAttribute('data-scan')) { scanUnit(+b.getAttribute('data-scan')); renderShop(); return; }
-    if (b.hasAttribute('data-pay')) { payWith(b.getAttribute('data-pay')); renderShop(); return; }
+    if (b.hasAttribute('data-short')) { const _p = shortagePlan(); g.cart = Object.assign({}, _p.plan); toast('🧾 السلة اتجهزت بـ ' + _p.total + ' ج · راجعها ودوس «اطلب» لو تمام', 3200); renderShop(); return; }
     if (b.hasAttribute('data-o')) { const id = b.getAttribute('data-o'); g.cart[id] = clamp((g.cart[id] || 0) + d, 0, maxOrder(id)); renderShop(); return; }
     if (b.hasAttribute('data-p')) { const id = b.getAttribute('data-p'); g.prices[id] = clamp(priceOf(id) + d, 1, Math.round(refOf(id) * E.priceMaxMul)); if (g.tut && g.tut.step === 4) g.tut.priced = true; if (g.phase === 'dayEnd') writeSave(); renderShop(); return; }
     if (b.hasAttribute('data-hire')) {
       const hp = b.getAttribute('data-hire').split(':'), k = hp[0], lv = +hp[1] || 0;
       if (k === 'cashier' && !lvl(g, 'till2')) return;
+      if (lv > 0 && !g.staff[k] && staffCount() >= staffCap()) { toast('سعة الموظفين ' + staffCap() + ' على قد المرحلة · وسّع المحل', 2800); return; }
       g.staff[k] = lv > 0; g.staffLv[k] = lv || 1; snd(g.staff[k] ? 'coin' : 'click', 0.7); if (g.staff[k]) unlockAch('hire');
       if (g.phase === 'dayEnd') writeSave(); renderShop(); return;
     }
@@ -4015,14 +4049,11 @@ function startGame(root, opts) {
     else if (act === 'close') { closeShop(); }
   });
   function openShop(mode, tab, station) {
-    ui.station = mode === 'night' ? 'mgmt' : (station || (tab === 'pos' ? 'pos' : 'mgmt'));
+    if (mode === 'day' && (station === 'pos')) { enterTill(); return; }
+    ui.station = 'mgmt';
     ui.open = true; ui.sub = 'order'; ui.cf = 'all'; ui.pick = -1; ui.mode = mode;
-    ui.tab = ui.station === 'pos' ? 'pos' : (tab && tab !== 'pos' ? tab : (mode === 'night' ? 'acc' : 'home')); ui.flash = null;
-    if (mode === 'day' && g.phase === 'playing') {
-      if (ui.station === 'pos') { player.x = TILL_SPOT[0]; player.z = TILL_SPOT[1]; player.yaw = TILL_FACE; playerAtTill = true; }
-      else { player.x = MGMT_SPOT[0]; player.z = MGMT_SPOT[1]; player.yaw = Math.PI; playerAtTill = false; }
-      look.pitch = 0;
-    }
+    ui.tab = tab ? tab : (mode === 'night' ? 'acc' : 'home'); ui.flash = null;
+    if (mode === 'day' && g.phase === 'playing') { player.x = MGMT_SPOT[0]; player.z = MGMT_SPOT[1]; player.yaw = Math.PI; playerAtTill = false; look.pitch = 0; }
     stick = null; lookP = null;
     renderShop();
   }
@@ -4030,7 +4061,7 @@ function startGame(root, opts) {
   pbtn.addEventListener('click', () => { if (g.phase === 'playing' && !ui.open && !paused && (nearPOS || nearMgmt)) openShop('day', nearPOS ? 'pos' : 'home', nearPOS ? 'pos' : 'mgmt'); });
   function toggleDoor(w) {
     const d = DS.shop;
-    if (d.want && Math.abs(player.x - LX0) < 1.0 && player.z > 4.1 && player.z < 6.1) { toast('اطلع من باب المخزن الأول وبعدين اقفله', 1800); return; }
+    if (d.want && Math.abs(player.x - LX0) < 1.0 && player.z > FD0 - 0.2 && player.z < FD1 + 0.2) { toast('اطلع من باب المخزن الأول وبعدين اقفله', 1800); return; }
     d.want = !d.want; snd('door');
   }
   function toggleSign() {
@@ -4046,7 +4077,13 @@ function startGame(root, opts) {
     if (aim.kind === 'sign') { toggleSign(); return; }
     if (aim.kind === 'door') { toggleDoor(aim.door); return; }
     if (aim.kind === 'grab') { grabShelf(aim.bay); return; }
-    if (aim.kind === 'v2clean') { v2Clean(ensureV2(g).dirt.find((d) => d.id === aim.dirt)); return; }
+    if (aim.kind === 'broom') { g.broomHeld = !g.broomHeld; snd('pick', 0.6); toast(g.broomHeld ? '🧹 خدت المقشة · روح للبقعة ودوس E وسيبها تكنس' : '🧹 رجّعت المقشة مكانها', 2400); return; }
+    if (aim.kind === 'maint') { repairMaint(aim.what); return; }
+    if (aim.kind === 'v2clean') {
+      if (!g.broomHeld) { toast('🧹 لازم المقشة الأول · مكانها جنب باب المخزن', 2800); snd('angry', 0.3); return; }
+      if (!cleanJob) cleanJob = { id: aim.dirt, t: 0 };
+      return;
+    }
     if (aim.kind === 'v2collect') { const o = ensureV2(g).online.find((x) => x.id === aim.order); if (o) v2Collect(o, o.lines.find((l) => l.id === aim.id)); return; }
     if (aim.kind === 'v2deliver') { v2Deliver(ensureV2(g).online.find((x) => x.id === aim.order)); return; }
     const id = aim.id;
@@ -4110,19 +4147,87 @@ function startGame(root, opts) {
     const b = box.querySelector('#mm-again'); if (b) b.onclick = startRun;
   }
 
+  // ---------- الكاشير الفيزيائي: بلا أي نافذة حساب ----------
+  const TILLCAM4 = { pos: [-5.5, 2.15, -14.55], yaw: 0, pitch: -0.30 };
+  function enterTill() {
+    if (g.phase !== 'playing' || paused) return false;
+    closeShop(); tillMode = true; stick = null; lookP = null; pend.x = 0; pend.y = 0;
+    player.x = TILL_SPOT[0]; player.z = TILL_SPOT[1]; player.yaw = 0; look.pitch = 0; playerAtTill = true;
+    toast('🧾 دوس كل منتج على السير، وبعدين أزرار شاشة الكاشير نفسها · Esc أو ✕ للخروج', 3200);
+    return true;
+  }
+  function exitTill() { tillMode = false; stick = null; lookP = null; }
+  function rayAt(x, y) {
+    const a = (x - cam.px) / cam.focal, b = (cam.py - y) / cam.focal;
+    return { o: cam.p.slice(), d: [cam.f[0] + cam.r[0] * a + cam.u[0] * b, cam.f[1] + cam.r[1] * a + cam.u[1] * b, cam.f[2] + cam.r[2] * a + cam.u[2] * b] };
+  }
+  function rayBox(ray, c, h) {
+    let t0 = 0, t1 = 1e9;
+    for (let i = 0; i < 3; i++) {
+      if (Math.abs(ray.d[i]) < 1e-9) { if (ray.o[i] < c[i] - h[i] || ray.o[i] > c[i] + h[i]) return null; continue; }
+      let u = (c[i] - h[i] - ray.o[i]) / ray.d[i], v = (c[i] + h[i] - ray.o[i]) / ray.d[i];
+      if (u > v) { const q = u; u = v; v = q; } t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) return null;
+    }
+    return t0;
+  }
+  function tillHit(x, y) {
+    viewPose(); fitCam();
+    const ray = rayAt(x, y), T = g.till, hits = [];
+    if (T.cust && T.state === 'scan') for (const q of tillUnitLayout(g)) {
+      const t = rayBox(ray, [q.x, q.y, q.z], [q.cw / 2, q.h / 2 + 0.07, q.cd / 2]);   // الممسوحة تحجب اللي وراها
+      if (t != null) { const c = projPt([q.x, q.y, q.z]); hits.push({ type: 'unit', i: q.i, id: q.unit.id, scanned: !!q.unit.scanned, t: t, score: Math.hypot(x - c.x, y - c.y) }); }
+    }
+    const q4 = regQuad(), zs = q4[0][2];
+    if (Math.abs(ray.d[2]) > 1e-9) {
+      const t = (zs - ray.o[2]) / ray.d[2];
+      if (t > 0) {
+        const px = ray.o[0] + ray.d[0] * t, py = ray.o[1] + ray.d[1] * t;
+        const lx = (q4[0][0] - px) / (q4[0][0] - q4[1][0]) * TSW, ly = (q4[0][1] - py) / (q4[0][1] - q4[2][1]) * TSH;
+        if (lx >= 0 && lx <= TSW && ly >= 0 && ly <= TSH) {
+          const b = posButtons(g).find((r) => !r.disabled && lx >= r.x && lx <= r.x + r.w && ly >= r.y && ly <= r.y + r.h);
+          hits.push(b ? { type: 'button', id: b.id, t: t, lx: lx, ly: ly } : { type: 'screen', t: t, lx: lx, ly: ly });
+        }
+      }
+    }
+    // صفوف السير متقاربة: شعاع لقطعة بعيدة ممكن يعدّي في صندوق لمس قطعة قريبة،
+    // فالقطعة المقصودة هي أقرب مركز مُسقط للنقرة؛ الشاشة تحجب بس لو هي الأقرب فعلًا
+    const scr = hits.find((h) => h.type !== 'unit'), un = hits.filter((h) => h.type === 'unit').sort((a, b) => a.score - b.score)[0];
+    if (scr && (!un || scr.t < un.t)) return scr;
+    return un || scr || null;
+  }
+  function tillClick(x, y) {
+    const h = tillHit(x, y); lastTillHit = h ? Object.assign({ x: x, y: y }, h) : { type: 'miss', x: x, y: y };
+    if (!h || h.type === 'screen' || h.scanned) return lastTillHit;
+    tapX = x; tapY = y; handTap = 0.45;
+    if (h.type === 'unit') scanUnit(h.i);
+    else if (h.id.startsWith('pay:')) payWith(h.id.slice(4));
+    else if (h.id.startsWith('chg:')) changeAct(h.id.slice(4));
+    return lastTillHit;
+  }
+  function tillProjected() {
+    viewPose(); fitCam();
+    const q4 = regQuad();
+    return {
+      units: tillUnitLayout(g).map((q) => { const c = projPt([q.x, q.y, q.z]); return { i: q.i, id: q.unit.id, scanned: !!q.unit.scanned, x: c.x, y: c.y, d: c.d, world: [q.x, q.y, q.z] }; }),
+      buttons: posButtons(g).map((r) => {
+        const lx = r.x + r.w / 2, ly = r.y + r.h / 2;
+        const w = [q4[0][0] - lx / TSW * (q4[0][0] - q4[1][0]), q4[0][1] - ly / TSH * (q4[0][1] - q4[2][1]), q4[0][2]];
+        const c = projPt(w); return Object.assign({}, r, { cx: c.x, cy: c.y, d: c.d, world: w });
+      }),
+      screen: q4.map((q) => projPt(q)), cam: { p: cam.p.slice(), focal: cam.focal, px: cam.px, py: cam.py },
+    };
+  }
+  $('mm-tillexit').addEventListener('click', exitTill);
+
   // ---------- ملء الشاشة ----------
   function goFullscreen() {
-    const el = document.documentElement;
-    const rq = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
-    if (!rq) return;
+    const lock = function () { try { if (window.screen && screen.orientation && screen.orientation.lock) { const q = screen.orientation.lock('landscape'); if (q && q.catch) q.catch(function () {}); } } catch (e) {} };
+    const el = document.documentElement, rq = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+    if (!rq) { lock(); return; }
     try {
       const p = rq.call(el, { navigationUI: 'hide' });
-      if (p && p.catch) p.catch(function () {});
-      const lock = function () {
-        try { if (window.screen && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {}); } catch (e) {}
-      };
-      document.addEventListener('fullscreenchange', lock, { once: true });
-    } catch (e) {}
+      if (p && p.then) p.then(lock).catch(function () { lock(); }); else document.addEventListener('fullscreenchange', lock, { once: true });
+    } catch (e) { lock(); }
   }
   try { framed = window.top !== window.self; } catch (e) { framed = true; }
 
@@ -4130,24 +4235,27 @@ function startGame(root, opts) {
   let qAvg = 0.0167, qTime = 0, qLevel = 0;
   const qBase = Math.min(2, window.devicePixelRatio || 1);
   const qLevels = [...new Set([qBase, qBase * 0.78, qBase * 0.60, qBase * 0.45].map((v) => Math.round(Math.max(0.7, v) * 100) / 100))].sort((a, b) => b - a);
+  let _resizeKey = '';
   function resize() {
-    const w = box.clientWidth || root.clientWidth || 340;
-    W = Math.max(260, Math.round(w));
-    const rawH = window.innerHeight || W * 0.42;
-    H = Math.round(clamp(framed ? rawH - 46 : rawH, 190, 1600));
+    const vw = Math.max(200, window.innerWidth || root.clientWidth || 340);
+    let vh = Math.max(200, window.innerHeight || root.clientHeight || 200);
+    if (framed && vh > vw) vh = Math.max(200, vh - 46);
+    rotated = vh > vw * 1.02;   // رأسي: اللعبة كلها بتتلعب أفقية مُدارة، من غير أي رسالة
+    W = Math.round(rotated ? vh : vw); H = Math.round(rotated ? vw : vh);
+    const key = W + 'x' + H + '|' + rotated + '|' + qLevel;
+    if (key === _resizeKey) return; _resizeKey = key;
     dpr = Math.min(Math.min(2, window.devicePixelRatio || 1), qLevels[qLevel]);
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    canvas.style.height = H + 'px';
-    if (GLR.on) { GLR.resize(canvas.width, canvas.height); glc.style.height = H + 'px'; }
-    box.style.height = H + 'px';
+    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+    if (GLR.on) { GLR.resize(canvas.width, canvas.height); glc.style.width = W + 'px'; glc.style.height = H + 'px'; }
+    box.style.position = 'absolute'; box.style.left = '50%'; box.style.top = '50%';
+    box.style.width = W + 'px'; box.style.height = H + 'px';
+    box.style.transform = 'translate(-50%,-50%)' + (rotated ? ' rotate(90deg)' : '');
     box.classList.toggle('mm-framed', framed);
+    narrow = false;
     fitCam();
     bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-    bgGrad.addColorStop(0, '#241a13');
-    bgGrad.addColorStop(0.55, '#2d2118');
-    bgGrad.addColorStop(1, '#1a120d');
-    narrow = H > W * 0.92 && !dismissed;
-    rot.classList.toggle('on', narrow);
+    bgGrad.addColorStop(0, '#241a13'); bgGrad.addColorStop(0.55, '#2d2118'); bgGrad.addColorStop(1, '#1a120d');
     makeVignette();
     if (g) { try { draw(); } catch (e) {} }
   }
@@ -4156,8 +4264,6 @@ function startGame(root, opts) {
   const onOrientation = () => setTimeout(resize, 250);
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', onOrientation);
-  const anyway = box.querySelector('#mm-anyway');
-  if (anyway) anyway.onclick = () => { dismissed = true; narrow = false; rot.classList.remove('on'); resize(); };
   resize();
 
   // ---------- تحكم ----------
@@ -4166,7 +4272,7 @@ function startGame(root, opts) {
   const pend = { x: 0, y: 0 };   // حركة النظر المتراكمة (بتتوزع بنعومة)
   function togglePhoto(force) {
     const on = force == null ? !photoMode : !!force;
-    if (on && (!g || g.phase !== 'playing' || ui.open)) return;
+    if (on && (!g || g.phase !== 'playing' || ui.open || tillMode)) return;
     photoMode = on; box.classList.toggle('mm-photo', photoMode);
     if (photoMode) toast('📸 وضع التصوير · امشي وبص براحتك، وP أو الزرار للخروج', 1800);
   }
@@ -4175,8 +4281,9 @@ function startGame(root, opts) {
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '')) return;
     const k = (e.key || '').toLowerCase(); keys[k] = true;
     if (!e.repeat && k === 'p' && g && g.phase === 'playing' && !ui.open && !paused) togglePhoto();
-    if (!e.repeat && g && g.phase === 'playing' && !paused) {
-      if ((k === 'e' || k === 'enter') && !ui.open) doAction();
+    if (!e.repeat && g && g.phase === 'playing' && !paused && !(tillMode && !['escape', 'f'].includes(k))) {
+      if (tillMode && (k === 'escape' || k === 'f')) exitTill();
+      else if ((k === 'e' || k === 'enter') && !ui.open) doAction();
       else if (k === 'r' && !ui.open) rotateShelf(1);
       else if (k === 'q' && !ui.open) rotateShelf(-1);
       else if (k === 'f' && !ui.open && (nearPOS || nearMgmt)) openShop('day', nearPOS ? 'pos' : 'home', nearPOS ? 'pos' : 'mgmt');
@@ -4192,24 +4299,36 @@ function startGame(root, opts) {
   window.addEventListener('blur', clearInput);
   document.addEventListener('visibilitychange', onVisibilityInput);
   const vel = { x: 0, z: 0 };    // سرعة المشي الحالية
-  canvas.addEventListener('pointerdown', (e) => {
+  function localPt(e) {
     const r = canvas.getBoundingClientRect();
-    const px = e.clientX - r.left, py = e.clientY - r.top;
-    if (e.pointerType !== 'mouse' && px < r.width * 0.5) { if (!stick) stick = { id: e.pointerId, ox: px, oy: py, x: px, y: py }; }
+    if (!rotated) return [e.clientX - r.left, e.clientY - r.top];
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    return [W / 2 + (e.clientY - cy), H / 2 - (e.clientX - cx)];   // عكس rotate(90deg) بالظبط
+  }
+  let tillPtr = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    const [px, py] = localPt(e);
+    if (tillMode) { tillPtr = { id: e.pointerId, x: px, y: py, t: performance.now() }; }
+    else if (e.pointerType !== 'mouse' && px < W * 0.5) { if (!stick) stick = { id: e.pointerId, ox: px, oy: py, x: px, y: py }; }
     else if (!lookP) lookP = { id: e.pointerId, lx: px, ly: py };
     try { canvas.setPointerCapture(e.pointerId); } catch (er) {}
   });
   canvas.addEventListener('pointermove', (e) => {
-    const r = canvas.getBoundingClientRect();
-    const px = e.clientX - r.left, py = e.clientY - r.top;
+    const [px, py] = localPt(e);
+    if (tillMode) { const _h = tillHit(px, py); canvas.style.cursor = _h && _h.type !== 'screen' ? 'pointer' : 'default'; return; }
     if (stick && stick.id === e.pointerId) { stick.x = px; stick.y = py; }
     if (lookP && lookP.id === e.pointerId) {
       const dx = px - lookP.lx, dy = py - lookP.ly;
       lookP.lx = px; lookP.ly = py;
-      if (g.phase === 'playing' && camMix < 0.5) { pend.x += dx; pend.y += dy; }
+      if (g.phase === 'playing') { pend.x += dx; pend.y += dy; }
     }
   });
   const endStick = (e) => {
+    if (tillPtr && tillPtr.id === e.pointerId) {
+      const [px, py] = localPt(e);
+      if (e.type === 'pointerup' && Math.hypot(px - tillPtr.x, py - tillPtr.y) < 14 && performance.now() - tillPtr.t < 800) tillClick(px, py);
+      tillPtr = null;
+    }
     if (stick && stick.id === e.pointerId) stick = null;
     if (lookP && lookP.id === e.pointerId) lookP = null;
   };
@@ -4230,9 +4349,7 @@ function startGame(root, opts) {
     return [x, z];
   }
   // مستطيلات الأغراض اللي مينفعش تمشي جواها: [مركز x, مركز z, نص العرض, نص العمق]
-  const RECTS = [
-    [TABLE[0], TABLE[1], 0.62, 0.48]
-  ];
+  const RECTS = [];
   const PR = 0.28;   // نص قطر اللاعب
   const BAY_HW = 0.68, BAY_HD = 0.46;
   function inRect(x, z, cx, cz, hw, hd, a) { const c = Math.cos(a || 0), sn = Math.sin(a || 0), dx = x - cx, dz = z - cz; return Math.abs(dx * c - dz * sn) < hw && Math.abs(dx * sn + dz * c) < hd; }
@@ -4245,34 +4362,36 @@ function startGame(root, opts) {
     } return true;
   }
   function fixedRects() {
-    const r = [[TILL_X, TILL_Z, TILL_W / 2 + 0.08, TILL_D / 2 + 0.08, 0, 'الكاشير'], [MGMT_X, MGMT_Z, MGMT_W / 2 + 0.08, MGMT_D / 2 + 0.08, 0, 'كمبيوتر الإدارة'], [TABLE[0], TABLE[1], 0.66, 0.52, 0, 'طربيزة العروض'], [FRIDGE.x, FRIDGE.z, 0.4, 0.5, 0, 'التلاجة'], [-3.2, PICK_Z, 4.9, 0.42, 0, 'منصة الاستلام']];
+    const r = [[TILL_X, TILL_Z, TILL_W / 2 + 0.08, TILL_D / 2 + 0.08, 0, 'الكاشير'], [MGMT_X, MGMT_Z, MGMT_W / 2 + 0.08, MGMT_D / 2 + 0.08, 0, 'كمبيوتر الإدارة'], [FRIDGE.x, FRIDGE.z, 0.4, 0.5, 0, 'التلاجة'], [DOCK.x, DOCK.z, DOCK.hw, DOCK.hd, 0, 'منصة الاستلام']];
     if (lvl(g, 'till2')) r.push([TILL2_X, TILL2_Z, TILL_W / 2 + 0.08, TILL_D / 2 + 0.08, 0, 'الكاشير التاني']);
     if (lvl(g, 'island')) r.push([ISLAND.x, ISLAND.z, ISLAND.hw + 0.08, ISLAND.hd + 0.08, 0, 'قسم العروض']);
+    if (lvl(g, 'carts')) r.push([CARTS_SPOT[0], CARTS_SPOT[1], 0.42, 1.45, 0, 'عربات التسوق']);
     return r;
   }
   function bayBlock(x, z) {
     for (let b = 0; b < NB; b++) { if (!g.bays[b] || g.hold === b) continue; if (inRect(x, z, bayX(b), bayZ(b), BAY_HW + PR, BAY_HD + PR, bayA(b))) return true; }
     return false;
   }
-  function syncRoom() { LX0 = X0; FRIDGE.x = LX0 + 0.25; FRIDGE.fix[0] = LX0 + 1.0; syncBays(g); }
+  function syncRoom() { LX0 = X0; CURG = g; FRIDGE.x = LX0 + 0.25; FRIDGE.fix[0] = LX0 + 1.0; syncBays(g); }
   function outWalk(x, z) {
-    const R0 = LX0 - ROOM_W;
-    if (x <= R0 - 0.55 && x >= R0 - 2.9 && z >= Z0 - 8.25 && z <= Z1) return true;   // رصيف غرب المبنى
+    const SR = storRect(g), R0 = SR.x0;
+    if (x <= R0 - 0.55 && x >= R0 - 2.9 && z >= Z0 - 8.25 && z <= Z1) return true;
     if (z >= FD0 + 0.32 && z <= FD1 - 0.32 && x >= LX0 - 0.7 && x < LX0 + 0.55) return DS.shop.o > 0.55 || x < LX0 - 0.22 || x > LX0 + 0.22;
-    if (x >= R0 + 0.5 && x <= LX0 - 0.35 && z >= 0.5 && z <= ROOM_D - 0.5) {
-      for (let i = 0; i < NS; i++) { if (!slotItem(g, i)) continue; const q = pileP(g, i); if (Math.abs(x - q[0]) < 0.24 + PR && Math.abs(z - q[1]) < 0.34 + PR) return false; }
+    if (x >= R0 + 0.5 && x <= LX0 - 0.35 && z >= SR.z0 + 0.5 && z <= SR.z1 - 0.5) {
+      for (let i = 0; i < NS; i++) { if (!slotItem(g, i)) continue; const q = pileP(g, i); if (Math.abs(x - q[0]) < 0.42 && Math.abs(z - q[1]) < 0.48) return false; }
       return true;
     }
     return false;
   }
   function walkable(x, z) {
-    if (x <= LX0 - ROOM_W - 0.55 && x >= LX0 - ROOM_W - 2.9 && z >= Z0 - 8.25 && z <= Z1) return true;
+    const _SR = storRect(g), _R = stageRect(g);
+    if (x <= _SR.x0 - 0.55 && x >= _SR.x0 - 2.9 && z >= Z0 - 8.25 && z <= Z1) return true;
     if (z < Z0 + 0.6) {
-      if (z <= Z0 - 0.45) return x >= LX0 - ROOM_W - 2.9 && x <= X1 - 0.45 && z >= Z0 - 8.25;
+      if (z <= Z0 - 0.45) return x >= _SR.x0 - 2.9 && x <= X1 - 0.45 && z >= Z0 - 8.25;
       return Math.abs(x - GATE.x) < 1.12;
     }
     if (x < LX0 + 0.55) return outWalk(x, z);
-    if (x > (floorOpen(g) ? X1 - 0.55 : PART_X - 0.38) || z > Z1 - 0.55) return false;
+    if (x > _R.x1 - (_R.x1 < X1 ? 0.38 : 0.55) || z > _R.z1 - (_R.z1 < Z1 ? 0.38 : 0.55)) return false;
     if (Math.abs(x - MGMT_X) < MGMT_W / 2 + 0.06 + PR && Math.abs(z - MGMT_Z) < MGMT_D / 2 + 0.06 + PR) return false;
     if (bayBlock(x, z)) return false;
     if (Math.abs(x - TILL_X) < TILL_W / 2 + 0.06 + PR && Math.abs(z - TILL_Z) < TILL_D / 2 + 0.06 + PR) return false;
@@ -4280,6 +4399,8 @@ function startGame(root, opts) {
     if (lvl(g, 'till2') && g.staff.cashier && Math.hypot(x - TILL2_SPOT[0], z - TILL2_SPOT[1]) < 0.62) return false;
     if (g.staff.door && Math.hypot(x - GUARD_SPOT[0], z - GUARD_SPOT[1]) < 0.55) return false;
     if (lvl(g, 'island') && Math.abs(x - ISLAND.x) < ISLAND.hw + 0.05 + PR && Math.abs(z - ISLAND.z) < ISLAND.hd + 0.05 + PR) return false;
+    if (lvl(g, 'carts') && Math.abs(x - CARTS_SPOT[0]) < 0.42 + PR && Math.abs(z - CARTS_SPOT[1]) < 1.45 + PR) return false;
+    if (Math.abs(x - DOCK.x) < DOCK.hw + PR && Math.abs(z - DOCK.z) < DOCK.hd + PR) return false;
     for (let i = 0; i < RECTS.length; i++) { const r = RECTS[i]; if (Math.abs(x - r[0]) < r[2] + PR && Math.abs(z - r[1]) < r[3] + PR) return false; }
     return true;
   }
@@ -4307,9 +4428,9 @@ function startGame(root, opts) {
       const cx = bayX(b), cz = bayZ(b);
       for (let j = 0; j < NAV.nz; j++) for (let i = 0; i < NAV.nx; i++) { const x = NAV.x0 + i * c, z = NAV.z0 + j * c; if (Math.abs(x - cx) < 1.4 && Math.abs(z - cz) < 1.4 && inRect(x, z, cx, cz, BAY_HW + 0.16, BAY_HD + 0.16, bayA(b))) blk[j * NAV.nx + i] = 1; }
     }
-    if (!floorOpen(g)) for (let j = 0; j < NAV.nz; j++) for (let i = 0; i < NAV.nx; i++) if (NAV.x0 + i * c > PART_X - 0.35) blk[j * NAV.nx + i] = 1;
+    { const R = stageRect(g); for (let j = 0; j < NAV.nz; j++) for (let i = 0; i < NAV.nx; i++) if (NAV.x0 + i * c > R.x1 - 0.35 || NAV.z0 + j * c > R.z1 - 0.35) blk[j * NAV.nx + i] = 1; }
     mark(TILL_X, TILL_Z, TILL_W / 2, TILL_D / 2); mark(MGMT_X, MGMT_Z, MGMT_W / 2, MGMT_D / 2);
-    mark(TABLE[0], TABLE[1], 0.62, 0.48);
+    mark(DOCK.x, DOCK.z, DOCK.hw, DOCK.hd); if (lvl(g, 'till2')) mark(TILL2_X, TILL2_Z, TILL_W / 2, TILL_D / 2); if (lvl(g, 'carts')) mark(CARTS_SPOT[0], CARTS_SPOT[1], 0.42, 1.45);
     mark(FRIDGE.fix[0], FRIDGE.fix[1], 0.9, 0.55);
     if (lvl(g, 'island')) mark(ISLAND.x, ISLAND.z, ISLAND.hw, ISLAND.hd);
     NAV.blk = blk; NAV.ready = true;
@@ -4325,8 +4446,9 @@ function startGame(root, opts) {
     }
     return null;
   }
-  const navSig = () => (floorOpen(g) ? 1 : 0) + '|' + g.hold + '|' + g.bays.map((x, i) => x ? bayX(i).toFixed(2) + ',' + bayZ(i).toFixed(2) + ',' + bayA(i).toFixed(2) : '').join(';');
+  const navSig = () => stageOf(g) + '|' + lvl(g,'island') + lvl(g,'till2') + lvl(g,'carts') + '|' + g.hold + '|' + g.bays.map((x, i) => x ? bayX(i).toFixed(2) + ',' + bayZ(i).toFixed(2) + ',' + bayA(i).toFixed(2) : '').join(';');
   function navPath(sx, sz, tx, tz) {
+    if (tz >= Z0) { const R = stageRect(g); tx = clamp(tx, X0 + 0.7, R.x1 - 0.55); tz = clamp(tz, Z0 + 0.7, R.z1 - 0.55); }   // مفيش مسار احتياطي يعدّي فاصل
     const sg = navSig();
     if (!NAV.ready || NAV.sig !== sg) { navBuild(); NAV.sig = sg; }
     const a0 = navNearest(navI(sx), navJ(sz)), b0 = navNearest(navI(tx), navJ(tz));
@@ -4349,7 +4471,7 @@ function startGame(root, opts) {
         prev[nx2] = cur; q.push(nx2);
       }
     }
-    if (prev[to] === -1) return [[tx, tz]];
+    if (prev[to] === -1) return [[NAV.x0 + a0[0] * NAV.c, NAV.z0 + a0[1] * NAV.c]];   // يقف مكانه بدل المشي عبر حيطان
     const cells = [];
     for (let c = to; c !== from; c = prev[c]) cells.push(c);
     cells.reverse();
@@ -4445,6 +4567,10 @@ function startGame(root, opts) {
       a.wants = picks.map((x) => ({ id: x.id, qty: kind === 'kid' ? 1 : 1 + Math.floor(Math.random() * 2) })); a.wi = 0; a.itemId = a.wants[0].id;
     }
     else if (kind === 'thief') { a.tol = 9; a.spd = 2.0; a.shirt = '#2b2d42'; a.pants = '#1b1b1b'; a.cap = '#1c1f26'; a.hair = '#1b1b1b'; a.glasses = false; }
+    if (lvl(g, 'carts') && kind !== 'thief' && kind !== 'kid' && kind !== 'trolley' && Math.random() < 0.38) {
+      a.cart = true; a.hasBasket = false; let extra = 1 + Math.floor(Math.random() * 3);
+      if (a.wants) { for (let k = 0; extra > 0; k++) { a.wants[k % a.wants.length].qty++; extra--; } } else a.qty += extra;
+    }
     a.tol *= v2TolMul(a.itemId);
     const sel = a.itemId;
     const wp = waitPt(slotOf(g, sel), a.shelfOff, rand(0, 0.3));
@@ -4603,7 +4729,8 @@ function startGame(root, opts) {
   }
   function scanUnit(i) {
     const T = g.till, u = T.units && T.units[i];
-    if (!T.cust || T.state !== 'scan' || !playerAtTill || !u || u.scanned) return false;
+    if (!T.cust || T.state !== 'scan' || !playerAtTill || !u || u.scanned || (T.scanCool || 0) > 0) return false;
+    T.scanCool = g.maint && g.maint.belt ? 0.7 : 0.05;
     u.scanned = true; T.scanI = T.units.filter((x) => x.scanned).length; T.lastScan = i;
     T.flash = 0.38; T.beam = 0.55; handTap = 0.35; snd('beep');
     const line = T.lines.find((l) => l.id === u.id);
@@ -4614,7 +4741,7 @@ function startGame(root, opts) {
   }
   function updateTill(dt) {
     const T = g.till;
-    T.flash = Math.max(0, T.flash - dt); T.beam = Math.max(0, (T.beam || 0) - dt); T.err = Math.max(0, (T.err || 0) - dt);
+    T.scanCool = Math.max(0, (T.scanCool || 0) - dt); T.flash = Math.max(0, T.flash - dt); T.beam = Math.max(0, (T.beam || 0) - dt); T.err = Math.max(0, (T.err || 0) - dt);
     T.drawer = Math.max(0, T.drawer - dt * 1.7);
     T.receipt = Math.max(0, T.receipt - dt * 0.45);
     if (T.cust && T.cust.state !== 'atCounter') { const keep = T.state; T.cust = null; if (keep !== 'done') resetTill(); }
@@ -4696,9 +4823,9 @@ function startGame(root, opts) {
     }
     o.moving = false; return true;
   }
-  const ROUTE_OUT = () => [[LX0 + 0.9, 5.1], [LX0 - 0.9, 5.1], [LX0 - 2.2, 5.1]];
-  const ROUTE_IN = () => [[LX0 - 2.2, 5.1], [LX0 - 0.9, 5.1], [LX0 + 0.9, 5.1]];
-  const OPUT = () => [LX0 - 3.3, 5.1];
+  const ROUTE_OUT = () => [[LX0 + 0.9, ENTRY_Z], [LX0 - 0.9, ENTRY_Z], [LX0 - 2.2, ENTRY_Z]];
+  const ROUTE_IN = () => [[LX0 - 2.2, ENTRY_Z], [LX0 - 0.9, ENTRY_Z], [LX0 + 0.9, ENTRY_Z]];
+  const OPUT = () => [LX0 - 3.3, ENTRY_Z];
   function updateRestocker(dt) {
     dt = dt * skillOf('restock');
     const r = g.rs || (g.rs = { x: HELPER_SPOT[0], z: HELPER_SPOT[1], yaw: Math.PI, phase: 0, moving: false, st: 'idle', t: 0.8, path: [], id: null, src: null, si: -1, qty: 0, w: { mv: 0, car: 0 } });
@@ -4714,8 +4841,8 @@ function startGame(root, opts) {
       if (bi < 0) { r.t = 1.2; return; }
       const id = slotItem(g, bi).id, src = g.store[id] > 0 ? 'store' : 'door';
       r.id = id; r.si = bi; r.src = src; r.path = [];
-      if (src === 'store') { const _pp = pileP(g, bi); r.path = (r.x >= LX0 ? ROUTE_OUT() : []).concat([[_pp[0], _pp[1] + (_pp[1] > 5.1 ? -1.0 : 1.0)]]); }
-      else r.path = (r.x < LX0 ? ROUTE_IN() : []).concat([[doorP(g, bi)[0], doorP(g, bi)[1] - 1.0]]);
+      if (src === 'store') { const _pp = pileP(g, bi); r.path = (r.x >= LX0 ? ROUTE_OUT() : []).concat([[_pp[0], _pp[1] + (_pp[1] > ENTRY_Z ? -0.85 : 0.85)]]); }
+      else r.path = (r.x < LX0 ? ROUTE_IN() : []).concat([[doorP(g, bi)[0] + 1.15, doorP(g, bi)[1]]]);
       r.st = 'toSrc'; return;
     }
     if (r.st === 'toSrc') { if (walkPath(r, dt, 3.8)) { r.st = 'pick'; r.t = 0.3; r.yaw = r.src === 'store' ? Math.PI : 0; } return; }
@@ -4736,7 +4863,7 @@ function startGame(root, opts) {
     }
   }
   function updateOrganizer(dt) {
-    const o = g.os || (g.os = { x: -1.2, z: 4.2, yaw: Math.PI, phase: 0, moving: false, st: 'idle', t: 0.9, path: [], id: null, qty: 0, w: { mv: 0, car: 0 } });
+    const o = g.os || (g.os = { x: -16.5, z: -3.0, yaw: Math.PI, phase: 0, moving: false, st: 'idle', t: 0.9, path: [], id: null, qty: 0, w: { mv: 0, car: 0 } });
     dt = dt * skillOf('organizer');
     smoothTo(o.w, 'mv', o.moving ? 1 : 0, dt, 9); smoothTo(o.w, 'car', o.qty > 0 ? 1 : 0, dt, 6);
     if (o.st === 'idle') {
@@ -4745,7 +4872,7 @@ function startGame(root, opts) {
       let bi = -1, bn = 0;
       for (let i = 0; i < NS; i++) { const sit = slotItem(g, i); if (!sit) continue; const id = sit.id; if ((g.door[id] || 0) > 0 && (g.store[id] || 0) + carton <= storeCap(g) && (g.door[id] > bn)) { bn = g.door[id]; bi = i; } }
       if (bi < 0) { o.t = 1.4; return; }
-      o.id = slotItem(g, bi).id; o.path = (o.x < LX0 ? ROUTE_IN() : []).concat([[doorP(g, bi)[0], doorP(g, bi)[1] - 1.0]]); o.st = 'toSrc'; return;
+      o.id = slotItem(g, bi).id; o.path = (o.x < LX0 ? ROUTE_IN() : []).concat([[doorP(g, bi)[0] + 1.15, doorP(g, bi)[1]]]); o.st = 'toSrc'; return;
     }
     if (o.st === 'toSrc') { if (walkPath(o, dt, 3.6)) { o.st = 'pick'; o.t = 0.35; o.yaw = 0; } return; }
     if (o.st === 'pick') {
@@ -4837,13 +4964,9 @@ function startGame(root, opts) {
     }
   }
   evcEl.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) callTech(); });
-  function demandMul() {
-    const u = unlocked(); let s = 0;
-    u.forEach((it) => { s += priceOf(it.id) / it.price; });
-    return clamp(1 + 0.7 * (s / u.length - 1), 0.72, 1.3);
-  }
+  function demandMul() { return 1 / customerRate().fP; }   // توافق فقط؛ الظهور بيستخدم customerRate
   // ---------- المندوب ----------
-  const DROP_SPOT = [-3.2, PICK_Z - 1.1];
+  const DROP_SPOT = [-17.1, DOCK.z];
   function updateCourier(dt) {
     const c = g.courier;
     if (c.st === 'drop') {
@@ -4874,7 +4997,7 @@ function startGame(root, opts) {
     syncRoom();
     stepDoors(dt, g, actors, player);
     clock += dt;
-    const iv = ui.open ? [0, 0] : inputVec();
+    const iv = (ui.open || tillMode || cleanJob) ? [0, 0] : inputVec();
     const play = g.phase === 'playing';
     const spdMax = CONFIG.playerSpeed * CONFIG.speedMul[lvl(g, 'restock')];
     const kv = 1 - Math.exp(-dt * (play && (iv[0] || iv[1]) ? 13 : 16));
@@ -4925,11 +5048,14 @@ function startGame(root, opts) {
     handTap = Math.max(0, handTap - dt);
     ovMix += ((g.phase === 'playing' ? 0 : 1) - ovMix) * Math.min(1, dt * 3);
     if (Math.abs(ovMix - (g.phase === 'playing' ? 0 : 1)) < 0.003) ovMix = g.phase === 'playing' ? 0 : 1;
-    playerAtTill = Math.hypot(player.x - TILL_SPOT[0], player.z - TILL_SPOT[1]) < TILL_R;
+    playerAtTill = tillMode || Math.hypot(player.x - TILL_SPOT[0], player.z - TILL_SPOT[1]) < TILL_R;
     if (playerAtTill && g.phase === 'playing') { player.yaw += angd(TILL_FACE, player.yaw) * Math.min(1, dt * 6); look.pitch *= Math.max(0, 1 - dt * 6); }
-    camMixT = 0;   // الكاشير بقى جوه الكمبيوتر · مفيش شد للشاشة
-    camMix += (camMixT - camMix) * Math.min(1, dt * 3.2);
-    if (Math.abs(camMix - camMixT) < 0.002) camMix = camMixT;
+    tillMix = clamp(tillMix + (tillMode ? dt / 0.45 : -dt / 0.35), 0, 1); camMix = tillMix;
+    if (cleanJob) {
+      const d = ensureV2(g).dirt.find((x) => x.id === cleanJob.id);
+      if (!d || !g.broomHeld) cleanJob = null;
+      else { cleanJob.t += dt; if (Math.floor(cleanJob.t * 3) !== Math.floor((cleanJob.t - dt) * 3)) snd('shelf', 0.35); if (cleanJob.t >= 1.3) { cleanJob = null; v2Clean(d); } }
+    }
     for (let i = floats.length - 1; i >= 0; i--) { floats[i].t += dt; if (floats[i].t > 1.1) floats.splice(i, 1); }
     if (!posOnly) v2Tick(dt);
 
@@ -4937,12 +5063,14 @@ function startGame(root, opts) {
       const frozen = g.tut && g.tut.step < 5;
       if (!frozen) { g.timeLeft -= dt; g.spawnIn -= dt; } else g.spawnIn = 1.0;
       player.cool -= dt; tutTick(); checkGoal(); achTick();
-      if (g.shopOpen && g.spawnIn <= 0 && !g.closing && !g.failing && actors.filter((a) => a.state !== 'leave').length < CONFIG.maxCustomers + (lvl(g, 'till2') && g.staff.cashier ? 1 : 0) + (g.ev && g.ev.type === 'promo' && !g.ev.done ? 1 : 0)) {
-        newCustomer(); g.spawnIn = CONFIG.spawnEverySeconds(g.day) * Math.max(0.72, 1 - CONFIG.crowdPerLevel * levelsTotal(g)) * demandMul() * (lvl(g, 'island') ? CONFIG.islandCrowd : 1) * (g.staff.door ? guardCrowdV() : 1) * (g.ev && g.ev.type === 'promo' && !g.ev.done ? CONFIG.events.promoMul : 1) * v2SpawnMul();
-      }
+      { const _cr = customerRate();
+        if (g.shopOpen && g.spawnIn <= 0 && !g.closing && !g.failing && actors.filter((a) => a.state !== 'leave').length < Math.min(17, _cr.max + (lvl(g, 'till2') && g.staff.cashier ? 1 : 0) + (g.ev && g.ev.type === 'promo' && !g.ev.done ? 1 : 0))) {
+          newCustomer();
+          g.spawnIn = CONFIG.spawnEverySeconds(g.day) * Math.max(0.78, 1 - CONFIG.crowdPerLevel * levelsTotal(g)) / _cr.rate * (lvl(g, 'island') ? CONFIG.islandCrowd : 1) * (g.staff.door ? guardCrowdV() : 1) * (g.ev && g.ev.type === 'promo' && !g.ev.done ? CONFIG.events.promoMul : 1) * v2SpawnMul();
+        } }
       // الاستلام والتسليم بقى بالتصويب وزرار (نقطة نص الشاشة)
       g.blink = Math.floor(clock * 3) % 2;
-      if (!g.tut) evTick(dt);
+      if (!g.tut) { evTick(dt); maintTick(dt); }
       if (g.staff.restock) updateRestocker(dt);
       if (g.staff.organizer) updateOrganizer(dt);
       updateGuard(dt);
@@ -5200,7 +5328,7 @@ function startGame(root, opts) {
   const screenCanvases = {};
   function screenCanvas(kind) {
     const T = g.till;
-    const sig = kind === 'pc' ? 'pc|' + v2ShopName(g) : JSON.stringify(['reg', T.state, T.cust ? T.cust.qid : 0, T.lines, T.total, T.scanI, (T.units || []).length, T.want, T.method, T.tender, T.change, T.lastTotal, T.led]);
+    const sig = kind === 'pc' ? 'pc|' + v2ShopName(g) : JSON.stringify(['reg', T.state, T.cust ? T.cust.qid : 0, T.lines, T.total, T.scanI, (T.units || []).length, T.want, T.method, T.tender, T.change, T.given, T.err > 0 ? 1 : 0, T.lastTotal, T.led, g.pos && g.pos.accept, posButtons(g).map((b) => b.id + b.label + !!b.disabled), g.maint && g.maint.belt]);
     let cv = screenCanvases[kind];
     if (cv && cv._sig === sig) return cv;
     if (!cv) { cv = document.createElement('canvas'); cv.width = TSW * 2; cv.height = TSH * 2; screenCanvases[kind] = cv; }
@@ -5226,28 +5354,32 @@ function startGame(root, opts) {
       c.fillStyle = '#9ff0cf'; c.font = '700 13px ' + EMOJI_FONT; c.textAlign = 'right'; c.fillText('ماركت مانيا · الكاشير', TSW - 10, 13);
       c.textAlign = 'left'; c.fillStyle = T.led === 'amber' ? '#ffb703' : '#4ade80'; c.beginPath(); c.arc(14, 13, 4, 0, 7); c.fill();
       const PN = { cash: ['كاش', '💵'], card: ['كارت', '💳'], wallet: ['محفظة', '📱'] };
+      c.textAlign = 'center';
       if (!T.cust && T.state !== 'done') {
-        c.textAlign = 'center'; c.fillStyle = '#4c8f78'; c.font = '800 30px ' + EMOJI_FONT; c.fillText('جاهز', TSW / 2, 84);
-        c.fillStyle = '#3a6e5c'; c.font = '600 13px ' + EMOJI_FONT; c.fillText('مستني الزبون الجاي', TSW / 2, 118);
+        c.fillStyle = '#9ff0cf'; c.font = '800 34px ' + EMOJI_FONT; c.fillText('جاهز', TSW / 2, 82);
+        c.fillStyle = '#6fae97'; c.font = '700 16px ' + EMOJI_FONT; c.fillText('مستني الزبون الجاي على السير', TSW / 2, 124);
+        if (g.maint && g.maint.belt) { c.fillStyle = '#ffb3a3'; c.fillText('⚠ السير بطيء · محتاج صيانة', TSW / 2, 160); }
       } else {
-        const L2 = (T.lines || []).slice(-4);
-        c.font = '600 15px ' + EMOJI_FONT;
-        L2.forEach((l, i) => {
-          const it = ITEMS[IDX[l.id]], y = 42 + i * 22;
-          c.textAlign = 'right'; c.fillStyle = '#c9f5e2'; c.fillText(it.emoji + ' ' + it.name + (l.q > 1 ? ' ×' + l.q : ''), TSW - 10, y);
-          c.textAlign = 'left'; c.fillStyle = '#9ff0cf'; c.fillText(String(l.q * l.p), 12, y);
-        });
-        c.fillStyle = 'rgba(159,240,207,.35)'; c.fillRect(8, 128, TSW - 16, 1);
-        c.textAlign = 'right'; c.fillStyle = '#7fd8b6'; c.font = '700 15px ' + EMOJI_FONT; c.fillText('الإجمالي', TSW - 10, 148);
-        c.textAlign = 'left'; c.fillStyle = '#ffffff'; c.font = '800 34px ' + EMOJI_FONT; c.fillText((T.state === 'done' ? (T.lastTotal || 0) : T.total) + ' ج', 12, 152);
-        c.textAlign = 'center'; c.font = '700 14px ' + EMOJI_FONT;
+        const last = (T.lines || []).slice(-1)[0], chg = T.state === 'change';
+        c.fillStyle = '#8fcbb4'; c.font = '700 14px ' + EMOJI_FONT;
+        if (!chg) c.fillText(last ? ITEMS[IDX[last.id]].emoji + ' ' + ITEMS[IDX[last.id]].name + ' ×' + last.q : 'فاتورة جديدة', TSW / 2, 40, TSW - 16);
+        c.fillStyle = '#ffffff'; c.font = '900 ' + (chg ? 26 : 38) + 'px ' + EMOJI_FONT;
+        c.fillText((T.state === 'done' ? (T.lastTotal || 0) : T.total) + ' ج', TSW / 2, chg ? 44 : 76);
         let st = '', col = '#9ff0cf';
-        if (T.state === 'scan') st = 'دوس المنتجات · ' + T.scanI + '/' + ((T.units || []).length);
-        else if (T.state === 'pay') { st = 'الدفع: ' + PN[T.want || 'cash'][1] + ' ' + PN[T.want || 'cash'][0]; col = '#ffd166'; }
-        else if (T.state === 'change') { st = 'دفع ' + T.tender + ' · الباقي ' + T.change + ' ج'; col = '#ffd166'; }
+        if (T.state === 'scan') st = 'دوس المنتج نفسه على السير · ' + T.scanI + '/' + ((T.units || []).length);
+        else if (T.state === 'pay') { st = 'الزبون اختار ' + PN[T.want || 'cash'][1] + ' ' + PN[T.want || 'cash'][0] + (T.change ? ' · هيدفع ' + T.tender : ''); col = '#ffd166'; }
+        else if (T.state === 'change') { st = 'دفع ' + T.tender + ' · الباقي ' + T.change + ' · طلّعت ' + (T.given || 0); col = '#ffd166'; }
         else if (T.state === 'paying') st = 'جاري الدفع…';
-        else if (T.state === 'done') { st = '✓ تم · شكراً'; col = '#8be28b'; }
-        c.fillStyle = col; c.fillText(st, TSW / 2, 183, TSW - 16);
+        else if (T.state === 'done') { st = '✓ تم · شكرًا'; col = '#8be28b'; }
+        c.fillStyle = T.err > 0 ? '#ff9a86' : col; c.font = '800 15px ' + EMOJI_FONT; c.fillText(T.err > 0 ? '⚠ ' + st : st, TSW / 2, chg ? 70 : 104, TSW - 12);
+        if (T.state === 'scan') { const n = Math.max(1, (T.units || []).length); c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(20, 132, TSW - 40, 12); c.fillStyle = '#35d07f'; c.fillRect(20, 132, (TSW - 40) * T.scanI / n, 12); }
+        for (const b of posButtons(g)) {
+          c.fillStyle = b.disabled ? '#33413c' : b.want ? '#b9821e' : '#175c48';
+          c.strokeStyle = b.want ? '#ffd166' : '#3f9d7c'; c.lineWidth = 2;
+          c.beginPath(); if (c.roundRect) c.roundRect(b.x, b.y, b.w, b.h, 7); else c.rect(b.x, b.y, b.w, b.h); c.fill(); c.stroke();
+          c.fillStyle = b.disabled ? '#7d8b86' : '#ffffff'; c.font = '900 ' + (b.h > 40 ? 19 : 17) + 'px ' + EMOJI_FONT;
+          c.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 1, b.w - 6);
+        }
       }
     }
     return cv;
@@ -5321,7 +5453,7 @@ function startGame(root, opts) {
       pos = [lerp(pos[0], T.pos[0], m), lerp(pos[1], T.pos[1], m), lerp(pos[2], T.pos[2], m)];
       yaw += angd(T.yaw, yaw) * m; pitch = lerp(pitch, T.pitch, m); foc = lerp(foc, f2, m);
     };
-    if (camMix > 0) blend(TILLCAM, camMix, W / 2 * 0.6);
+    if (tillMix > 0) blend(TILLCAM4, tillMix * tillMix * (3 - 2 * tillMix), W / 2);   // سير وشاشة وزبون في كادر واحد
     if (ovMix > 0) blend(OVCAM, ovMix, W / 2 * 0.7);
     FPV = { pos: pos, yaw: yaw, pitch: pitch, focal: foc };
     if (window.__camOv) FPV = Object.assign({}, FPV, window.__camOv);
@@ -5465,12 +5597,26 @@ function startGame(root, opts) {
     }
     if (camMix > 0.5) {
       rel = null;
-      const tap = handTap > 0 ? Math.sin(Math.min(1, handTap / 0.45) * Math.PI) : 0;
-      let rwx = W * 0.64, rwy = H * 0.97, lwx = W * 0.38, lwy = H * 0.98;
-      if (tap > 0) { rwx = lerp(rwx, tapX + 6 * s, tap); rwy = lerp(rwy, tapY + 62 * s, tap); }
-      if (T.state === 'scan') { lwx = W * 0.36 + Math.sin(clock * 9) * 12 * s; lwy = H * 0.92 + Math.cos(clock * 9) * 5 * s; }
-      handE('R', W * 0.82, H * 1.3, rwx, rwy, s, -1, tap > 0.2 ? 0.2 : 0.6, tap > 0 ? 30 : 12);
-      handE('L', W * 0.2, H * 1.3, lwx, lwy, s, 1, 0.6, 12);
+      const tap = handTap > 0 ? Math.sin(Math.min(1, handTap / 0.45) * Math.PI) : 0, ts = s * 0.60;
+      let rwx = W * 0.90, rwy = H * 1.04, lwx = W * 0.10, lwy = H * 1.05;
+      if (tap > 0) { rwx = lerp(rwx, tapX + 6 * ts, tap); rwy = lerp(rwy, tapY + 62 * ts, tap); }
+      if (T.state === 'scan') { lwx = W * 0.10 + Math.sin(clock * 9) * 8 * ts; lwy = H * 1.02 + Math.cos(clock * 9) * 4 * ts; }
+      handE('R', W * 0.98, H * 1.3, rwx, rwy, ts, -1, tap > 0.2 ? 0.2 : 0.6, tap > 0 ? 30 : 12);
+      handE('L', W * 0.02, H * 1.3, lwx, lwy, ts, 1, 0.6, 12);
+      return;
+    }
+    if (g.broomHeld) {
+      const sw2 = cleanJob ? Math.sin(clock * 9) : Math.sin(ph) * mv * 0.25;
+      const bx2 = W * 0.60 + sw2 * 70 * s, by2 = H * 0.74 - Math.abs(sw2) * 14 * s;
+      ctx.save(); ctx.lineCap = 'round';
+      cyl(W * 0.38, H * 1.04, bx2, by2, 12 * s, '#6b4a22', '#a97a3e', '#6b4a22', '#4d3315');
+      ctx.translate(bx2, by2); ctx.rotate(sw2 * 0.35);
+      ctx.fillStyle = '#c9a13c'; ctx.strokeStyle = '#7a5c14'; ctx.lineWidth = 2.5 * s;
+      ctx.beginPath(); ctx.moveTo(-58 * s, 8 * s); ctx.lineTo(58 * s, 8 * s); ctx.lineTo(76 * s, 62 * s); ctx.lineTo(-76 * s, 62 * s); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#8a6d1f'; for (let k = -5; k <= 5; k++) { ctx.beginPath(); ctx.moveTo(k * 10 * s, 12 * s); ctx.lineTo(k * 13 * s, 60 * s); ctx.stroke(); }
+      ctx.restore();
+      handE('R', W * 0.86, H * 1.3, W * 0.49 + sw2 * 30 * s, H * 0.95, s * 0.78, -1, 0.85, 20);
+      handE('L', W * 0.14, H * 1.3, W * 0.41 + sw2 * 16 * s, H * 1.02, s * 0.78, 1, 0.85, 20);
       return;
     }
     if (rel) {
@@ -5507,7 +5653,7 @@ function startGame(root, opts) {
     const tz = zoneOf(t.x, t.z), cz = ENV.cz;
     if (tz === cz || ENV.ov) return t;
     const dx = roomDX();
-    const wp = cz === 3 ? [0, Z0 - 0.7] : tz === 3 ? [0, Z0 + 0.8] : [LX0 + (cz === 2 ? -0.3 : 0.3), 5.1];
+    const wp = cz === 3 ? [0, Z0 - 0.7] : tz === 3 ? [0, Z0 + 0.8] : [LX0 + (cz === 2 ? -0.3 : 0.3), ENTRY_Z];
     return { x: wp[0], z: wp[1], icon: t.icon };
   }
   function guideTarget0() {
@@ -5519,7 +5665,7 @@ function startGame(root, opts) {
       if (st === 5 && !playerAtTill) return { x: TILL_SPOT[0], z: TILL_SPOT[1], icon: 'till' };
       if (st === 2 && !player.carry) {
         for (let i = 0; i < NS; i++) { const q = slotItem(g, i); if (q && g.door[q.id] > 0) { const _d = doorP(g, i); return { x: _d[0], z: _d[1] - 0.7, icon: q.id }; } }
-        return { x: -3.0, z: PICK_Z - 1, icon: 'till' };
+        return { x: DOCK.x + 1.2, z: DOCK.z, icon: 'till' };
       }
     }
     if (player.carry) {
@@ -5588,14 +5734,14 @@ function startGame(root, opts) {
   function nearRow() { return holdBay >= 0; }
   function poseProblem(b, q) {
     const R = [q.x, q.z, BAY_HW, BAY_HD, q.a], cs = rectCorners(q.x, q.z, BAY_HW, BAY_HD, q.a);
-    if (cs.some((c) => c[0] > openX1(g) - 0.10) && !floorOpen(g)) return 'النصف ده مقفول · افتحه من التوسعة الأول';
+    if (cs.some((c) => c[0] > openX1(g) - 0.10 || c[1] > openZ1(g) - 0.10)) return 'الجزء ده لسه مقفول · وسّع المحل من الإدارة الأول';
     if (cs.some((c) => c[0] < LX0 + 0.10 || c[0] > X1 - 0.10 || c[1] < Z0 + 0.10 || c[1] > Z1 - 0.10)) return 'الرف داخل في حيطة';
     for (let i = 0; i < NB; i++) { if (i === b || !g.bays[i]) continue; if (rectHit(R, [bayX(i), bayZ(i), BAY_HW + 0.03, BAY_HD + 0.03, bayA(i)])) return 'المكان ده واخده رف تاني'; }
     for (const f of fixedRects()) if (rectHit(R, f)) return 'الرف داخل في ' + f[5];
-    const corridors = [[0, Z0 + 1.8, 1.35, 1.9, 0, 'باب المحل'], [LX0 + 1.05, 5.1, 1.15, 1.05, 0, 'باب المخزن'], [SERVICE_SPOT[0], -8.7, 0.72, 3.3, 0, 'طابور الكاشير'], [MGMT_SPOT[0], MGMT_SPOT[1], 0.75, 0.65, 0, 'وقفة الإدارة'], [TILL_SPOT[0], TILL_SPOT[1], 0.75, 0.6, 0, 'وقفة الكاشير']];
+    const corridors = [[0, Z0 + 1.8, 1.35, 1.9, 0, 'باب المحل'], [LX0 + 1.05, ENTRY_Z, 1.15, 1.05, 0, 'باب المخزن'], [SERVICE_SPOT[0], -8.7, 0.72, 3.3, 0, 'طابور الكاشير'], [MGMT_SPOT[0], MGMT_SPOT[1], 0.75, 0.65, 0, 'وقفة الإدارة'], [TILL_SPOT[0], TILL_SPOT[1], 0.75, 0.6, 0, 'وقفة الكاشير']];
     for (const f of corridors) if (rectHit(R, f)) return 'كده هتسد ' + f[5];
     const c = Math.cos(q.a), sn = Math.sin(q.a), fx = q.x + 1.35 * sn, fz = q.z + 1.35 * c;
-    if (fx < LX0 + 0.35 || fx > openX1(g) - 0.35 || fz < Z0 + 0.35 || fz > Z1 - 0.35) return 'وش الرف لازق في حيطة · الزبون مش هيوصله';
+    if (fx < LX0 + 0.35 || fx > openX1(g) - 0.35 || fz < Z0 + 0.35 || fz > openZ1(g) - 0.35) return 'وش الرف لازق في حيطة · الزبون مش هيوصله';
     for (let i = 0; i < NB; i++) { if (i === b || !g.bays[i]) continue; if (inRect(fx, fz, bayX(i), bayZ(i), BAY_HW + 0.2, BAY_HD + 0.2, bayA(i))) return 'وش الرف مسدود برف تاني'; }
     for (const f of fixedRects()) if (inRect(fx, fz, f[0], f[1], f[2] + 0.15, f[3] + 0.15, f[4])) return 'وش الرف مسدود بـ' + f[5];
     return '';
@@ -5639,7 +5785,7 @@ function startGame(root, opts) {
   }
   function computeAim() {
     aim = null;
-    if (!g || g.phase !== 'playing' || ui.open || paused) return;
+    if (!g || g.phase !== 'playing' || ui.open || paused || tillMode) return;
     let best = -2, bestPri = -1, pick = null;
     const cons = (wx, wy, wz, obj, reach) => {
       if (!obj.anyZone && zoneOf(wx, wz) !== ENV.cz) return;
@@ -5668,7 +5814,13 @@ function startGame(root, opts) {
       if (si >= 0) { const q = pileP(g, si); cons(q[0], 0.7, q[1], { kind: 'ret', pri: 6, id: id, src: g.store, x: q[0], z: q[1], by: 0.5 }, 2.0); }
     }
     if (holdBay < 0) {
-      cons(LX0, 1.2, 5.1, { kind: 'door', pri: 4, door: 'shop', anyZone: true, x: LX0, z: 5.1 }, 2.4);
+      cons(LX0, 1.2, ENTRY_Z, { kind: 'door', pri: 4, door: 'shop', anyZone: true, x: LX0, z: ENTRY_Z }, 2.4);
+      if (!player.carry) cons(BROOM_SPOT[0], 0.9, BROOM_SPOT[1], { kind: 'broom', pri: 4, x: BROOM_SPOT[0], z: BROOM_SPOT[1] }, 2.2);
+      { const m = ensureMaint();
+        if (m.lamp >= 0 && LAMPS[m.lamp]) cons(LAMPS[m.lamp][0], 2.2, LAMPS[m.lamp][2], { kind: 'maint', what: 'lamp', pri: 4, minCos: 0.1, x: LAMPS[m.lamp][0], z: LAMPS[m.lamp][2] }, 2.4);
+        if (m.belt) cons(TILL_X - 1.2, 1.0, TILL_Z - 0.8, { kind: 'maint', what: 'belt', pri: 4, x: TILL_X - 1.2, z: TILL_Z - 0.8 }, 2.2);
+        if (m.fridge) cons(FRIDGE.fix[0], 1.0, FRIDGE.fix[1], { kind: 'maint', what: 'fridge', pri: 4, x: FRIDGE.fix[0], z: FRIDGE.fix[1] }, 2.2);
+      }
       cons(1.79, 1.88, Z0, { kind: 'sign', pri: 5, anyZone: true, x: 1.79, z: Z0 }, 3.0);
     }
     if (holdBay < 0) v2ConsAim(cons);   // أولويات صريحة: الرص (٦) عمره ما يتسرق من طلب أونلاين (٤) أو نضافة (١)
@@ -5695,7 +5847,7 @@ function startGame(root, opts) {
       ctx.stroke();
       ctx.font = '700 13px ' + EMOJI_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillStyle = '#bff5d8';
-      const nm = aim.kind === 'v2clean' ? 'نضّف هنا' : aim.kind === 'v2collect' ? 'طلب أونلاين: ' + ITEMS[IDX[aim.id]].name : aim.kind === 'v2deliver' ? 'مندوب الدليفري' : aim.kind === 'sign' ? (g.shopOpen ? 'يافطة: مفتوح' : 'يافطة: مغلق') : aim.kind === 'door' ? 'باب المخزن' : aim.kind === 'grab' ? 'رف ' + BAY_TYPES[g.bays[aim.bay]].name : aim.kind === 'place' ? 'رف ' + ITEMS[IDX[aim.id]].name : 'كرتونة ' + ITEMS[IDX[aim.id]].name;
+      const nm = aim.kind === 'broom' ? (g.broomHeld ? 'رجّع المقشة' : 'المقشة') : aim.kind === 'maint' ? 'صلّح ' + ({ lamp: 'اللمبة', belt: 'السير', fridge: 'التلاجة' }[aim.what]) + ' · ' + MAINT_COST[aim.what] + ' ج' : aim.kind === 'v2clean' ? (g.broomHeld ? 'اكنس هنا' : 'محتاج المقشة') : aim.kind === 'v2collect' ? 'طلب أونلاين: ' + ITEMS[IDX[aim.id]].name : aim.kind === 'v2deliver' ? 'مندوب الدليفري' : aim.kind === 'sign' ? (g.shopOpen ? 'يافطة: مفتوح' : 'يافطة: مغلق') : aim.kind === 'door' ? 'باب المخزن' : aim.kind === 'grab' ? 'رف ' + BAY_TYPES[g.bays[aim.bay]].name : aim.kind === 'place' ? 'رف ' + ITEMS[IDX[aim.id]].name : 'كرتونة ' + ITEMS[IDX[aim.id]].name;
       ctx.fillText(nm, aim.px, y1 + 14);
     }
     ctx.restore();
@@ -5768,10 +5920,10 @@ function startGame(root, opts) {
         lod: (() => { const q1 = projPt([a.x, 1.0, a.z]); return q1.d > 9 ? 2 : q1.d > 5.2 ? 1 : 0; })(), w: a.w, headS: a.headS, build: a.build, stride: a.stride, style: a.style, elder: a.elder, cane: a.cane, beard: a.beard, lash: a.lash,
         inner: a.inner, stripe: a.stripe, skirt: a.skirt, pack: a.pack, eye: a.eye, offerPulse: a.offerPulse, offerItem: a.offerItem,
         offerCol: a.basket && a.basket[0] ? ITEMS[IDX[a.basket[0].id]].color : null, look: Math.sin(clock * 0.6 + a.seed) * 0.6,
-        basket: (a.kind !== 'trolley' && (a.hasBasket || (a.basket && a.basket.length))) ? (a.basket.length ? a.basket.map((b) => b.id) : []) : null, basketOn: !!(a.kind !== 'trolley' && (a.hasBasket || (a.basket && a.basket.length))),
+        basket: (a.kind !== 'trolley' && !a.cart && (a.hasBasket || (a.basket && a.basket.length))) ? (a.basket.length ? a.basket.map((b) => b.id) : []) : null, basketOn: !!(a.kind !== 'trolley' && !a.cart && (a.hasBasket || (a.basket && a.basket.length))),
         t: clock, seed: a.seed,
       });
-      if (a.kind === 'trolley') {
+      if ((a.kind === 'trolley' || a.cart) && a.state !== 'atCounter' && a.state !== 'atCounter2') {
         const cx = a.x + Math.sin(drawYaw) * 0.78, cz = a.z + Math.cos(drawYaw) * 0.78;
         wbox(cx, 0.52, cz, 0.62, 0.52, 0.92, drawYaw, '#b8c3cc', { grad: true });
         wbox(cx, 0.26, cz, 0.5, 0.05, 0.8, drawYaw, '#8e9aa6', {});
@@ -5790,7 +5942,7 @@ function startGame(root, opts) {
     if (window.__prodLineup) { const o = window.__prodLineup; ITEMS.forEach((it, i) => drawProduct(i, o[0] + (i % 12) * 0.28, o[1], o[2] + Math.floor(i / 12) * 0.3, 1.6, undefined)); }
     if (window.__lineup) window.__lineup.forEach((P) => drawPerson(Object.assign({ t: clock, seed: 1, scale: 1, hop: 0, phase: 0, moving: false, yaw: 0, x: 0, z: 0 }, P)));
     drawTillFx(); drawTillScreen();
-    if (GLR.on) { GLR.render({ cam: cam, W: W, H: H, LX0: LX0, X1: X1, Z0: Z0, Z1: Z1, time: clock, day: clamp(1 - g.timeLeft / CONFIG.daySeconds, 0, 1), lamps: LAMPS.map((l) => [l[0], WALL_H - 0.5, l[2], l[3] * 0.46]) }); } else {
+    if (GLR.on) { GLR.render({ cam: cam, W: W, H: H, LX0: LX0, X1: X1, Z0: Z0, Z1: Z1, time: clock, day: clamp(1 - g.timeLeft / CONFIG.daySeconds, 0, 1), lamps: LAMPS.map((l, li) => [l[0], WALL_H - 0.5, l[2], (g.maint && g.maint.lamp === li) ? 0 : l[3] * 0.46]) }); } else {
     faces.sort((x, y) => y.d - x.d);
     let nb = 0;
     while (nb < faces.length && faces[nb].d >= 1e8) nb++;
@@ -5815,17 +5967,6 @@ function startGame(root, opts) {
     }
     if (!photoMode) drawTexts();
     if (!photoMode) { drawAim(); if (!window.__nohands) drawHands(); drawGuide(); }
-    if (g.phase === 'playing' && ENV.cz === 0 && !ENV.ov && qLevel < 3) {
-      // ذرات نور خفيفة جدًا في هوا المحل؛ بتقل مع الجودة ومش بتحجب اللعب
-      const frac = clamp(1 - g.timeLeft / CONFIG.daySeconds, 0, 1);
-      ctx.save(); ctx.fillStyle = 'rgba(255,222,168,' + (0.035 + frac * 0.045).toFixed(3) + ')';
-      for (let i = 0; i < 26; i++) {
-        const x = ((hash(i * 17.3) * (W + 40) + clock * (2.5 + hash(i) * 4)) % (W + 40)) - 20;
-        const y = hash(i * 29.7) * H + Math.sin(clock * 0.35 + i * 1.7) * 9;
-        ctx.beginPath(); ctx.arc(x, y, 0.7 + hash(i * 7.1) * 1.3, 0, 6.2832); ctx.fill();
-      }
-      ctx.restore();
-    }
     if (stick && g.phase === 'playing' && !photoMode) {
       ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.arc(stick.ox, stick.oy, 40, 0, 7); ctx.stroke();
@@ -5851,15 +5992,16 @@ function startGame(root, opts) {
     updateClock();
     {
       nearPOS = g.phase === 'playing' && Math.hypot(player.x - TILL_SPOT[0], player.z - TILL_SPOT[1]) < 1.25; nearMgmt = g.phase === 'playing' && Math.hypot(player.x - MGMT_SPOT[0], player.z - MGMT_SPOT[1]) < 1.25; nearPC = nearMgmt; g.nearPC = nearPC;
-      const show = g.phase === 'playing' && !ui.open && !paused && (nearPOS || nearMgmt);
+      const show = g.phase === 'playing' && !ui.open && !paused && !tillMode && (nearPOS || nearMgmt);
+      $('mm-tillexit').style.display = tillMode && g.phase === 'playing' ? 'block' : 'none';
       const warn = (lowItems().length > 0 && !g.orders.length && !g.courier && !g.tut) || (!!g.tut && (g.tut.step === 0 || g.tut.step === 4)) || (g.till && (g.till.state === 'pay' || g.till.state === 'change'));
-      const lab = show ? (nearPOS ? '🧾 افتح كمبيوتر الكاشير POS' : '🛠️ افتح التطويرات والإدارة') : '';
+      const lab = show ? (nearPOS ? '🧾 اقف على الكاشير (F)' : '🛠️ افتح التطويرات والإدارة') : '';
       if (pbtn.dataset.w !== (warn ? '1' : '0')) { pbtn.dataset.w = warn ? '1' : '0'; pbtn.classList.toggle('warn', warn); }
       if (pbtn.dataset.l !== lab) { pbtn.dataset.l = lab; pbtn.innerHTML = lab; pbtn.style.display = show ? 'block' : 'none'; }
     }
     {
       const showA = g.phase === 'playing' && !ui.open && !paused && (!!aim || holdBay >= 0);
-      const labA = !showA ? '' : aim && aim.kind === 'sign' ? (g.shopOpen ? '🔴 اقلب اليافطة: مغلق (E)' : '🟢 اقلب اليافطة: مفتوح (E)') : aim && aim.kind === 'v2clean' ? '🧹 نضّف' : aim && aim.kind === 'v2collect' ? '🛵 اجمع ' + ITEMS[IDX[aim.id]].name + ' للطلب' : aim && aim.kind === 'v2deliver' ? '🛵 سلّم الطلب للمندوب' : holdBay >= 0 ? (holdSpotFree() ? '✋ حط الرف هنا (E)' : '🚫 ' + poseProblem(holdBay, holdPose())) : aim.kind === 'grab' ? '✋ شيل الرف ' + BAY_TYPES[g.bays[aim.bay]].name : (aim.kind === 'door' ? (DS[aim.door].want ? '🚪 اقفل الباب' : '🚪 افتح الباب') : aim.kind === 'pick' ? '📦 شيل كرتونة ' + ITEMS[IDX[aim.id]].name : aim.kind === 'place' ? '🛒 حطها على رف ' + ITEMS[IDX[aim.id]].name : '📥 رجّعها للمخزن');
+      const labA = !showA ? '' : aim && aim.kind === 'sign' ? (g.shopOpen ? '🔴 اقلب اليافطة: مغلق (E)' : '🟢 اقلب اليافطة: مفتوح (E)') : aim && aim.kind === 'broom' ? (g.broomHeld ? '🧹 رجّع المقشة (E)' : '🧹 خد المقشة (E)') : aim && aim.kind === 'maint' ? '🔧 صلّح بـ ' + MAINT_COST[aim.what] + ' ج (E)' : aim && aim.kind === 'v2clean' ? (cleanJob ? '🧹 بيكنس…' : g.broomHeld ? '🧹 اكنس (E)' : '🧹 هات المقشة الأول') : aim && aim.kind === 'v2collect' ? '🛵 اجمع ' + ITEMS[IDX[aim.id]].name + ' للطلب' : aim && aim.kind === 'v2deliver' ? '🛵 سلّم الطلب للمندوب' : holdBay >= 0 ? (holdSpotFree() ? '✋ حط الرف هنا (E)' : '🚫 ' + poseProblem(holdBay, holdPose())) : aim.kind === 'grab' ? '✋ شيل الرف ' + BAY_TYPES[g.bays[aim.bay]].name : (aim.kind === 'door' ? (DS[aim.door].want ? '🚪 اقفل الباب' : '🚪 افتح الباب') : aim.kind === 'pick' ? '📦 شيل كرتونة ' + ITEMS[IDX[aim.id]].name : aim.kind === 'place' ? '🛒 حطها على رف ' + ITEMS[IDX[aim.id]].name : '📥 رجّعها للمخزن');
       if (abtn.dataset.l !== labA) { abtn.dataset.l = labA; abtn.innerHTML = labA; abtn.style.display = showA ? 'block' : 'none'; }
       $('mm-rotb').style.display = holdBay >= 0 && g.phase === 'playing' && !ui.open ? 'block' : 'none';
       $('mm-canb').style.display = holdBay >= 0 && !holdNew && g.phase === 'playing' && !ui.open ? 'block' : 'none';
@@ -5876,9 +6018,9 @@ function startGame(root, opts) {
       else if (!g.shopOpen && holdBay < 0 && !player.carry) hint = '🔴 المحل مغلق · رص ورتّب براحتك، وبعدين اقلب يافطة «مفتوح» عند الباب (E)';
       else if (actors.some((a) => a.state === 'flee')) hint = '🚨 حرامي هارب بالبضاعة · اجري وراه وقرّب منه!';
       else if (g.ev && g.ev.type === 'fridge' && !g.ev.done) hint = g.ev.fixing ? '🔧 بتصلّح التلاجة… ' + Math.round(100 * g.ev.fix / CONFIG.events.fridgeFix) + '%' : '🧊 التلاجة عطلانة · روح جنبها (الحيطة الشمال ورا) وقف ٣ ثواني';
-      else if (T.state === 'pay') hint = 'الزبون اختار ' + PAYN[T.want || 'cash'][0] + ' ' + PAYN[T.want || 'cash'][1] + ' · افتح 🧾 كمبيوتر الكاشير POS واقبضه';
-      else if (T.state === 'change') hint = 'الزبون دفع ' + T.tender + ' ج · طلّع الباقي ' + T.change + ' ج من الدرج (افتح 🧾 كمبيوتر الكاشير)';
-      else if (T.state === 'scan') hint = 'افتح 🧾 الكاشير ودوس كل منتج على السير عشان قارئ QR يقراه';
+      else if (T.state === 'pay') hint = 'الزبون اختار ' + PAYN[T.want || 'cash'][0] + ' ' + PAYN[T.want || 'cash'][1] + ' · روح للكاشير الفيزيائي ودوس F';
+      else if (T.state === 'change') hint = 'الزبون دفع ' + T.tender + ' ج · طلّع الباقي ' + T.change + ' ج من الدرج عند الكاشير الفيزيائي';
+      else if (T.state === 'scan') hint = 'روح للكاشير ودوس F، وبعدين دوس كل منتج نفسه على السير';
       else if (ensureV2(g).online.some((o) => o.st === 'ready')) hint = '🛵 الطلب الأونلاين جاهز · سلّمه للمندوب عند الباب';
       else if (ensureV2(g).online.some((o) => o.st === 'active')) hint = '🛵 اجمع أصناف الطلب من الرفوف المعلّمة بالأزرق';
       else if (ensureV2(g).online.some((o) => o.st === 'pending')) hint = '🛵 فيه طلب أونلاين مستني في كمبيوتر الإدارة';
@@ -5890,11 +6032,11 @@ function startGame(root, opts) {
       else if (unlocked().some((it) => g.door[it.id] > 0)) hint = 'وصلت طلبية عند الباب 🚚 · فكّها على الرفوف';
       else hint = 'الزباين بياخدوا حاجتهم لوحدهم · استناهم على الكاشير';
     }
-    if (g.tut || ui.open || paused) hint = '';
+    if (g.tut || ui.open || paused || tillMode) hint = '';
     hintEl.style.display = hint ? 'block' : 'none';
     hintEl.textContent = hint;
     const inPlay = g.phase === 'playing';
-    gearEl.style.display = inPlay && !ui.open && !paused ? 'block' : 'none';
+    gearEl.style.display = inPlay && !ui.open && !paused && !tillMode ? 'block' : 'none';
     {
       const ev = g.ev; let ch = '', cc = '';
       if (inPlay && !ui.open && !paused && ev && !ev.done) {
@@ -5928,8 +6070,10 @@ function startGame(root, opts) {
   let last = (window.performance && performance.now()) ? performance.now() : Date.now();
   let raf = 0;
   function advance(dt) {
-    if (!narrow && !paused && !(ui.open && ui.mode === 'day')) update(dt);
-    else if (!narrow && !paused && ui.open && ui.mode === 'day' && g && g.phase === 'playing') { if (ui.station === 'pos') update(dt, true); else updateTill(dt); }
+    if (paused) return;
+    if (tillMode && g && g.phase === 'playing') update(dt, true);   // تجميد وقت/صبر الكاشير السابق محفوظ
+    else if (!(ui.open && ui.mode === 'day')) update(dt);
+    else if (g && g.phase === 'playing') updateTill(dt);
   }
   function frame(now) {
     raf = requestAnimationFrame(frame);
@@ -5968,6 +6112,17 @@ function startGame(root, opts) {
         pay: payWith, scanUnit: scanUnit, atTill: function () { return playerAtTill; }, cam: function () { return camMix; }, aimf: function () { return aim; },
     tick: function (n) { try { fdt = 1 / 60; for (let i = 0; i < (n || 1); i++) { update(1 / 60); draw(); } } catch (e) { try { window.__err = (e && e.stack ? e.stack.slice(0, 500) : String(e)); } catch (x) {} } },
     v2: function () { return ensureV2(g); }, v2MakeOnline: v2MakeOnline, v2OnlineAction: v2OnlineAction, v2Collect: v2Collect, v2Deliver: v2Deliver, v2AddDirt: v2AddDirt, v2Clean: v2Clean, v2SpawnMul: v2SpawnMul, v2DemandWeight: v2DemandWeight, v2StyleAction: v2StyleAction, v2EndDay: v2EndDay, v2SetupDay: function () { return v2SetupDay(g); }, v2Review: v2Review, v2Street: function () { return { cars: v2Cars, walkers: v2Walkers }; }, nextDay: nextDay, continueRun: continueRun, doAction: doAction, toggleSign: toggleSign, holdPose: holdPose, poseProblem: poseProblem, rotateShelf: rotateShelf, grabShelf: grabShelf, dropShelf: dropShelf, fitAction: fitAction, walkable: walkable, pileP: (i) => pileP(g, i), doorP: (i) => doorP(g, i), bayP: bayP, navPath: navPath, waitPt: waitPt, slotOf: (id) => slotOf(g, id), cancelShelf: cancelShelf, hold: () => holdBay, loadSave: loadSave, writeSave: writeSave, renderShop: renderShop,
+    round4: {
+      stages: () => STAGES.map((q, i) => ({ stage: i, x0: X0, z0: Z0, x1: q.x1, z1: q.z1, area: +((q.x1 - X0) * (q.z1 - Z0)).toFixed(1) })),
+      rect: () => stageRect(g), storage: () => Object.assign({}, storRect(g), { cap: storeCap(g), listed: listedCount(g), piles: Array.from({ length: NS }, (_, i) => slotItem(g, i) ? pileP(g, i) : null).filter(Boolean) }),
+      tillMode: () => tillMode, tillMix: () => tillMix, enterTill: enterTill, exitTill: exitTill, projected: tillProjected,
+      lastHit: () => lastTillHit, hit: tillHit, click: tillClick, buttons: () => posButtons(g), layout: () => tillUnitLayout(g),
+      rate: customerRate, staff: () => ({ cap: staffCap(), count: staffCount(), staff: g.staff }),
+      broom: () => ({ held: !!g.broomHeld, spot: BROOM_SPOT.slice(), job: cleanJob }),
+      maint: () => Object.assign({}, ensureMaint(), { costs: MAINT_COST }), forceMaint: forceMaint, repairMaint: repairMaint,
+      shortages: shortagePlan, orientation: () => ({ rotated: rotated, W: W, H: H, transform: box.style.transform }),
+      localPt: (x, y) => localPt({ clientX: x, clientY: y }),
+    },
     glr: GLR, DS: DS, toggleDoor: toggleDoor, aimf2: function () { return aim; }, dbg: function () { return { f: faces.length, bg: bgFaces.length, t: texts.length, W: W, H: H, focal: Math.round(cam.focal), px: Math.round(cam.px), py: Math.round(cam.py), phase: g.phase }; },
   };
 
@@ -5989,5 +6144,11 @@ function startGame(root, opts) {
 const LS='market-mania-3d-best';
 const SK='market-mania-3d-save';
 startGame(document.getElementById('app'),{save:{load:function(){try{const r=localStorage.getItem(SK);return r?JSON.parse(r):null}catch(e){return null}},save:function(o){try{localStorage.setItem(SK,JSON.stringify(o))}catch(e){}},clear:function(){try{localStorage.removeItem(SK)}catch(e){}}},storage:{get:function(){try{return +localStorage.getItem(LS)||0}catch(e){return 0}},set:function(v){try{localStorage.setItem(LS,String(v))}catch(e){}}}});
-</script></body>
+</script><script>
+// PWA only: offline cache. Guarded so file:// or odd hosts never error.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+}
+</script>
+</body>
 </html>

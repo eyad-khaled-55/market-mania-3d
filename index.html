@@ -137,7 +137,7 @@ const CONFIG = {
   startStock: 3,
   daySeconds: 300,                   // اليوم = ٥ دقايق
   openHour: 12, closeHour: 21,       // الساعة من ١٢ الضهر لـ ٩ بالليل
-  maxWalkouts: 5,
+  walkoutGroup: 5, walkoutFine: 100,   // كل مجموعة ٥ زباين زعلانين في اليوم = خصم ١٠٠ ج، من غير قفل أو إعادة
   maxCustomers: 7,
   playerSpeed: 4.6,
   spawnEverySeconds: (day) => Math.max(4.2, 8.2 - (day - 1) * 0.7),
@@ -159,7 +159,7 @@ const CONFIG = {
     { id: 'restock', emoji: '🛒', name: 'تعبئة أسرع',    costs: [150, 320], info: ['بتجري أسرع بالكراتين', 'جري أسرع كمان'] },
     { id: 'scan',    emoji: '🔦', name: 'سكانر أسرع',    costs: [100, 240], info: ['مسح ودفع أسرع', 'سكانر ذهبي أسرع كمان'] },
     { id: 'till2',   emoji: '🧾', name: 'كاشير تاني',     costs: [400],     info: ['الكاشير التاني · وظّف له كاشير من 👥 التوظيف'] },
-        { id: 'store',   emoji: '🏗️', name: 'توسعة المخزن',  costs: [120, 200, 300, 420], info: ['أوضة أكبر · سعة ٤٨ للصنف · لازم ٨ أصناف في الكتالوج', 'أوضة أوسع غربًا · سعة ٧٢ · لازم ١٤ صنفًا', 'عمق أكبر · سعة ٩٦ · لازم ٢٠ صنفًا', 'أكبر مخزن · سعة ١٢٠ · لازم ٢٧ صنفًا'] },
+        { id: 'store',   emoji: '🏗️', name: 'توسعة المخزن',  costs: [120, 200, 300, 420], info: ['أوضة أكبر ٧٩٫٢ م² · لازم ٨ أصناف في الكتالوج', 'أوضة أوسع غربًا ١٠٨ م² · لازم ١٤ صنفًا', 'عمق أكبر ١٣٥ م² · لازم ٢٠ صنفًا', 'أكبر مخزن ١٦٥ م² · لازم ٢٧ صنفًا'] },
     { id: 'sdoor',   emoji: '🚪', name: 'باب المخزن',       costs: [260],     info: ['باب يقفل المخزن · الحرامي مش بياخد منه'] },
     { id: 'island',  emoji: '🛍️', name: 'قسم العروض',     costs: [320],     info: ['جزيرة عروض في نص المحل · زباين وسلال أكبر'] },
         { id: 'floor',   emoji: '🧱', name: 'توسعة المحل', costs: [70, 80, 90, 100, 110, 130, 140, 160, 180, 200], info: ['مرحلة ١ · ٤١٠٫٤ م²', 'مرحلة ٢ · ٤٧٨٫٨ م²', 'مرحلة ٣ · ٥٤٧٫٢ م²', 'مرحلة ٤ · ٦١٥٫٦ م²', 'مرحلة ٥ · ٦٨٤ م²', 'مرحلة ٦ · ٧٨٧٫٢ م²', 'مرحلة ٧ · ٨٩٠٫٤ م²', 'مرحلة ٨ · ٩٩٣٫٦ م²', 'مرحلة ٩ · ١٠٩٦٫٨ م²', 'مرحلة ١٠ · ١٢٠٠ م² كاملة'] },
@@ -192,7 +192,6 @@ const CONFIG = {
   // ---------- التحدي اليومي ----------
   daily: { baseTarget: 50, perDay: 20, spread: 5 },
   // ---------- التوسعة ----------
-  storeCaps: [30, 48, 72, 96, 120],              // أقصى عدد قطع للصنف (مخزن + رف + باب + طلبيات)
   islandCrowd: 0.9,                     // قسم العروض بيجيب زباين أكتر (الفاصل × ده)
   islandExtra: 0.3,                     // احتمال إن الزبون يشيل قطعة زيادة من العروض
   // ---------- الموظفين: كل واحد ليه مرتب يومي ----------
@@ -228,7 +227,6 @@ const CONFIG = {
     startCash: 150,            // فلوس أول يوم
     cartonSize: 6,             // القطع في الكرتونة
     startStoreCartons: 1,      // كراتين في المخزن أول يوم لكل صنف
-    maxCartons: 8,             // أقصى كراتين للصنف في الطلبية
     orderDelay: 20,            // ثواني لحد ما الطلبية توصل (لو طلبت وسط اليوم)
     nightDelay: 5,             // لو طلبت بالليل بتوصل أول اليوم بعد كام ثانية
     rent: 30, power: 10, powerPerLevel: 3,   // مصاريف آخر اليوم
@@ -281,11 +279,26 @@ const BAY_Z = BAY_L.map((b) => b[1]);
 const BAY_A = BAY_L.map((b) => b[2]);
 const bayZ = (b) => (BPLACE && BPLACE[b]) ? BPLACE[b].z : (BAY_Z[b] != null ? BAY_Z[b] : 0.55);
 const bayA = (b) => (BPLACE && BPLACE[b]) ? BPLACE[b].a : (BAY_A[b] != null ? BAY_A[b] : 0);
+const bayPlaced = (gg, b) => !!(gg && gg.bays && gg.bays[b] && !(gg.unplaced || []).includes(b));
 function syncBays(gg) {
   if (!gg) return;
-  if (!Array.isArray(gg.bplace)) gg.bplace = BAY_L.map((b, i) => ({ x: (gg.bpos && Number.isFinite(+gg.bpos[i])) ? +gg.bpos[i] : b[0], z: b[1], a: b[2] }));
-  gg.bplace = Array.from({ length: NB }, (_, i) => { const q = gg.bplace[i] || {}; return { x: Number.isFinite(+q.x) ? +q.x : ((gg.bpos && Number.isFinite(+gg.bpos[i])) ? +gg.bpos[i] : BAY_L[i][0]), z: Number.isFinite(+q.z) ? +q.z : BAY_L[i][1], a: Number.isFinite(+q.a) ? +q.a : BAY_L[i][2] }; });
-  gg.bpos = gg.bplace.map((q) => q.x); BPLACE = gg.bplace; BAYP = gg.bpos;
+  if (!Array.isArray(gg.bays)) gg.bays = [];
+  if (!Array.isArray(gg.slots)) gg.slots = [];
+  if (!Array.isArray(gg.bplace)) gg.bplace = [];
+  if (!Array.isArray(gg.bpos)) gg.bpos = [];
+  if (!Array.isArray(gg.unplaced)) gg.unplaced = [];
+  // مفيش سقف عددي: الطول من الحالة نفسها، والحفظ القديم بمواضعه وخاناته كما هو
+  const n = Math.max(gg.bays.length, Math.ceil(gg.slots.length / 2), gg.bplace.length, gg.bpos.length,
+    gg.unplaced.reduce((m, b) => Number.isInteger(b) ? Math.max(m, b + 1) : m, 0));
+  gg.bays = Array.from({ length: n }, (_, i) => BAY_TYPES[gg.bays[i]] ? gg.bays[i] : null);
+  gg.slots = Array.from({ length: n * 2 }, (_, i) => IDX[gg.slots[i]] != null ? gg.slots[i] : null);
+  gg.bplace = Array.from({ length: n }, (_, i) => {
+    const q = gg.bplace[i] || {}, d = BAY_L[i] || [0, 0, 0];
+    return { x: Number.isFinite(+q.x) ? +q.x : (Number.isFinite(+gg.bpos[i]) ? +gg.bpos[i] : d[0]),
+      z: Number.isFinite(+q.z) ? +q.z : d[1], a: Number.isFinite(+q.a) ? +q.a : d[2] };
+  });
+  gg.unplaced = [...new Set(gg.unplaced.filter((b) => Number.isInteger(b) && gg.bays[b]))];
+  gg.bpos = gg.bplace.map((q) => q.x); BPLACE = gg.bplace; BAYP = gg.bpos; NB = n; NS = n * 2;
 }
 const stageOf = (gg) => Math.max(0, Math.min(10, lvl(gg, 'floor') | 0));
 const floorOpen = (gg) => stageOf(gg) >= 10;   // «مفتوح كله» بس؛ كل الحدود من stageRect
@@ -327,8 +340,7 @@ function pileP(gg, s) {   // أكوام المخزن من مستطيل مرحل�
   const per = cols * rows.length, kk = k % per, tier = Math.floor(k / per);
   return [R.x0 + 0.58 + (kk % cols) * 0.47 + tier * 0.07, rows[Math.floor(kk / cols)] + tier * 0.09];
 }
-const SLN = Array.from({ length: NS }, (_, i) => i);
-function slotItem(g, s) { const id = g.slots[s]; if (!id) return null; const t = g.bays[s >> 1]; const it = ITEMS[IDX[id]]; return t && BAY_TYPES[t].cat === it.cat ? it : null; }
+function slotItem(g, s) { const id = g.slots[s]; if (!id || !bayPlaced(g, s >> 1)) return null; const t = g.bays[s >> 1]; const it = ITEMS[IDX[id]]; return t && it && BAY_TYPES[t].cat === it.cat ? it : null; }
 function waitPt(slot, off, extra) {
   if (slot < 0) return [0, Z0 + 3];
   const b = slot >> 1, dx = ((slot & 1) ? 0.3 : -0.3) + (off || 0);
@@ -388,7 +400,6 @@ const ISLAND = { x: -14 * SC, z: -9.3 * SC, hw: 2.5 * SC, hd: 1.75 * SC };
 const GATE = { x: 0, z: Z0, half: 2.4, h: 3.1 };
 const ENTRY_IN = [0, Z0 + 2.6];
 const ENTRY_OUT = [0, Z0 - 3.0];
-const storeCap = (g) => CONFIG.storeCaps[lvl(g, 'store')];
 const COLD = ['milk', 'cheese', 'eggs'];
 const TSW = 320, TSH = 200;   // مقاس شاشة الكاشير الوهمي
 
@@ -1971,7 +1982,7 @@ function drawEnvironment(g, carrying) {
   // الرفوف والتلاجات (كل وحدة = منتجين، ومكانها حر)
   function drawBay(b) {
     const bt = g.bays[b], sx = bayX(b), sl = lvl(g, 'shelf');
-    if (!bt) return;   // المكان اللي لسه ماتشراش = بلاط عادي، من غير أي علامة
+    if (!bt || !bayPlaced(g, b)) return;   // غير الموضوع في قائمة الوضع بس، لا رسم ولا جسم في المحل
     if (g.hold === b) {
       box(sx, 0.012, 0.55, 1.22, 0.02, 0.82, 0, '#d8d8d2', { noedge: true });
       box(sx, 0.022, 0.55, 1.08, 0.02, 0.68, 0, '#ecebe5', { noedge: true });
@@ -2308,6 +2319,20 @@ const CSS = `
 .mm-keys{font-size:11.5px;color:#e8dcc8;background:rgba(0,0,0,.35);border-radius:10px;padding:6px 9px}
 @media (max-height:460px){.mm-hero{padding:12px 16px}.mm-hero .goods{margin-bottom:42px}.mm-hero:before{height:38px}.mm-side{gap:5px}.mm-side .mm-btn,.mm-side .mm-btn2{min-height:34px;font-size:13px;padding:5px 10px}.mm-savecard{padding:7px 11px}}
 @media (max-width:640px){.mm-home{gap:8px}.mm-side{min-width:205px}.mm-hero h1{font-size:32px}}
+.mm-ordertools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.mm-search{flex:1 1 180px;min-width:140px;border-radius:11px;border:1.5px solid rgba(126,224,192,.65);background:rgba(255,255,255,.1);color:#fff;padding:8px 11px;font:800 13px inherit}
+.mm-search::placeholder{color:rgba(255,255,255,.65)}
+.mm-ofilters{display:flex;gap:4px;flex-wrap:wrap}.mm-ofilters button{appearance:none;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07);color:#fff;border-radius:999px;padding:6px 10px;font:800 11.5px inherit;cursor:pointer}.mm-ofilters button.on{background:#2a9d8f;border-color:#7ee0c0}
+.mm-qty{display:flex;align-items:center;gap:3px;flex-wrap:wrap;justify-content:flex-end}
+.mm-qty button{min-width:32px;height:34px;border-radius:9px;border:0;padding:0 6px;font-size:13px;font-weight:900;font-family:inherit;background:linear-gradient(180deg,#ffd166,#f4a72c);color:#3a2408;cursor:pointer;box-shadow:0 2px 0 #b9771a;touch-action:manipulation}
+.mm-qty button.alt{background:rgba(126,224,192,.18);color:#bff5d8;border:1px solid rgba(126,224,192,.65);box-shadow:none}
+.mm-qty input{width:58px;height:34px;box-sizing:border-box;text-align:center;border-radius:9px;border:1.5px solid rgba(255,209,102,.8);background:#17110d;color:#fff;font:900 15px inherit;padding:2px}
+.mm-or[data-order-row]{flex-wrap:wrap}.mm-or[data-order-row] .mm-qty{flex:1 0 100%;justify-content:flex-end}.mm-or[data-order-row] .mm-oi small{white-space:normal;overflow:visible}
+.mm-cartbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;background:rgba(14,66,52,.92);border:1.5px solid #7ee0c0;border-radius:12px;padding:5px 8px;min-width:0}
+.mm-cartbar b{color:#ffd166}.mm-cartbar .mm-warnline{font-weight:900}
+.mm-shelfqty{margin:5px 0;justify-content:center}.mm-queue{border:1.5px solid #ffd166;background:rgba(84,53,10,.92);border-radius:12px;padding:7px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mm-autosave{border-radius:12px;padding:7px 11px;font-weight:900;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mm-autosave.ok{background:rgba(14,66,52,.95);border:1.5px solid #7ee0c0}.mm-autosave.bad{background:rgba(95,25,18,.95);border:1.5px solid #ff7a66}
+@media (max-width:760px){.mm-grid{grid-template-columns:1fr}.mm-qty input{width:66px}.mm-sp-foot{align-items:stretch}.mm-cartbar{font-size:11.5px}}
 
 `;
 
@@ -2932,7 +2957,7 @@ function startGame(root, opts) {
     if (gl.type === 'sales') return { v: g.dayCoins, t: gl.target, txt: g.dayCoins + ' / ' + gl.target + ' ج' };
     if (gl.type === 'serve') return { v: g.served, t: gl.target, txt: g.served + ' / ' + gl.target + ' زبون' };
     if (gl.type === 'clean') return { v: gl.failed ? 0 : g.served, t: gl.target, txt: gl.failed ? 'فيه زبون مشي زعلان' : 'خدمت ' + g.served + ' · لسه ماحدش زعل' };
-    const net = g.dayCoins - g.cogs - fixedCosts().total;
+    const net = g.dayCoins - g.cogs - g.loss - g.extra - fixedCosts().total;
     return { v: Math.max(0, net), t: gl.target, txt: 'ربح لحد دلوقتي ' + net + ' / ' + gl.target + ' ج' };
   }
   function payGoal() {
@@ -2992,12 +3017,13 @@ function startGame(root, opts) {
   // ---------- حالة اللعبة ----------
   let g, actors = [], floats = [], clock = 0, nextId = 1, queueSeq = 0;
   // خطاف اختبار (مش بيأثر على اللعب)
-  window.__mmt = { g: () => g, actors: () => actors, update: (dt) => update(dt), spawn: (k) => newCustomer(k), save: () => writeSave(), nav: (a2, b2, c2, d2) => navPath(a2, b2, c2, d2), p: () => player, grab: (b2) => grabShelf(b2), drop: () => dropShelf(), nr: () => nearRow(), free: (x) => holdSpotFree(x), hx: () => holdTargetX(), hold: () => holdBay, bayX: (b2) => bayX(b2), bayZ: (b2) => bayZ(b2), bayA: (b2) => bayA(b2), walk: (x, z) => walkable(x, z), C: { TILL_X, TILL_Z, TILL_W, TILL_D, TILL2_X, TILL2_Z, GATE, FRIDGE, ISLAND, X0, X1, Z0, Z1, ENTRY_IN, ENTRY_OUT, SERVICE_SPOT, QUEUE_SPOTS, NB, NS } };
+  window.__mmt = { g: () => g, actors: () => actors, update: (dt) => update(dt), spawn: (k) => newCustomer(k), save: () => writeSave(), nav: (a2, b2, c2, d2) => navPath(a2, b2, c2, d2), p: () => player, grab: (b2) => grabShelf(b2), drop: () => dropShelf(), nr: () => nearRow(), free: (x) => holdSpotFree(x), hx: () => holdTargetX(), hold: () => holdBay, bayX: (b2) => bayX(b2), bayZ: (b2) => bayZ(b2), bayA: (b2) => bayA(b2), walk: (x, z) => walkable(x, z), C: { TILL_X, TILL_Z, TILL_W, TILL_D, TILL2_X, TILL2_Z, GATE, FRIDGE, ISLAND, X0, X1, Z0, Z1, ENTRY_IN, ENTRY_OUT, SERVICE_SPOT, QUEUE_SPOTS, get NB() { return NB; }, get NS() { return NS; } } };
   const look = { pitch: 0 };
   let ovMix = 1, handTap = 0, tapX = 0, tapY = 0;
   const angd = (a, b) => ((a - b + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
   const player = { x: MGMT_SPOT[0], z: MGMT_SPOT[1], yaw: Math.PI, phase: 0, moving: false, carry: null, carryQty: 0, lock: null, still: 0, cool: 0 };
   let holdBay = -1, holdX0 = 0, holdA = 0, holdOld = null, holdNew = false;
+  let dayEndSave = null;
   let tillMode = false, tillMix = 0, tillFrom = null, lastTillHit = null, cleanJob = null, rotated = false;
 
   function planEvent(day) {
@@ -3008,14 +3034,14 @@ function startGame(root, opts) {
     return { type: type, at: CONFIG.daySeconds * (1 - f), fired: false };
   }
   function fresh(day, coins, up) {
-    return { staff: { restock: false, cashier: false, door: false, organizer: false }, os: null, hist: [], ev: null, evPlan: null, evLog: [], costMul: 1, loss: 0, extra: 0, thefts: 0, caught: 0, tips: 0, blink: 0, rs: null, gd: null, spoiled: 0, goal: makeGoal(day), goalPaid: 0, tut: null, up: Object.assign({}, up || {}), c2: { cust: null, t: 0 }, helperT: 0, phase: 'playing', closing: false, failing: false, day: day, coins: coins, dayCoins: 0, served: 0, missed: 0, walkouts: 0, timeLeft: CONFIG.daySeconds, spawnIn: 1.4,
+    const gg = { staff: { restock: false, cashier: false, door: false, organizer: false }, os: null, hist: [], ev: null, evPlan: null, evLog: [], costMul: 1, loss: 0, extra: 0, thefts: 0, caught: 0, tips: 0, blink: 0, rs: null, gd: null, spoiled: 0, goal: makeGoal(day), goalPaid: 0, tut: null, up: Object.assign({}, up || {}), c2: { cust: null, t: 0 }, helperT: 0, phase: 'playing', closing: false, failing: false, day: day, coins: coins, dayCoins: 0, served: 0, missed: 0, walkouts: 0, walkoutFineGroups: 0, walkoutFines: 0, unplaced: [], placementPaused: false, timeLeft: CONFIG.daySeconds, spawnIn: 1.4,
       shelves: Object.fromEntries(ITEMS.map((it) => [it.id, { stock: CONFIG.startStock }])),
       prices: Object.fromEntries(ITEMS.map((it) => [it.id, it.price])),
       store: Object.fromEntries(ITEMS.map((it, i) => [it.id, i < CONFIG.startItems ? E.startStoreCartons * E.cartonSize : 0])),
       door: Object.fromEntries(ITEMS.map((it) => [it.id, 0])),
       orders: [], cart: {}, courier: null, cogs: 0, refused: 0, stockouts: 0, sold: {}, fixed: null, net: 0, rescued: 0,
       staffLv: {}, bays: (() => { const a = new Array(NB).fill(null); a[0] = 'shelf'; a[1] = 'juice'; a[2] = 'meat'; return a; })(), slots: (() => { const a = new Array(NS).fill(null); a[0] = 'bread'; a[1] = 'apple'; a[2] = 'milk'; a[4] = 'cheese'; return a; })(), listed: { bread: 1, milk: 1, apple: 1, cheese: 1 }, room: { w: 0 }, shopOpen: false, bpos: BAY_L.map((b) => b[0]), bplace: BAY_L.map((b) => ({ x: b[0], z: b[1], a: b[2] })), pos: { accept: { cash: true, card: true, wallet: true } }, payStat: { cash: { n: 0, s: 0 }, card: { n: 0, s: 0 }, wallet: { n: 0, s: 0 } }, salesLog: [],
-      r4: 1, pending: [], maint: { lamp: -1, belt: false, fridge: false, t: 110 }, broomHeld: false, v2: v2Fresh(day), till: { cust: null, state: 'idle', want: null, lines: [], total: 0, scanI: 0, scanT: 0, method: null, t: 0, flash: 0, drawer: 0, receipt: 0, led: 'green', doneT: 0, lastTotal: 0 } };
+      r4: 1, pending: [], maint: { lamp: -1, belt: false, fridge: false, t: 110 }, broomHeld: false, v2: v2Fresh(day), till: { cust: null, state: 'idle', want: null, lines: [], total: 0, scanI: 0, scanT: 0, method: null, t: 0, flash: 0, drawer: 0, receipt: 0, led: 'green', doneT: 0, lastTotal: 0 } }; syncBays(gg); return gg;
   }
   g = fresh(1, 0, {}); g.phase = 'start';
 
@@ -3031,10 +3057,7 @@ function startGame(root, opts) {
       sd.day = Math.max(1, Math.floor(+sd.day)); sd.coins = Math.round(+sd.coins);
       const obj = (v) => v && typeof v === 'object' && !Array.isArray(v) ? v : undefined;
       ['up','sl','v2','listed','room','soldAll','pos','staff','stock','prices','store','door','ds','maint','payStat'].forEach((k) => { sd[k] = obj(sd[k]); });
-      if (Array.isArray(sd.bays)) sd.bays = Array.from({ length: NB }, (_, i) => BAY_TYPES[sd.bays[i]] ? sd.bays[i] : null); else delete sd.bays;
-      if (Array.isArray(sd.slots)) sd.slots = Array.from({ length: NS }, (_, i) => IDX[sd.slots[i]] != null ? sd.slots[i] : null); else delete sd.slots;
-      if (Array.isArray(sd.bpos)) sd.bpos = Array.from({ length: NB }, (_, i) => Number.isFinite(+sd.bpos[i]) ? +sd.bpos[i] : BAY_L[i][0]); else delete sd.bpos;
-      if (Array.isArray(sd.bplace)) sd.bplace = Array.from({ length: NB }, (_, i) => { const q = sd.bplace[i] || {}; return { x: Number.isFinite(+q.x) ? +q.x : BAY_L[i][0], z: Number.isFinite(+q.z) ? +q.z : BAY_L[i][1], a: Number.isFinite(+q.a) ? +q.a : BAY_L[i][2] }; }); else delete sd.bplace;
+      ['bays','slots','bpos','bplace','unplaced'].forEach((k) => { if (!Array.isArray(sd[k])) delete sd[k]; });   // syncBays بينضف من غير أي اقتطاع
       sd.shopOpen = sd.shopOpen === true;
       sd.orders = Array.isArray(sd.orders) ? sd.orders.filter((o) => o && Number.isFinite(+o.eta) && obj(o.items)).map((o) => ({ eta: Math.max(0, +o.eta), items: Object.fromEntries(Object.entries(o.items).filter(([id,n]) => IDX[id] != null && Number.isFinite(+n)).map(([id,n]) => [id, Math.max(0, +n)])) })) : [];
       sd.hist = Array.isArray(sd.hist) ? sd.hist.filter((r) => r && typeof r === 'object').slice(-14) : [];
@@ -3043,13 +3066,21 @@ function startGame(root, opts) {
       sd.pending = sanitizePending(sd.pending);
       sd.phase = sd.phase === 'playing' ? 'playing' : 'dayEnd';   // حفظ قديم من غير phase = آخر يوم زي ما كان
       sd.timeLeft = Number.isFinite(+sd.timeLeft) ? clamp(+sd.timeLeft, 0, CONFIG.daySeconds) : CONFIG.daySeconds;
-      sd.closing = sd.closing === true; sd.failing = sd.failing === true;
+      sd.closing = sd.closing === true; sd.failing = false;   // failing القديمة ما تقفلش ولا توقف أي حاجة
+      sd.walkouts = Math.max(0, Math.floor(sd.walkouts || 0));
+      if (!Number.isFinite(+sd.walkoutFineGroups)) { sd.walkoutFineGroups = Math.floor(sd.walkouts / CONFIG.walkoutGroup); sd.walkoutFines = 0; }
+      else { sd.walkoutFineGroups = Math.max(0, Math.floor(+sd.walkoutFineGroups)); sd.walkoutFines = Number.isFinite(+sd.walkoutFines) ? Math.max(0, +sd.walkoutFines) : 0; }
+      sd.placementPaused = sd.placementPaused === true;
       return sd;
     } catch (e) { return null; }
   }
   function writeSave() {
-    if (!sv || runMode !== 'story') return;
-    try { sv.save({ v: 5, r4: 1, maint: g.maint, broomHeld: !!g.broomHeld, payStat: g.payStat, salesLog: g.salesLog, v2: ensureV2(g), hist: g.hist, soldAll: g.soldAll, bays: g.bays, bpos: g.bpos, bplace: g.bplace, shopOpen: !!g.shopOpen, pendingHold: g.pendingHold == null ? null : g.pendingHold, pending: sanitizePending(g.pending), phase: g.phase === 'playing' ? 'playing' : 'dayEnd', timeLeft: g.timeLeft, closing: !!g.closing, failing: !!g.failing, room: g.room, slots: g.slots, listed: g.listed, sl: g.staffLv, pos: g.pos, staff: g.staff, loss: g.loss, extra: g.extra, thefts: g.thefts, caught: g.caught, tips: g.tips, evLog: g.evLog, day: g.day, coins: g.coins, up: g.up, stock: Object.fromEntries(ITEMS.map((it) => [it.id, g.shelves[it.id].stock])), dayCoins: g.dayCoins, served: g.served, walkouts: g.walkouts, prices: g.prices, store: g.store, door: g.door, orders: g.orders, ds: { cogs: g.cogs, refused: g.refused, stockouts: g.stockouts, fixed: g.fixed, net: g.net, rescued: g.rescued, sold: g.sold, goal: g.goal } }); } catch (e) {}
+    if (!sv || runMode !== 'story') return false;
+    syncBays(g); g.failing = false;
+    let ok = false;
+    try { ok = sv.save({ v: 5, r4: 1, maint: g.maint, broomHeld: !!g.broomHeld, payStat: g.payStat, salesLog: g.salesLog, v2: ensureV2(g), hist: g.hist, soldAll: g.soldAll, bays: g.bays, bpos: g.bpos, bplace: g.bplace, shopOpen: !!g.shopOpen, pendingHold: null, unplaced: g.unplaced.slice(), placementPaused: !!g.placementPaused, pending: sanitizePending(g.pending), phase: g.phase === 'playing' ? 'playing' : 'dayEnd', timeLeft: g.timeLeft, closing: !!g.closing, failing: false, room: g.room, slots: g.slots, listed: g.listed, sl: g.staffLv, pos: g.pos, staff: g.staff, loss: g.loss, extra: g.extra, thefts: g.thefts, caught: g.caught, tips: g.tips, evLog: g.evLog, day: g.day, coins: g.coins, up: g.up, stock: Object.fromEntries(ITEMS.map((it) => [it.id, g.shelves[it.id].stock])), dayCoins: g.dayCoins, served: g.served, walkouts: g.walkouts, walkoutFineGroups: g.walkoutFineGroups || 0, walkoutFines: g.walkoutFines || 0, prices: g.prices, store: g.store, door: g.door, orders: g.orders, ds: { cogs: g.cogs, refused: g.refused, stockouts: g.stockouts, fixed: g.fixed, net: g.net, rescued: g.rescued, sold: g.sold, goal: g.goal } }) === true; } catch (e) { ok = false; }
+    if (g.phase === 'dayEnd') dayEndSave = ok;
+    return ok;
   }
   function clearSave() { try { if (sv && runMode === 'story') sv.clear(); } catch (e) {} }
 
@@ -3112,9 +3143,10 @@ function startGame(root, opts) {
     hidePanel(); panel.classList.remove('menu'); closeShop(); paused = false;
     toast('📅 التحدي: صافي ربح ' + I.target + ' ج في يوم واحد', 3600);
   }
-  function dailyFinish(failed) {
+  function dailyFinish() {
+    exitTill();
     const I = dailyInfo();
-    const score = Math.round(failed ? g.dayCoins - g.cogs - g.loss - g.extra - fixedCosts().total : g.net);
+    const score = Math.round(g.net);
     g.phase = 'gameOver'; closeShop();
     const prev = meta.daily[I.key];
     const isRec = prev == null || score > prev;
@@ -3125,8 +3157,8 @@ function startGame(root, opts) {
     const hit = score >= I.target;
     if (hit) unlockAch('daily');
     saveMeta();
-    snd(hit ? 'goal' : (failed ? 'lose' : 'dayend'));
-    setPanel('<h2>📅 نتيجة التحدي</h2>' + (failed ? '<p>😡 المحل اتقفل بدري · ' + CONFIG.maxWalkouts + ' زباين مشيوا زعلانين</p>' : '') +
+    snd(hit ? 'goal' : 'dayend');
+    setPanel('<h2>📅 نتيجة التحدي</h2><p>😡 زباين زعلانين: ' + g.walkouts + ' · غرامات كل ٥: ' + (g.walkoutFines || 0) + ' ج داخلة في الصافي · المحل ما قفلش بدري</p>' +
       '<div class="mm-big">' + score + ' ج</div><p>صافي الربح · الهدف ' + I.target + ' ج · ' + (hit ? '✅ حققت التحدي' : '❌ لسه') + '</p>' +
       '<p>🥇 أحسن نتيجة النهاردة: <b>' + meta.daily[I.key] + ' ج</b>' + (isRec && prev != null ? ' · 🔥 كسرت رقمك!' : '') + ' · أعلى نتيجة على الإطلاق: <b>' + meta.dailyBest + ' ج</b>' + (newBest ? ' 🏆' : '') + '</p>' +
       '<div class="mm-row2" style="max-width:340px"><button class="mm-btn2" id="d-menu">القايمة</button><button class="mm-btn" id="d-again" style="font-size:16px;padding:8px 20px">جرّب تاني</button></div>');
@@ -3173,7 +3205,7 @@ function startGame(root, opts) {
         if (t === 'noev') { g.costMul = 1; g.ev = null; toast('رجعت الأسعار', 1500); }
         if (t === 'ups') { CONFIG.upgrades.forEach((u) => { g.up[u.id] = u.costs.length; }); toast('كل الترقيات اتفتحت', 1800); }
         if (t === 'staff') { CONFIG.upgrades.forEach((u) => { g.up[u.id] = u.costs.length; }); Object.keys(g.staff).forEach((k) => { g.staff[k] = true; }); toast('كل الموظفين اشتغلوا', 1800); }
-        if (t === 'fill') { unlocked().forEach((it) => { g.shelves[it.id].stock = capOf(g); g.store[it.id] = storeCap(g); }); toast('الرفوف والمخزن مليانين', 1800); }
+        if (t === 'fill') { unlocked().forEach((it) => { g.shelves[it.id].stock = capOf(g); g.store[it.id] = Math.max(g.store[it.id] || 0, 60); }); toast('الرفوف اتملت والمخزن اتزوّد', 1800); }
         snd('click');
       };
     });
@@ -3201,7 +3233,11 @@ function startGame(root, opts) {
       '<span>🛵 طلبات أونلاين من كمبيوتر الإدارة · اجمعها من الرفوف وسلّمها للمندوب</span>' +
       '<span>⭐ سمعتك و🌦️ الطقس والمواسم والمنافس بيغيّروا الزباين والطلب</span>' +
       '<span>🧹 خد المقشة من جنب باب المخزن ونضّف البقع · وصلّح اللمبات والسير والتلاجة لو عطلوا</span>' +
-      '<span>😡 ٥ زباين زعلانين = المحل يقفل</span>' +
+      '<span>😡 كل زبون زعلان بيأثر على السمعة، وكل ٥ في نفس اليوم خصم ١٠٠ جنيه مرة واحدة · المحل ما بيقفلش ومفيش إعادة من الأول</span>' +
+      '<span>🧾 وانت على الكاشير العالم بيكمل: الوقت والزباين والعمال والطلبيات شغالين، والزبون اللي بتحاسبه بس صبره محمي لحد ما تخرج</span>' +
+      '<span>💾 تقدم القصة بيتحفظ تلقائيًا بعد كل يوم مكتمل في نفس المتصفح والموقع</span>' +
+      '<span>🚚 البضاعة بلا حد كراتين أو سعة مخزن: ابحث وفلتر واكتب الكمية أو استخدم +٥/+١٠، والفلوس بس هي الحد</span>' +
+      '<span>🪵 الرفوف بلا عدد محدود: اشتري كمية مرة واحدة وحطها ورا بعضها، والمساحة والتصادم والفلوس بس الحدود</span>' +
       '</div><button class="mm-btn" id="mm-back">رجوع</button>');
     box.querySelector('#mm-back').onclick = () => (g.phase === 'start' ? showStart() : showPause());
   }
@@ -3297,7 +3333,7 @@ function startGame(root, opts) {
     g = fresh(sd.day, sd.coins, sd.up);
     if (sd.v2) { g.v2 = sd.v2; ensureV2(g); }
     if (sd.sl) Object.assign(g.staffLv, sd.sl);
-    if (sd.bays) g.bays = sd.bays; if (sd.slots) g.slots = sd.slots; if (sd.listed) g.listed = sd.listed; if (sd.bpos) g.bpos = sd.bpos; if (sd.bplace) g.bplace = sd.bplace; else delete g.bplace; if (sd.room) g.room = sd.room; if (sd.hist) g.hist = sd.hist; if (sd.soldAll) g.soldAll = sd.soldAll;
+    if (sd.bays) g.bays = sd.bays; if (sd.slots) g.slots = sd.slots; if (sd.listed) g.listed = sd.listed; if (sd.bpos) g.bpos = sd.bpos; if (sd.bplace) g.bplace = sd.bplace; g.unplaced = Array.isArray(sd.unplaced) ? sd.unplaced.slice() : []; if (Number.isInteger(sd.pendingHold) && !g.unplaced.includes(sd.pendingHold)) g.unplaced.push(sd.pendingHold); g.placementPaused = !!sd.placementPaused; if (sd.room) g.room = sd.room; if (sd.hist) g.hist = sd.hist; if (sd.soldAll) g.soldAll = sd.soldAll;
     syncBays(g);
     if (sd.maint) g.maint = { lamp: Number.isInteger(sd.maint.lamp) ? sd.maint.lamp : -1, belt: !!sd.maint.belt, fridge: !!sd.maint.fridge, t: Number.isFinite(+sd.maint.t) ? +sd.maint.t : 110 };
     g.broomHeld = !!sd.broomHeld; if (sd.payStat) g.payStat = sd.payStat; if (Array.isArray(sd.salesLog)) g.salesLog = sd.salesLog;
@@ -3308,7 +3344,7 @@ function startGame(root, opts) {
         const pts = [[TILL_X, TILL_Z], [MGMT_X, MGMT_Z], [LX0, ENTRY_Z], [DOCK.x + DOCK.hw, DOCK.z + DOCK.hd]];
         if (lvl(g, 'island')) pts.push([ISLAND.x + ISLAND.hw, ISLAND.z + ISLAND.hd]);
         if (lvl(g, 'till2')) pts.push([TILL2_X + TILL_W / 2, TILL2_Z + TILL_D / 2]);
-        g.bays.forEach((t, i) => { if (t) rectCorners(g.bplace[i].x, g.bplace[i].z, 0.68, 0.46, g.bplace[i].a).forEach((c) => pts.push(c)); });
+        g.bays.forEach((t, i) => { if (bayPlaced(g, i)) rectCorners(g.bplace[i].x, g.bplace[i].z, 0.68, 0.46, g.bplace[i].a).forEach((c) => pts.push(c)); });
         let st = 10; for (let k = 0; k <= 10; k++) if (pts.every((c) => c[0] <= STAGES[k].x1 + 0.001 && c[1] <= STAGES[k].z1 + 0.001)) { st = k; break; }
         g.up.floor = st;
       }
@@ -3319,13 +3355,13 @@ function startGame(root, opts) {
       { const _R = stageRect(g); _v.dirt = _v.dirt.filter((d) => d.x <= _R.x1 && d.z <= _R.z1); }   // وسخ قديم في جزء لسه مقفول ما يعاقبش اللاعب
     } else g.up.floor = stageOf(g);
     g.r4 = 1; CURG = g;
-    g.shopOpen = false; g.pendingHold = Number.isInteger(sd.pendingHold) ? sd.pendingHold : null;   // كل يوم/استكمال يبدأ مغلق لحد قلب اليافطة
+    g.shopOpen = false; g.pendingHold = null; dayEndSave = null;   // كل يوم/استكمال يبدأ مغلق لحد قلب اليافطة
     if (sd.pos && sd.pos.accept) Object.assign(g.pos.accept, sd.pos.accept);
     if (sd.staff) Object.assign(g.staff, sd.staff);
     else { if (lvl(g, 'till2')) g.staff.cashier = true; if (lvl(g, 'restock') >= 2) g.staff.restock = true; }
     g.loss = sd.loss || 0; g.extra = sd.extra || 0; g.thefts = sd.thefts || 0; g.caught = sd.caught || 0; g.tips = sd.tips || 0; g.evLog = sd.evLog || [];
     ITEMS.forEach((it) => { if (sd.stock && sd.stock[it.id] != null) g.shelves[it.id].stock = sd.stock[it.id]; });
-    g.dayCoins = sd.dayCoins || 0; g.served = sd.served || 0; g.walkouts = sd.walkouts || 0;
+    g.dayCoins = sd.dayCoins || 0; g.served = sd.served || 0; g.walkouts = sd.walkouts || 0; g.walkoutFineGroups = sd.walkoutFineGroups || 0; g.walkoutFines = sd.walkoutFines || 0; g.failing = false;
     ITEMS.forEach((it) => {
       if (sd.prices && sd.prices[it.id] != null) g.prices[it.id] = sd.prices[it.id];
       if (sd.store && sd.store[it.id] != null) g.store[it.id] = sd.store[it.id];
@@ -3338,7 +3374,7 @@ function startGame(root, opts) {
     g.pending = sanitizePending(sd.pending);
     panel.classList.remove('menu'); paused = false;
     if (sd.phase === 'playing') {   // حفظ وسط اليوم (شراء معلق مثلًا): نفس اليوم، مقفول لحد اليافطة، والمعلقات لسه لبكرة
-      g.phase = 'playing'; g.timeLeft = sd.timeLeft; g.closing = !!sd.closing; g.failing = !!sd.failing; g.shopOpen = false;
+      g.phase = 'playing'; g.timeLeft = sd.timeLeft; g.closing = !!sd.closing; g.failing = false; g.shopOpen = false;
       hidePanel(); closeShop();
       if (g.pending.length) toast('⏳ عندك حاجات هتوصل بكرة: ' + g.pending.map(pendingLabel).join(' · '), 4600);
     } else endDay(true);
@@ -3428,7 +3464,7 @@ function startGame(root, opts) {
     actors = []; queueSeq = 0; player.carry = null; player.x = MGMT_SPOT[0]; player.z = MGMT_SPOT[1]; player.yaw = Math.PI; look.pitch = 0;
     const old = g;
     g = fresh(old.day + 1, old.coins, old.up);
-    g.shelves = old.shelves; g.prices = old.prices; g.store = old.store; g.door = old.door; g.staff = old.staff; g.staffLv = old.staffLv; g.bays = old.bays; g.slots = old.slots; g.listed = old.listed; g.bpos = old.bpos; g.bplace = old.bplace; g.room = old.room; g.shopOpen = false; syncBays(g); g.pos = old.pos; g.evPlan = planEvent(g.day);
+    g.shelves = old.shelves; g.prices = old.prices; g.store = old.store; g.door = old.door; g.staff = old.staff; g.staffLv = old.staffLv; g.bays = old.bays; g.slots = old.slots; g.unplaced = (old.unplaced || []).slice(); g.placementPaused = !!old.placementPaused; g.listed = old.listed; g.bpos = old.bpos; g.bplace = old.bplace; g.room = old.room; g.shopOpen = false; syncBays(g); g.pos = old.pos; g.evPlan = planEvent(g.day);
     const arrived = applyPending(old.pending);   // وصلت قبل فتح اليافطة؛ اليوم نفسه لسه بيبدأ مقفول
     g.orders = old.orders; g.orders.forEach((o) => { o.eta = Math.min(o.eta, E.nightDelay); });
     g.hist = (old.hist || []).concat([{ d: old.day, rev: old.dayCoins || 0, srv: old.served || 0, net: old.net || 0, lost: old.walkouts || 0 }]).slice(-14);
@@ -3436,7 +3472,7 @@ function startGame(root, opts) {
     Object.keys(old.sold || {}).forEach((k) => { g.soldAll[k] = (g.soldAll[k] || 0) + old.sold[k]; });
     g.v2 = old.v2; ensureV2(g); v2SetupDay(g);
     if (g.day >= 5) unlockAch('day5');
-    g.r4 = 1; g.maint = old.maint || { lamp: -1, belt: false, fridge: false, t: 110 }; g.broomHeld = !!old.broomHeld; g.payStat = old.payStat; g.salesLog = old.salesLog; g.pendingHold = old.pendingHold; hidePanel(); closeShop(); v2Announce(); if (g.pendingHold != null && g.bays[g.pendingHold]) { const _b = g.pendingHold; g.pendingHold = null; grabShelf(_b, true); }
+    g.r4 = 1; g.maint = old.maint || { lamp: -1, belt: false, fridge: false, t: 110 }; g.broomHeld = !!old.broomHeld; g.payStat = old.payStat; g.salesLog = old.salesLog; g.pendingHold = null; dayEndSave = null; hidePanel(); closeShop(); v2Announce(); if (!g.placementPaused) startShelfQueue();
     writeSave();   // القايمة الفاضية والتفعيل بيتحفظوا، فإعادة التحميل ما تكررش حاجة
     if (arrived.length) toast('✅ وصل النهاردة: ' + arrived.join(' · ') + ' · المحل لسه مقفول لحد اليافطة', 5600);
   }
@@ -3462,7 +3498,7 @@ function startGame(root, opts) {
     unlockAch('upgrade'); if (id === 'store' || id === 'island' || id === 'floor') unlockAch('expand');
     if (['floor', 'store', 'carts', 'island', 'till2'].includes(id)) NAV.ready = false;
     if (id === 'floor') toast('🧱 مرحلة ' + stageOf(g) + ' اتفتحت · المحل بقى ' + stageRect(g).area + ' م²', 4200);
-    if (id === 'store') toast('🏗️ المخزن كبر · ' + storRect(g).area + ' م² وسعة ' + storeCap(g) + ' للصنف', 3600);
+    if (id === 'store') toast('🏗️ المخزن كبر · ' + storRect(g).area + ' م² · البضاعة أصلًا بلا سقف كمية', 3600);
     if (id === 'carts') toast('🛒 عربات التسوق وصلت جنب البوابة', 3200);
     writeSave();
     return true;
@@ -3487,7 +3523,7 @@ function startGame(root, opts) {
     }).join('');
   }
   // ---------- المورد / الأسعار / الحساب ----------
-  const ui = { open: false, mode: 'day', tab: 'order', flash: null, sub: 'order', pick: -1, station: 'mgmt' };
+  const ui = { open: false, mode: 'day', tab: 'order', flash: null, sub: 'order', pick: -1, station: 'mgmt', orderQ: '', orderFilter: 'all', shelfQty: { shelf: 1, juice: 1, meat: 1 } };
   const sp = box.querySelector('#mm-sp');
   const pbtn = box.querySelector('#mm-pb');
   const abtn = box.querySelector('#mm-act');
@@ -3510,20 +3546,22 @@ function startGame(root, opts) {
   const costNow = (it) => Math.ceil(it.cost * (g.costMul || 1));
   function fixedCosts() {
     const w = wagesNow();
-    const p = E.power + E.powerPerLevel * levelsTotal(g) + 5 * g.bays.filter((t) => t === 'juice' || t === 'meat').length;
+    const p = E.power + E.powerPerLevel * levelsTotal(g) + 5 * g.bays.filter((t, i) => bayPlaced(g, i) && (t === 'juice' || t === 'meat')).length;
     return { rent: E.rent, power: p, wages: w, total: E.rent + p + w };
   }
-  const cartTotal = () => unlocked().reduce((s, it) => s + (g.cart[it.id] || 0) * carton * costNow(it), 0);
-  const maxOrder = (id) => Math.max(0, Math.min(E.maxCartons, Math.floor((storeCap(g) - unitsAll(id)) / carton)));
-  const cartCount = () => unlocked().reduce((s, it) => s + (g.cart[it.id] || 0), 0);
+  const cartTotal = () => unlocked().reduce((s, it) => s + cleanQty(g.cart[it.id]) * carton * costNow(it), 0);
+  const cleanQty = (v) => { const n = Number(String(v == null ? '' : v).trim()); return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0; };
+  const cartItems = () => unlocked().filter((it) => cleanQty(g.cart[it.id]) > 0);
+  const cartCount = () => unlocked().reduce((s, it) => s + cleanQty(g.cart[it.id]), 0);
   const lowItems = () => unlocked().filter((it) => unitsAll(it.id) < carton);
   const stockValue = () => unlocked().reduce((s, it) => s + unitsAll(it.id) * it.cost, 0);
   function etaNow() { return g.phase === 'playing' ? (g.tut ? CONFIG.tutorialOrderDelay : E.orderDelay) : E.nightDelay; }
   function placeOrder() {
-    const items = {}; let tot = 0;
-    unlocked().forEach((it) => { const n = Math.min(g.cart[it.id] || 0, maxOrder(it.id)); if (n > 0) { items[it.id] = n * carton; tot += n * carton * costNow(it); g.extra += n * carton * (costNow(it) - it.cost); } });
-    if (!tot || tot > g.coins) return false;
-    g.coins -= tot;
+    const items = {}; let tot = 0, hike = 0;
+    unlocked().forEach((it) => { const n = cleanQty(g.cart[it.id]); if (n > 0) { items[it.id] = n * carton; tot += n * carton * costNow(it); hike += n * carton * (costNow(it) - it.cost); } });
+    if (!tot) return false;
+    if (tot > g.coins) { toast('💸 فلوسك مش كفاية · الطلب ' + tot + ' ج ومعاك ' + g.coins + ' ج · السلة زي ما هي', 3800); snd('angry', 0.35); return false; }
+    g.coins -= tot; g.extra += hike;
     g.orders.push({ eta: etaNow(), items: items }); snd('order');
     g.cart = {};
     if (g.tut && g.tut.step === 0) g.tut.ordered = true;
@@ -3608,7 +3646,7 @@ function startGame(root, opts) {
   }
   function maintTick(dt) {
     const m = ensureMaint();
-    if (!g.shopOpen || g.phase !== 'playing' || g.tut || g.closing || g.failing) return;   // صفر أعطال ومؤقّت واقف والمحل مقفول
+    if (!g.shopOpen || g.phase !== 'playing' || g.tut || g.closing) return;   // صفر أعطال ومؤقّت واقف والمحل مقفول
     if (m.fridge) { const v = ensureV2(g); COLD.forEach((id) => { if (v.freshness[id] != null) v.freshness[id] = Math.max(5, v.freshness[id] - dt * 0.12); }); }
     m.t -= dt; if (m.t > 0) return;
     m.t = 85 + Math.random() * 70;
@@ -3626,7 +3664,7 @@ function startGame(root, opts) {
   }
   function v2MakeOnline(force) {
     const v = ensureV2(g);
-    if (!g.shopOpen || v.online.length >= 3 || (!force && (g.tut || g.closing || g.failing || g.timeLeft < 75))) return null;
+    if (!g.shopOpen || v.online.length >= 3 || (!force && (g.tut || g.closing || g.timeLeft < 75))) return null;
     const pool = unlocked().filter((it) => g.shelves[it.id].stock > 0);
     if (!pool.length) return null;
     const lines = [], used = new Set(), want = Math.min(pool.length, 2 + (Math.random() < 0.45 ? 1 : 0));
@@ -3710,7 +3748,7 @@ function startGame(root, opts) {
       if (now <= 0) v.freshness[it.id] = 100;
       v.prevStock[it.id] = now;
     });
-    if (!g.closing && !g.failing) {
+    if (!g.closing) {
       v.onlineT -= dt;
       if (v.onlineT <= 0) { v2MakeOnline(false); v.onlineT = (v.weather === 'rain' ? 58 : 82) + Math.random() * 35; }
       if (g.shopOpen) { v.dirtT -= dt; if (v.dirtT <= 0) { if (g.served > 0 || actors.length) v2AddDirt(false); v.dirtT = 58 + Math.random() * 38; } }   // المؤقّت نفسه واقف في القفل
@@ -3886,7 +3924,8 @@ function startGame(root, opts) {
         ? '<div class="mm-pr"><span>🏠 إيجار</span><b class="mm-neg">-' + f.rent + '</b></div>' +
           '<div class="mm-pr"><span>💡 كهربا</span><b class="mm-neg">-' + f.power + '</b></div>' +
           '<div class="mm-pr"><span>👷 مرتبات' + (f.wages ? '' : ' (مفيش موظفين)') + '</span><b class="mm-neg">-' + f.wages + '</b></div>' +
-          ((g.loss + g.extra) ? '<div class="mm-pr"><span>⚡ خسائر وحوادث (سرقة · بضاعة باظت · غلا · فني)</span><b class="mm-neg">-' + (g.loss + g.extra) + '</b></div>' : '')
+          ((g.walkoutFines || 0) ? '<div class="mm-pr"><span>😡 غرامات كل ٥ زباين زعلانين</span><b class="mm-neg">-' + g.walkoutFines + '</b></div>' : '') +
+          ((g.loss + g.extra - (g.walkoutFines || 0)) ? '<div class="mm-pr"><span>⚡ خسائر وحوادث تانية (سرقة · بضاعة باظت · غلا · فني)</span><b class="mm-neg">-' + (g.loss + g.extra - (g.walkoutFines || 0)) + '</b></div>' : '')
         : '<div class="mm-pr sub"><span>الإيجار والكهربا والمرتبات (-' + f.total + ') بتتخصم آخر اليوم</span></div>') +
       '<div class="mm-pr net"><span>' + (night ? '✅ صافي الربح' : 'ربح لحد دلوقتي') + '</span><b class="' + cls(net) + '">' + (net >= 0 ? '+' : '') + net + ' ج</b></div>';
     const tips = [];
@@ -3901,7 +3940,7 @@ function startGame(root, opts) {
     const lw = lowItems();
     if (lw.length) tips.push('⚠️ قربت تخلص: ' + lw.map((it) => it.name).join('، '));
     if (stockValue() > 220) tips.push('🧊 معاك بضاعة كتير بـ ' + stockValue() + ' ج · فلوسك واقفة فيها');
-    const stats = goalChip(night) + (night ? '<div class="mm-chip">🎯 هدف بكرة: ' + goalText(makeGoal(g.day + 1)) + ' · مكافأة ' + makeGoal(g.day + 1).reward + ' ج</div>' : '') + '<div class="mm-chip">🧍 خدمت <b>' + g.served + '</b> · 😡 مشيوا زعلانين <b>' + g.walkouts + '</b>/' + CONFIG.maxWalkouts + '</div>' +
+    const stats = goalChip(night) + (night ? '<div class="mm-chip">🎯 هدف بكرة: ' + goalText(makeGoal(g.day + 1)) + ' · مكافأة ' + makeGoal(g.day + 1).reward + ' ج</div>' : '') + '<div class="mm-chip">🧍 خدمت <b>' + g.served + '</b> · 😡 مشيوا زعلانين <b>' + g.walkouts + '</b> · للمجموعة الجاية <b>' + (g.walkouts % CONFIG.walkoutGroup) + '/' + CONFIG.walkoutGroup + '</b> · غرامات <b>' + (g.walkoutFines || 0) + ' ج</b> · مفيش قفل أو إعادة</div>' +
       '<div class="mm-chip">🪙 الخزنة <b>' + g.coins + '</b> ج · 📦 بضاعة معاك بـ <b>' + stockValue() + '</b> ج</div>' +
       (g.orders.length ? '<div class="mm-chip">🚚 طلبية في الطريق' + (night ? ' · هتوصل أول اليوم' : '') + '</div>' : '') +
       tips.slice(0, 4).map((t) => '<div class="mm-tip">' + t + '</div>').join('');
@@ -3934,29 +3973,57 @@ function startGame(root, opts) {
       .filter((r) => r.all <= carton * 2 || r.shelf === 0).sort((a, b) => a.all - b.all);
     let budget = g.coins; const plan = {};
     for (const r of rows) {
-      let n = Math.min(maxOrder(r.it.id), r.all === 0 ? 2 : 1);
+      let n = r.all === 0 ? 2 : 1;   // اقتراح صغير قابل للتعديل، مش سقف شراء
       while (n > 0 && n * carton * costNow(r.it) > budget) n--;
       if (n > 0) { plan[r.it.id] = n; budget -= n * carton * costNow(r.it); }
     }
     return { rows: rows, plan: plan, total: g.coins - budget };
   }
+  function cartBarHTML(night) {
+    const tot = cartTotal(), n = cartCount(), kinds = cartItems().length;
+    return '<div class="mm-cartbar" id="mm-cartbar"><span>🧺 <b>' + kinds + '</b> صنف · <b>' + n + '</b> كرتونة · الإجمالي <b>' + tot + ' ج</b> · معاك ' + g.coins + ' ج</span>' +
+      (tot > g.coins ? '<span class="mm-warnline">فلوسك مش كفاية · السلة محفوظة</span>' : '') +
+      '<button class="mm-btn2" data-act="clear-cart"' + (n ? '' : ' disabled') + '>مسح السلة</button>' +
+      '<button class="mm-btn2" data-act="place"' + (!tot ? ' disabled' : '') + ' style="' + (!tot ? 'opacity:.5' : 'background:#2a9d8f;border-color:#7ee0c0;font-weight:900') + '">اطلب 🚚 · توصل ' + (night ? 'أول اليوم' : 'بعد ' + etaNow() + ' ث') + '</button></div>';
+  }
+  function refreshCartBar() {
+    const el = sp.querySelector('#mm-cartbar'); if (!el) return;
+    const tmp = document.createElement('div'); tmp.innerHTML = cartBarHTML(ui.mode === 'night'); el.replaceWith(tmp.firstChild);
+  }
+  function applyOrderFilter() {
+    const q = (ui.orderQ || '').trim().toLowerCase(), f = ui.orderFilter || 'all';
+    let shown = 0;
+    sp.querySelectorAll('[data-order-row]').forEach((el) => {
+      const ok = (!q || el.dataset.search.includes(q)) && (f === 'all' || (f === 'low' ? el.dataset.low === '1' : el.dataset.cat === f));
+      el.style.display = ok ? '' : 'none'; if (ok) shown++;
+    });
+    const empty = sp.querySelector('#mm-order-empty'); if (empty) empty.style.display = shown ? 'none' : '';
+  }
   function orderHTML() {
-    const rows = unlocked().map((it) => {
-      const n = g.cart[it.id] || 0, sh = g.shelves[it.id].stock, st = g.store[it.id] || 0, dr = g.door[it.id] || 0, inc = incoming(it.id);
-      const low = unitsAll(it.id) < carton;
-      return '<div class="mm-or' + (low ? ' low' : '') + '"><div class="mm-ce">' + icoImg(it.id) + '</div>' +
-        '<div class="mm-oi"><b>' + it.name + '</b><small>كرتونة ' + carton + ' = ' + carton * costNow(it) + ' ج · القطعة ' + costNow(it) + (g.costMul > 1 ? ' 📈' : '') + '</small>' +
-        '<small>رف ' + sh + '/' + capOf(g) + ' · مخزن ' + st + (dr ? ' · باب ' + dr : '') + (inc ? ' · جاي ' + inc : '') + (maxOrder(it.id) <= 0 ? ' · المخزن مليان' : '') + '</small></div>' +
-        '<div class="mm-step"><button data-o="' + it.id + '" data-d="-1"' + (n <= 0 ? ' disabled' : '') + '>-</button><span>' + n + '</span><button data-o="' + it.id + '" data-d="1"' + (n >= maxOrder(it.id) ? ' disabled' : '') + '>+</button></div></div>';
-    }).join('');
     const subs = '<div class="mm-subs"><button class="mm-sub' + (ui.sub === 'order' ? ' on' : '') + '" data-sub="order">📦 طلب بضاعة</button><button class="mm-sub' + (ui.sub === 'cat' ? ' on' : '') + '" data-sub="cat">📖 كتالوج المورد</button></div>';
     if (ui.sub === 'cat') return subs + catalogHTML();
-    if (!rows) return subs + '<div class="mm-tip">مفيش منتجات معروضة · اعرض منتجات من 🏪 تجهيز المحل</div>';
+    const list = unlocked();
+    if (!list.length) return subs + '<div class="mm-tip">مفيش منتجات معروضة · اعرض منتجات من 🏪 تجهيز المحل</div>';
+    const rows = list.map((it) => {
+      const n = cleanQty(g.cart[it.id]), sh = g.shelves[it.id].stock, st = g.store[it.id] || 0, dr = g.door[it.id] || 0, inc = incoming(it.id);
+      const low = unitsAll(it.id) < carton;
+      return '<div class="mm-or' + (low ? ' low' : '') + '" data-order-row data-cat="' + it.cat + '" data-low="' + (low ? 1 : 0) + '" data-search="' + v2Esc((it.name + ' ' + it.id).toLowerCase()) + '"><div class="mm-ce">' + icoImg(it.id) + '</div>' +
+        '<div class="mm-oi"><b>' + it.name + '</b><small>كرتونة ' + carton + ' = ' + carton * costNow(it) + ' ج · القطعة ' + costNow(it) + (g.costMul > 1 ? ' 📈' : '') + '</small>' +
+        '<small>الموجود ' + unitsAll(it.id) + ' · رف ' + sh + '/' + capOf(g) + ' · مخزن ' + st + (dr ? ' · باب ' + dr : '') + (inc ? ' · جاي ' + inc : '') + '</small></div>' +
+        '<div class="mm-qty"><button data-o="' + it.id + '" data-d="-1" aria-label="نقص كرتونة">−</button>' +
+        '<input data-oqty="' + it.id + '" inputmode="numeric" autocomplete="off" aria-label="كراتين ' + it.name + '" value="' + n + '">' +
+        '<button data-o="' + it.id + '" data-d="1">+</button><button class="alt" data-o="' + it.id + '" data-d="5">+5</button><button class="alt" data-o="' + it.id + '" data-d="10">+10</button>' +
+        '<button class="alt" data-oclear="' + it.id + '" title="تصفير">×</button></div></div>';
+    }).join('');
+    const filters = [['all','الكل'],['low','النواقص'],['dry','ناشف'],['drink','مشروبات'],['meat','لحوم وجبن']];
+    const tools = '<div class="mm-ordertools"><input class="mm-search" id="mm-order-search" type="search" placeholder="🔎 ابحث باسم الصنف" value="' + v2Esc(ui.orderQ || '') + '">' +
+      '<div class="mm-ofilters">' + filters.map((f) => '<button data-ofilter="' + f[0] + '" class="' + (ui.orderFilter === f[0] ? 'on' : '') + '">' + f[1] + '</button>').join('') + '</div></div>' +
+      '<div class="mm-tip">اكتب أي كمية كراتين تقدر تدفعها · مفيش حد ٨ ومفيش سعة مخزن تمنع الشراء · سعة الرف للعرض بس والباقي يفضل مخزون</div>';
     const pend = g.orders.length ? '<div class="mm-chip">🚚 طلبية جاية' + (g.phase === 'playing' ? ' بعد ' + Math.ceil(Math.min.apply(null, g.orders.map((o) => o.eta))) + ' ث' : ' أول اليوم') + '</div>' : '';
     const _sp = shortagePlan();
     const _sh = '<div class="mm-pnl" style="flex:none"><div class="mm-pr"><span>🧾 مساعد النواقص</span><b>' + (_sp.rows.length ? _sp.rows.map((r) => r.it.name + ' (' + (r.all === 0 ? 'نافد' : r.all) + ')').join('، ') : 'مفيش نواقص ✓') + '</b></div>' +
-      (_sp.total ? '<div class="mm-pr sub"><span>طلب مقترح بـ ' + _sp.total + ' ج جوه فلوسك وسعة المخزن · التجهيز بيبدّل السلة بس، مفيش شراء لحد ما تدوس «اطلب»</span><button class="mm-buy" data-short="1">جهّز طلب النواقص</button></div>' : '<div class="mm-pr sub"><span>' + (_sp.rows.length ? 'الفلوس أو السعة مش سامحين بطلب مقترح دلوقتي' : 'كل الأصناف فوق حد الأمان') + '</span></div>') + '</div>';
-    return subs + _sh + pend + '<div class="mm-grid">' + rows + '</div>';
+      (_sp.total ? '<div class="mm-pr sub"><span>طلب مقترح بـ ' + _sp.total + ' ج جوه فلوسك · تقدر تزود أي كمية بعده، ومفيش شراء لحد ما تدوس «اطلب»</span><button class="mm-buy" data-short="1">جهّز طلب النواقص</button></div>' : '<div class="mm-pr sub"><span>' + (_sp.rows.length ? 'الفلوس مش سامحة بطلب مقترح دلوقتي' : 'كل الأصناف فوق حد الأمان') + '</span></div>') + '</div>';
+    return subs + tools + _sh + pend + '<div class="mm-grid">' + rows + '</div><div class="mm-tip" id="mm-order-empty" style="display:none">مفيش صنف مطابق للبحث أو الفلتر</div>';
   }
   function whereIs(id) { const s2 = slotOf(g, id); return s2 < 0 ? 'مش معروض (حطه من 🏪 تجهيز المحل)' : 'معروض على ' + BAY_TYPES[g.bays[s2 >> 1]].name; }
   function catalogHTML() {
@@ -3970,12 +4037,23 @@ function startGame(root, opts) {
     const cnt = ITEMS.filter((it) => g.listed[it.id]).length;
     return chips + '<div class="mm-tip">' + cnt + ' من ' + ITEMS.length + ' منتج في كتالوجك · المنتج لازم يتضاف هنا الأول، وبعدين تحطه على رف أو تلاجة مناسبة من تجهيز المحل</div><div class="mm-grid">' + rows + '</div>';
   }
+  function shelfQueueHTML() {
+    syncBays(g);
+    if (!g.unplaced.length) return '';
+    const counts = {};
+    g.unplaced.forEach((b) => { counts[g.bays[b]] = (counts[g.bays[b]] || 0) + 1; });
+    const refund = g.unplaced.reduce((a, b) => a + BAY_TYPES[g.bays[b]].cost, 0);
+    return '<div class="mm-queue"><b>🪵 رفوف مدفوعة مستنية الوضع: ' + g.unplaced.length + '</b><span>' +
+      Object.keys(counts).map((k) => BAY_TYPES[k].name + ' ×' + counts[k]).join(' · ') + '</span>' +
+      (g.phase === 'playing' ? '<button class="mm-buy" data-fit="resume:0">' + (holdBay >= 0 ? 'الرف في إيدك' : '▶ كمّل الوضع') + '</button>' : '<span>هتكون في إيدك أول اليوم الجاي</span>') +
+      '<button class="mm-btn2" data-fit="refund:0">استرجع غير الموضوع كله · +' + refund + ' ج</button></div>';
+  }
   function fitHTML() {
+    syncBays(g);
     const cards = [];
     for (let b = 0; b < NB; b++) {
-      const bt = g.bays[b];
-      if (!bt) continue;
-      const T = BAY_TYPES[bt];
+      if (!bayPlaced(g, b)) continue;
+      const bt = g.bays[b], T = BAY_TYPES[bt];
       let inner = '';
       for (let sd = 0; sd < 2; sd++) {
         const s2 = b * 2 + sd, it = slotItem(g, s2);
@@ -3988,29 +4066,54 @@ function startGame(root, opts) {
       inner += '<div class="mm-mv"><span>✋ حرّكه بإيدك من المحل</span></div>';
       cards.push('<div class="mm-card can"><div class="mm-ce">' + T.ico + '</div><b>' + T.name + '</b><small style="min-height:0">' + T.info + '</small>' + inner + '</div>');
     }
-    const freeSpots = g.bays.filter((x) => !x).length;
-    const buyCards = Object.keys(BAY_TYPES).map((k) => '<div class="mm-card"><div class="mm-ce">' + (k === 'shelf' ? '🪵' : '❄️') + '</div><b>' + BAY_TYPES[k].ico + ' ' + BAY_TYPES[k].name + (k === 'shelf' ? ' خشب' : ' ستانلس وزجاج') + '</b><small>' + BAY_TYPES[k].info + ' · هتشيله وتحطه في أي مكان وتلفّه بنفسك</small><button class="mm-buy" data-fit="buy:' + k + '"' + (freeSpots && g.coins >= BAY_TYPES[k].cost && !player.carry && holdBay < 0 ? '' : ' disabled') + '>🪙 ' + BAY_TYPES[k].cost + ' · اشتري وحط حر</button></div>').join('');
-    return '<div class="mm-tip">🪵 وضع حر: اشتري الرف وهتلاقيه في إيدك · امشي لأي مكان في المساحة المفتوحة، لفّه بـ ⟳ أو R، وحطه بـ E · المنع بس لو داخل في حيطة/رف/كاشير أو سادد باب أو طابور · رف موجود: بص عليه ودوس E «شيل الرف» وبضاعته بتفضل عليه</div><div class="mm-ups">' + buyCards + '</div><div class="mm-sec">رفوفك (' + g.bays.filter(Boolean).length + ')</div><div class="mm-ups" style="flex-wrap:wrap">' + cards.join('') + '</div>';
+    const buyCards = Object.keys(BAY_TYPES).map((k) => {
+      const n = cleanQty(ui.shelfQty[k]), tot = n * BAY_TYPES[k].cost;
+      return '<div class="mm-card"><div class="mm-ce">' + (k === 'shelf' ? '🪵' : '❄️') + '</div><b>' + BAY_TYPES[k].ico + ' ' + BAY_TYPES[k].name + (k === 'shelf' ? ' خشب' : ' ستانلس وزجاج') + '</b><small>' + BAY_TYPES[k].info + ' · ' + BAY_TYPES[k].cost + ' ج للرف</small>' +
+        '<div class="mm-qty mm-shelfqty"><button data-shelfstep="' + k + '" data-d="-1">−</button><input data-shelfqty="' + k + '" inputmode="numeric" autocomplete="off" aria-label="عدد ' + BAY_TYPES[k].name + '" value="' + n + '"><button data-shelfstep="' + k + '" data-d="1">+</button><button class="alt" data-shelfstep="' + k + '" data-d="5">+5</button><button class="alt" data-shelfstep="' + k + '" data-d="10">+10</button></div>' +
+        '<small data-shelftotal="' + k + '" style="min-height:0">الإجمالي ' + tot + ' ج' + (tot > g.coins ? ' · فلوسك مش كفاية' : '') + '</small>' +
+        '<button class="mm-buy" data-fit="buy:' + k + '">🪙 اشتري الكمية وحطها ورا بعضها</button></div>';
+    }).join('');
+    return '<div class="mm-tip">🪵 مفيش عدد رفوف محدود · اشتري أي كمية تقدر تدفعها، الأول ييجي في إيدك واللي بعده تلقائيًا بعد كل وضع · تقدر توقف وترجع تكمل من هنا من غير دفع تاني · الحدود الطبيعية بس: المساحة والتصادم وعدم سد باب أو طابور</div>' +
+      shelfQueueHTML() + '<div class="mm-ups">' + buyCards + '</div><div class="mm-sec">رفوفك الموضوعة (' + cards.length + ')' + (g.unplaced.length ? ' · مستنية الوضع (' + g.unplaced.length + ')' : '') + '</div><div class="mm-ups" style="flex-wrap:wrap">' + cards.join('') + '</div>';
   }
   const ROOM_MAX = 4;
   const growCost = () => 500 + 200 * (((g && g.room && g.room.w) || 0));
-  function moveBay(b, d) {
-    if (!g.bays[b] || !d) return;
-    const cur = (g.bpos && g.bpos[b] != null) ? g.bpos[b] : bayX(b);
-    const nx = cur + d * 1.45;
-    if (nx < LX0 + 0.6 || nx > openX1(g) - 1.0) { toast('مفيش مكان هنا · وسّع المحل الأول', 1900); return; }
-    for (let i = 0; i < NB; i++) { if (i === b || !g.bays[i]) continue; const o = (g.bpos && g.bpos[i] != null) ? g.bpos[i] : (-4.9 + i * 1.45); if (Math.abs(o - nx) < 1.2) { toast('المكان ده واخده رف تاني', 1600); return; } }
-    g.bpos = g.bpos || BAY_L.map((b) => b[0]);
-    g.bpos[b] = nx; BAYP = g.bpos; snd('click', 0.5); if (g.phase === 'dayEnd') writeSave();
+  function buyShelves(t, n) {
+    n = cleanQty(n);
+    if (!BAY_TYPES[t] || !n) { toast('اكتب عدد رفوف أكبر من صفر', 2200); return false; }
+    const tot = n * BAY_TYPES[t].cost;
+    if (tot > g.coins) { toast('💸 فلوسك مش كفاية · ' + n + ' رف بـ ' + tot + ' ج ومعاك ' + g.coins + ' ج · ما اتخصمش حاجة', 3800); snd('angry', 0.35); return false; }
+    syncBays(g); g.coins -= tot;
+    for (let k = 0; k < n; k++) {
+      let b = g.bays.indexOf(null);
+      if (b < 0) { b = g.bays.length; g.bays.push(null); g.slots.push(null, null); g.bplace.push({ x: 0, z: 0, a: 0 }); }
+      g.bays[b] = t; g.slots[b * 2] = null; g.slots[b * 2 + 1] = null; g.unplaced.push(b);
+    }
+    g.placementPaused = false; syncBays(g); snd('coin', 0.8); unlockAch('upgrade'); writeSave();
+    if (g.phase === 'playing' && holdBay < 0 && !player.carry) { closeShop(); startShelfQueue(); }
+    else { toast(g.phase === 'playing' ? '🪵 الرفوف دخلت قائمة الوضع · خلّص اللي في إيدك أو كمّلها من تجهيز المحل' : '🪵 ' + n + ' رف مدفوع ومحفوظ · هيكونوا في إيدك أول اليوم الجاي ورا بعضهم', 3800); renderShop(); }
+    return true;
   }
   function fitAction(str) {
     const p = str.split(':'), a = p[0];
-    if (a === 'buy') { const t = p[1], b = g.bays.indexOf(null); if (b < 0 || !BAY_TYPES[t] || g.coins < BAY_TYPES[t].cost || player.carry || holdBay >= 0) return; g.coins -= BAY_TYPES[t].cost; g.bays[b] = t; snd('coin', 0.8); unlockAch('upgrade');
-      if (g.phase === 'playing') { closeShop(); grabShelf(b, true); } else { g.pendingHold = b; toast('الرف هيبقى في إيدك أول اليوم الجاي تحطه حر', 3000); writeSave(); renderShop(); } return; }
-    else if (a === 'pick') ui.pick = +p[1];
+    if (a === 'buy') { buyShelves(p[1], ui.shelfQty[p[1]]); return; }
+    if (a === 'resume') {
+      if (g.phase !== 'playing') return;
+      if (player.carry) { toast('سيب الكرتونة الأول وبعدين كمّل وضع الرفوف', 2600); return; }
+      g.placementPaused = false; closeShop(); if (holdBay < 0) startShelfQueue(); return;
+    }
+    if (a === 'refund') {
+      syncBays(g);
+      const refund = g.unplaced.reduce((x, b) => x + BAY_TYPES[g.bays[b]].cost, 0);
+      g.unplaced.forEach((b) => { g.bays[b] = null; g.slots[b * 2] = null; g.slots[b * 2 + 1] = null; });
+      g.unplaced = []; g.placementPaused = false;
+      if (holdNew) { holdBay = -1; holdNew = false; g.hold = null; }
+      g.coins += refund; syncBays(g); NAV.ready = false; snd('coin', 0.7);
+      toast('↩️ رجعنا الرفوف غير الموضوعة بس · +' + refund + ' ج، والموضوع زي ما هو', 3400); writeSave(); renderShop(); return;
+    }
+    if (a === 'pick') ui.pick = +p[1];
     else if (a === 'cancel') ui.pick = -1;
-    else if (a === 'put') { const s2 = +p[1], id = p[2], it = ITEMS[IDX[id]]; if (!it || !g.listed[id] || g.slots[s2] || slotOf(g, id) >= 0 || !g.bays[s2 >> 1] || BAY_TYPES[g.bays[s2 >> 1]].cat !== it.cat) return; g.slots[s2] = id; ui.pick = -1; snd('shelf', 0.6); }
-    else if (a === 'mv') { moveBay(+p[1], +p[2]); return; }
+    else if (a === 'put') { const s2 = +p[1], id = p[2], it = ITEMS[IDX[id]]; if (!it || !g.listed[id] || g.slots[s2] || slotOf(g, id) >= 0 || !bayPlaced(g, s2 >> 1) || BAY_TYPES[g.bays[s2 >> 1]].cat !== it.cat) return; g.slots[s2] = id; ui.pick = -1; snd('shelf', 0.6); }
     else if (a === 'rm') { const s2 = +p[1], it = slotItem(g, s2); if (!it) return; if (g.shelves[it.id].stock > 0) { g.store[it.id] = (g.store[it.id] || 0) + g.shelves[it.id].stock; g.shelves[it.id].stock = 0; } g.slots[s2] = null; snd('click', 0.5); }
     if (g.phase === 'dayEnd') writeSave();
     renderShop();
@@ -4095,15 +4198,13 @@ function startGame(root, opts) {
       left = night ? (lowN && !cartCount() && !g.orders.length ? '<span class="mm-warnline">⚠️ فيه أصناف قربت تخلص · اطلبها قبل اليوم الجاي</span>' : '') : '';
     } else if (ui.tab === 'order') {
       body = orderHTML();
-      const tot = cartTotal();
-      left = ui.sub === 'cat' ? '<span style="opacity:.85">المنتج الجديد بيتضاف مرة واحدة بس</span>' : '<span>الإجمالي <b>' + tot + ' ج</b> · معاك ' + g.coins + '</span>' +
-        '<button class="mm-btn2" data-act="place"' + (!tot || tot > g.coins ? ' disabled' : '') + ' style="' + (!tot || tot > g.coins ? 'opacity:.5' : 'background:#2a9d8f;border-color:#7ee0c0;font-weight:900') + '">اطلب 🚚 · توصل ' + (night ? 'أول اليوم' : 'بعد ' + etaNow() + ' ث') + '</button>' + (tot > g.coins ? '<span class="mm-warnline">فلوسك مش كفاية</span>' : '');
+      left = ui.sub === 'cat' ? '<span style="opacity:.85">المنتج الجديد بيتضاف مرة واحدة بس</span>' : cartBarHTML(night);
     } else if (ui.tab === 'price') {
       body = priceHTML();
       left = '<span style="opacity:.85">السعر العادي = الكل بيشتري · أغلى = ربح أكتر بس ناس هتمشي · أرخص = زباين أكتر وربح أقل</span>';
     } else if (ui.tab === 'fit') {
       body = fitHTML();
-      left = '<span>🪙 ' + g.coins + ' · الأماكن الفاضية بتتشترى هنا</span>';
+      left = '<span>🪙 ' + g.coins + ' · رفوف بلا عدد محدود' + (g.unplaced.length ? ' · مستنية الوضع ' + g.unplaced.length : '') + '</span>';
     } else if (ui.tab === 'stats') {
       body = statsHTML();
       left = '<span style="opacity:.85">أرقامك من أول يوم لحد النهاردة</span>';
@@ -4122,6 +4223,9 @@ function startGame(root, opts) {
     } else {
       body = '<div class="mm-ups">' + upgradeCards(ui.flash, ui.tab) + '</div>';
     }
+    if (night && runMode === 'story') body = (dayEndSave === true
+      ? '<div class="mm-autosave ok" id="mm-autosave">💾 اتحفظ تقدم اليوم ' + g.day + ' تلقائيًا في نفس المتصفح والموقع</div>'
+      : '<div class="mm-autosave bad" id="mm-autosave">⚠️ الحفظ التلقائي ما نجحش في المتصفح ده · التقدم لسه قدامك بس ما اتكتبش <button class="mm-btn2" data-act="retry-save">جرّب الحفظ تاني</button></div>') + body;
     if (['home', 'staff', 'up'].includes(ui.tab)) body = pendingHTML() + body;
     if (runMode === 'daily' && (ui.tab === 'staff' || ui.tab === 'up')) body = '<div class="mm-tip">📅 التحدي يوم واحد · دي للتصفح بس هنا عشان مفيش يوم جديد يوصل فيه الشراء</div>' + body;
     const app = APPS.find((a) => a.id === ui.tab);
@@ -4133,7 +4237,7 @@ function startGame(root, opts) {
       '<div class="mm-sp-foot"><div class="mm-foot-l">' + left + '</div>' +
       '<button class="mm-btn" data-act="' + (night ? 'next' : 'close') + '">' + (night ? '▶ اليوم ' + (g.day + 1) : '⏻ اقفل الإدارة') + '</button></div>';
     sp.classList.add('on');
-    const nb = sp.querySelector('.mm-sp-body'); if (nb) nb.scrollTop = sy;
+    const nb = sp.querySelector('.mm-sp-body'); if (nb) nb.scrollTop = sy; applyOrderFilter();
   }
   sp.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -4149,7 +4253,10 @@ function startGame(root, opts) {
     if (b.hasAttribute('data-list')) { const id = b.getAttribute('data-list'), it = ITEMS[IDX[id]]; if (it && !g.listed[id] && g.coins >= it.list) { g.coins -= it.list; g.listed[id] = 1; snd('coin', 0.8); toast(it.name + ' اتضاف للكتالوج · حطه على رف من 🏪 تجهيز المحل', 2600); if (g.phase === 'dayEnd') writeSave(); renderShop(); } return; }
     if (b.hasAttribute('data-pos')) { const m = b.getAttribute('data-pos'); const acc = g.pos.accept; const onN = CONFIG.pay.filter((x) => acc[x]).length; if (acc[m] && onN <= 1) { toast('لازم طريقة دفع واحدة شغّالة على الأقل', 1800); return; } acc[m] = !acc[m]; snd('click', 0.5); if (g.phase === 'dayEnd') writeSave(); renderShop(); return; }
     if (b.hasAttribute('data-short')) { const _p = shortagePlan(); g.cart = Object.assign({}, _p.plan); toast('🧾 السلة اتجهزت بـ ' + _p.total + ' ج · راجعها ودوس «اطلب» لو تمام', 3200); renderShop(); return; }
-    if (b.hasAttribute('data-o')) { const id = b.getAttribute('data-o'); g.cart[id] = clamp((g.cart[id] || 0) + d, 0, maxOrder(id)); renderShop(); return; }
+    if (b.hasAttribute('data-ofilter')) { ui.orderFilter = b.getAttribute('data-ofilter'); renderShop(); return; }
+    if (b.hasAttribute('data-o')) { const id = b.getAttribute('data-o'); g.cart[id] = cleanQty(cleanQty(g.cart[id]) + d); renderShop(); return; }
+    if (b.hasAttribute('data-oclear')) { g.cart[b.getAttribute('data-oclear')] = 0; renderShop(); return; }
+    if (b.hasAttribute('data-shelfstep')) { const k = b.getAttribute('data-shelfstep'); ui.shelfQty[k] = cleanQty(cleanQty(ui.shelfQty[k]) + d); renderShop(); return; }
     if (b.hasAttribute('data-p')) { const id = b.getAttribute('data-p'); g.prices[id] = clamp(priceOf(id) + d, 1, Math.round(refOf(id) * E.priceMaxMul)); if (g.tut && g.tut.step === 4) g.tut.priced = true; if (g.phase === 'dayEnd') writeSave(); renderShop(); return; }
     if (b.hasAttribute('data-hire')) {
       const hp = b.getAttribute('data-hire').split(':');
@@ -4158,9 +4265,25 @@ function startGame(root, opts) {
     }
     if (b.hasAttribute('data-up')) { const id = b.getAttribute('data-up'); if (buy(id)) { ui.flash = id; renderShop(id); } return; }
     const act = b.getAttribute('data-act');
-    if (act === 'place') { if (placeOrder()) renderShop(); }
+    if (act === 'place') { placeOrder(); renderShop(); }
+    else if (act === 'clear-cart') { g.cart = {}; renderShop(); }
+    else if (act === 'retry-save') { writeSave(); renderShop(); }
     else if (act === 'next') { nextDay(); }
     else if (act === 'close') { closeShop(); }
+  });
+  sp.addEventListener('input', (e) => {
+    const el = e.target;
+    if (el.id === 'mm-order-search') { ui.orderQ = el.value; applyOrderFilter(); return; }
+    if (el.hasAttribute && el.hasAttribute('data-oqty')) { g.cart[el.getAttribute('data-oqty')] = cleanQty(el.value); refreshCartBar(); return; }
+    if (el.hasAttribute && el.hasAttribute('data-shelfqty')) {
+      const k = el.getAttribute('data-shelfqty'), n = cleanQty(el.value); ui.shelfQty[k] = n;
+      const t = sp.querySelector('[data-shelftotal="' + k + '"]');
+      if (t) t.textContent = 'الإجمالي ' + n * BAY_TYPES[k].cost + ' ج' + (n * BAY_TYPES[k].cost > g.coins ? ' · فلوسك مش كفاية' : '');
+    }
+  });
+  sp.addEventListener('change', (e) => {
+    const el = e.target;
+    if (el.hasAttribute && (el.hasAttribute('data-oqty') || el.hasAttribute('data-shelfqty'))) el.value = cleanQty(el.value);
   });
   function openShop(mode, tab, station) {
     if (mode === 'day' && (station === 'pos')) { enterTill(); return; }
@@ -4234,7 +4357,9 @@ function startGame(root, opts) {
   }
   function totalUnits() { return unlocked().reduce((s, it) => s + unitsAll(it.id), 0); }
   function endDay(restored) {
-    g.phase = 'dayEnd'; g.costMul = 1; if (!restored) snd('dayend');
+    exitTill();
+    if (holdBay >= 0) { holdBay = -1; holdNew = false; g.hold = null; }   // قائمة الرفوف غير الموضوعة نفسها محفوظة
+    g.phase = 'dayEnd'; g.failing = false; g.costMul = 1; if (!restored) snd('dayend');
     if (!restored) {
       v2EndDay();
       if (g.courier) { Object.keys(g.courier.items).forEach((id) => { g.door[id] += g.courier.items[id]; }); g.courier = null; }
@@ -4244,24 +4369,12 @@ function startGame(root, opts) {
       if (runMode === 'daily') { dailyFinish(false); return; }
       { const gl = g.goal; if (gl && !gl.done) { if (gl.type === 'clean' && g.walkouts === 0 && g.served >= gl.target) payGoal(); else if (gl.type === 'profit' && g.net >= gl.target) payGoal(); } }
       if (totalUnits() === 0 && !g.orders.length && g.coins < 40) { g.coins = Math.max(g.coins, 0) + E.rescueCash; g.rescued = E.rescueCash; }
-      writeSave();
-    }
+      if (runMode === 'story' && g.coins > best && g.coins > 0) { best = g.coins; try { store.set(best); } catch (e) {} }
+      writeSave();   // بعد المصاريف والهدف والإنقاذ والغرامات والمعلقات وقائمة الرفوف، وقبل النتيجة
+    } else if (runMode === 'story') dayEndSave = true;   // النتيجة دي نفسها جاية من الحفظ
     hidePanel();
     renderDayEnd(null);
   }
-  function gameOver() {
-    if (runMode === 'daily') { dailyFinish(true); return; }
-    g.phase = 'gameOver'; snd('lose');
-    clearSave();
-    const rec = g.coins > best && g.coins > 0;
-    if (rec) { best = g.coins; try { store.set(best); } catch (e) {} }
-    closeShop();
-    setPanel('<h2>🔒 المحل اتقفل</h2><p>' + CONFIG.maxWalkouts + ' زباين مشيوا زعلانين · جمعت ' + g.coins + ' جنيه في ' + g.day + ' يوم</p>' +
-      (rec ? '<p>🏆 رقم قياسي جديد!</p>' : (best ? '<p>أعلى نتيجة: ' + best + ' جنيه</p>' : '')) +
-      '<button class="mm-btn" id="mm-again">العب تاني</button>');
-    const b = box.querySelector('#mm-again'); if (b) b.onclick = startRun;
-  }
-
   // ---------- الكاشير الفيزيائي: بلا أي نافذة حساب ----------
   const TILLCAM4 = { pos: [-5.5, 2.15, -14.55], yaw: 0, pitch: -0.30 };
   function enterTill() {
@@ -4518,7 +4631,7 @@ function startGame(root, opts) {
     return r;
   }
   function bayBlock(x, z) {
-    for (let b = 0; b < NB; b++) { if (!g.bays[b] || g.hold === b) continue; if (inRect(x, z, bayX(b), bayZ(b), BAY_HW + PR, BAY_HD + PR, bayA(b))) return true; }
+    for (let b = 0; b < NB; b++) { if (!bayPlaced(g, b) || g.hold === b) continue; if (inRect(x, z, bayX(b), bayZ(b), BAY_HW + PR, BAY_HD + PR, bayA(b))) return true; }
     return false;
   }
   function syncRoom() { LX0 = X0; CURG = g; FRIDGE.x = LX0 + 0.25; FRIDGE.fix[0] = LX0 + 1.0; syncBays(g); }
@@ -4573,7 +4686,7 @@ function startGame(root, opts) {
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) blk[j * NAV.nx + i] = 1;
     };
     for (let b = 0; b < NB; b++) {
-      if (!g.bays[b] || g.hold === b) continue;
+      if (!bayPlaced(g, b) || g.hold === b) continue;
       const cx = bayX(b), cz = bayZ(b);
       for (let j = 0; j < NAV.nz; j++) for (let i = 0; i < NAV.nx; i++) { const x = NAV.x0 + i * c, z = NAV.z0 + j * c; if (Math.abs(x - cx) < 1.4 && Math.abs(z - cz) < 1.4 && inRect(x, z, cx, cz, BAY_HW + 0.16, BAY_HD + 0.16, bayA(b))) blk[j * NAV.nx + i] = 1; }
     }
@@ -4595,7 +4708,7 @@ function startGame(root, opts) {
     }
     return null;
   }
-  const navSig = () => stageOf(g) + '|' + lvl(g,'island') + lvl(g,'till2') + lvl(g,'carts') + '|' + g.hold + '|' + g.bays.map((x, i) => x ? bayX(i).toFixed(2) + ',' + bayZ(i).toFixed(2) + ',' + bayA(i).toFixed(2) : '').join(';');
+  const navSig = () => stageOf(g) + '|' + lvl(g,'island') + lvl(g,'till2') + lvl(g,'carts') + '|' + g.hold + '|' + g.bays.map((x, i) => bayPlaced(g, i) ? bayX(i).toFixed(2) + ',' + bayZ(i).toFixed(2) + ',' + bayA(i).toFixed(2) : '').join(';');
   function navPath(sx, sz, tx, tz) {
     if (tz >= Z0) { const R = stageRect(g); tx = clamp(tx, X0 + 0.7, R.x1 - 0.55); tz = clamp(tz, Z0 + 0.7, R.z1 - 0.55); }   // مفيش مسار احتياطي يعدّي فاصل
     const sg = navSig();
@@ -4818,9 +4931,19 @@ function startGame(root, opts) {
     if (a.state === 'atCounter' && g.till.cust === a) resetTill();
     if (g.c2.cust === a) g.c2.cust = null;
     a.state = 'leave'; a.happy = false; a.mood = 'angry'; a.basket = [];
-    g.missed++; g.walkouts++; v2Review((a.state === 'leave' && g.stockouts) ? -0.08 : -0.10, g.shelves[a.itemId] && g.shelves[a.itemId].stock <= 0 ? 'البضاعة خلصت والزبون مشي' : 'الانتظار كان طويل');
+    g.missed++; g.walkouts++; if (runMode !== 'sandbox') v2Review((a.state === 'leave' && g.stockouts) ? -0.08 : -0.10, g.shelves[a.itemId] && g.shelves[a.itemId].stock <= 0 ? 'البضاعة خلصت والزبون مشي' : 'الانتظار كان طويل');
     addFloat(a.x, 1.8, a.z, 'زعلان', '#ff9a86'); snd('angry');
-    if (g.walkouts >= CONFIG.maxWalkouts) g.failing = true;   // المحل مش بيقفل طول فيه زباين جوه
+    g.failing = false;
+    if (runMode !== 'sandbox' && g.walkouts % CONFIG.walkoutGroup === 0) {
+      const group = g.walkouts / CONFIG.walkoutGroup;
+      if ((g.walkoutFineGroups || 0) < group) {
+        g.walkoutFineGroups = group; g.walkoutFines = (g.walkoutFines || 0) + CONFIG.walkoutFine;
+        g.coins -= CONFIG.walkoutFine; g.extra += CONFIG.walkoutFine;   // كاملة حتى لو الخزنة بقت سالبة؛ مفيش قيد عام يمنع السالب
+        snd('lose', 0.75);
+        toast('😡 ' + g.walkouts + ' زباين زعلانين النهاردة · اتخصم ' + CONFIG.walkoutFine + ' ج عن المجموعة دي · المحل مكمل ومفيش إعادة', 4600);
+        if (runMode === 'story') writeSave();   // إعادة التحميل ما تكررش الغرامة
+      }
+    }
   }
   function pickPay(c) {
     const acc = CONFIG.pay.filter((m) => g.pos.accept[m]);
@@ -5019,7 +5142,7 @@ function startGame(root, opts) {
       o.t -= dt;
       if (o.t > 0) { walkPath(o, dt, 2.6); if (!o.path.length) o.yaw += angd(Math.PI, o.yaw) * Math.min(1, dt * 6); return; }
       let bi = -1, bn = 0;
-      for (let i = 0; i < NS; i++) { const sit = slotItem(g, i); if (!sit) continue; const id = sit.id; if ((g.door[id] || 0) > 0 && (g.store[id] || 0) + carton <= storeCap(g) && (g.door[id] > bn)) { bn = g.door[id]; bi = i; } }
+      for (let i = 0; i < NS; i++) { const sit = slotItem(g, i); if (!sit) continue; const id = sit.id; if ((g.door[id] || 0) > 0 && (g.door[id] > bn)) { bn = g.door[id]; bi = i; } }
       if (bi < 0) { o.t = 1.4; return; }
       o.id = slotItem(g, bi).id; o.path = (o.x < LX0 ? ROUTE_IN() : []).concat([[doorP(g, bi)[0] + 1.15, doorP(g, bi)[1]]]); o.st = 'toSrc'; return;
     }
@@ -5034,10 +5157,8 @@ function startGame(root, opts) {
     if (o.st === 'toStore') { if (walkPath(o, dt, 3.6)) { o.st = 'put'; o.t = 0.6; o.yaw = Math.PI; } return; }
     if (o.st === 'put') {
       o.t -= dt; if (o.t > 0) return;
-      const room = Math.max(0, storeCap(g) - (g.store[o.id] || 0));
-      const put = Math.min(o.qty, room);
-      g.store[o.id] = (g.store[o.id] || 0) + put;
-      if (o.qty - put > 0) g.door[o.id] = (g.door[o.id] || 0) + (o.qty - put);
+      const put = o.qty;
+      g.store[o.id] = (g.store[o.id] || 0) + put;   // مخزون بلا سقف كمية
       addFloat(OPUT()[0], 2.0, OPUT()[1], '+' + put + ' 📦', '#8be28b'); snd('shelf', 0.45);
       o.qty = 0; o.st = 'idle'; o.t = 0.7; o.path = [];
     }
@@ -5101,7 +5222,7 @@ function startGame(root, opts) {
   }
   function evTick(dt) {
     const P = g.evPlan;
-    if (P && !P.fired && g.timeLeft <= P.at && !g.closing && !g.failing) { P.fired = true; startEvent(P.type); }
+    if (P && !P.fired && g.timeLeft <= P.at && !g.closing) { P.fired = true; startEvent(P.type); }
     const ev = g.ev; if (!ev || ev.done) return;
     if (ev.type === 'promo') { ev.left -= dt; if (ev.left <= 0) { ev.done = true; toast('انتهى يوم العروض', 2400); } }
     if (ev.type === 'fridge') {
@@ -5142,7 +5263,7 @@ function startGame(root, opts) {
   // ---------- تحديث ----------
   let playerAtTill = false, nearPC = false, nearPOS = false, nearMgmt = false, stuckT = 0, lastPosSig = '';
   let aim = null;   // هدف التصويب الحالي (شيل/حط)
-  function update(dt, posOnly) {
+  function update(dt) {
     syncRoom();
     stepDoors(dt, g, actors, player);
     clock += dt;
@@ -5206,14 +5327,14 @@ function startGame(root, opts) {
       else { cleanJob.t += dt; if (Math.floor(cleanJob.t * 3) !== Math.floor((cleanJob.t - dt) * 3)) snd('shelf', 0.35); if (cleanJob.t >= 1.3) { cleanJob = null; v2Clean(d); } }
     }
     for (let i = floats.length - 1; i >= 0; i--) { floats[i].t += dt; if (floats[i].t > 1.1) floats.splice(i, 1); }
-    if (!posOnly) v2Tick(dt);
+    v2Tick(dt);
 
-    if (g.phase === 'playing' && !posOnly) {   // POS مفتوح: الوقت والزباين الجداد واقفين، لكن الطابور والخروج بيتحركوا
+    if (g.phase === 'playing') {   // الكاشير الفيزيائي مش بيوقف العالم: نفس التحديث الواحد للوقت والزباين والعمال والطلبيات
       const frozen = g.tut && g.tut.step < 5;
       if (!frozen) { g.timeLeft -= dt; g.spawnIn -= dt; } else g.spawnIn = 1.0;
       player.cool -= dt; tutTick(); checkGoal(); achTick();
       { const _cr = customerRate();
-        if (g.shopOpen && g.spawnIn <= 0 && !g.closing && !g.failing && actors.filter((a) => a.state !== 'leave').length < Math.min(17, _cr.max + (lvl(g, 'till2') && g.staff.cashier ? 1 : 0) + (g.ev && g.ev.type === 'promo' && !g.ev.done ? 1 : 0))) {
+        if (g.shopOpen && g.spawnIn <= 0 && !g.closing && actors.filter((a) => a.state !== 'leave').length < Math.min(17, _cr.max + (lvl(g, 'till2') && g.staff.cashier ? 1 : 0) + (g.ev && g.ev.type === 'promo' && !g.ev.done ? 1 : 0))) {
           newCustomer();
           g.spawnIn = CONFIG.spawnEverySeconds(g.day) * Math.max(0.78, 1 - CONFIG.crowdPerLevel * levelsTotal(g)) / _cr.rate * (lvl(g, 'island') ? CONFIG.islandCrowd : 1) * (g.staff.door ? guardCrowdV() : 1) * (g.ev && g.ev.type === 'promo' && !g.ev.done ? CONFIG.events.promoMul : 1) * v2SpawnMul();
         } }
@@ -5232,7 +5353,7 @@ function startGame(root, opts) {
       if (g.courier) updateCourier(dt);
       if (runMode === 'sandbox') sbTick();
       else if (g.timeLeft <= 0) { g.timeLeft = 0; g.closing = true; }
-      if ((g.closing || g.failing) && !actors.length) { if (g.failing) gameOver(); else endDay(); }
+      if (g.closing && !actors.length) endDay();
     }
 
     const qc = actors.filter((a) => a.state === 'toQueue' || a.state === 'queue' || a.state === 'atCounter' || a.state === 'atCounter2');
@@ -5305,7 +5426,7 @@ function startGame(root, opts) {
       if (a.state === 'toShelf' || a.state === 'shelfWait') {
         if (!a.route.length) {
           a.state = 'shelfWait';
-          if (g.phase === 'playing' && !posOnly) {
+          if (g.phase === 'playing') {
             if (g.shelves[a.itemId].stock > 0) {
               a.lookT += dt;
               if (a.lookT >= E.decideSeconds) {
@@ -5320,7 +5441,8 @@ function startGame(root, opts) {
           }
         }
       } else if (a.state === 'queue' || a.state === 'atCounter') {
-        if (g.phase === 'playing' && !posOnly) {
+        // الحماية الوحيدة: اللي بيتحاسب فعليًا على كاشير اللاعب أثناء وقوفه عليه
+        if (g.phase === 'playing' && !(tillMode && a.state === 'atCounter' && g.till.cust === a)) {
           a.patience -= (100 / CONFIG.queuePatienceSeconds(g.day)) * dt * a.pk * (g.staff.door ? guardCalmV() : 1);
           a.mood = a.patience < 32 ? 'angry' : a.patience < 62 ? 'ok' : 'happy';
           if (a.patience <= 0) giveUp(a);
@@ -5885,27 +6007,35 @@ function startGame(root, opts) {
     const R = [q.x, q.z, BAY_HW, BAY_HD, q.a], cs = rectCorners(q.x, q.z, BAY_HW, BAY_HD, q.a);
     if (cs.some((c) => c[0] > openX1(g) - 0.10 || c[1] > openZ1(g) - 0.10)) return 'الجزء ده لسه مقفول · وسّع المحل من الإدارة الأول';
     if (cs.some((c) => c[0] < LX0 + 0.10 || c[0] > X1 - 0.10 || c[1] < Z0 + 0.10 || c[1] > Z1 - 0.10)) return 'الرف داخل في حيطة';
-    for (let i = 0; i < NB; i++) { if (i === b || !g.bays[i]) continue; if (rectHit(R, [bayX(i), bayZ(i), BAY_HW + 0.03, BAY_HD + 0.03, bayA(i)])) return 'المكان ده واخده رف تاني'; }
+    for (let i = 0; i < NB; i++) { if (i === b || !bayPlaced(g, i)) continue; if (rectHit(R, [bayX(i), bayZ(i), BAY_HW + 0.03, BAY_HD + 0.03, bayA(i)])) return 'المكان ده واخده رف تاني'; }
     for (const f of fixedRects()) if (rectHit(R, f)) return 'الرف داخل في ' + f[5];
     const corridors = [[0, Z0 + 1.8, 1.35, 1.9, 0, 'باب المحل'], [LX0 + 1.05, ENTRY_Z, 1.15, 1.05, 0, 'باب المخزن'], [SERVICE_SPOT[0], -8.7, 0.72, 3.3, 0, 'طابور الكاشير'], [MGMT_SPOT[0], MGMT_SPOT[1], 0.75, 0.65, 0, 'وقفة الإدارة'], [TILL_SPOT[0], TILL_SPOT[1], 0.75, 0.6, 0, 'وقفة الكاشير']];
     for (const f of corridors) if (rectHit(R, f)) return 'كده هتسد ' + f[5];
     const c = Math.cos(q.a), sn = Math.sin(q.a), fx = q.x + 1.35 * sn, fz = q.z + 1.35 * c;
     if (fx < LX0 + 0.35 || fx > openX1(g) - 0.35 || fz < Z0 + 0.35 || fz > openZ1(g) - 0.35) return 'وش الرف لازق في حيطة · الزبون مش هيوصله';
-    for (let i = 0; i < NB; i++) { if (i === b || !g.bays[i]) continue; if (inRect(fx, fz, bayX(i), bayZ(i), BAY_HW + 0.2, BAY_HD + 0.2, bayA(i))) return 'وش الرف مسدود برف تاني'; }
+    for (let i = 0; i < NB; i++) { if (i === b || !bayPlaced(g, i)) continue; if (inRect(fx, fz, bayX(i), bayZ(i), BAY_HW + 0.2, BAY_HD + 0.2, bayA(i))) return 'وش الرف مسدود برف تاني'; }
     for (const f of fixedRects()) if (inRect(fx, fz, f[0], f[1], f[2] + 0.15, f[3] + 0.15, f[4])) return 'وش الرف مسدود بـ' + f[5];
     return '';
   }
   function holdSpotFree() { return holdBay >= 0 && !poseProblem(holdBay, holdPose()); }
+  function startShelfQueue() {
+    syncBays(g);
+    if (g.phase !== 'playing' || holdBay >= 0 || player.carry || !g.unplaced.length) return false;
+    return grabShelf(g.unplaced[0], true);
+  }
   function grabShelf(b, isNew) {
     if (b < 0 || !g.bays[b] || player.carry || holdBay >= 0) return false;
     holdBay = b; holdNew = !!isNew; holdOld = Object.assign({}, g.bplace[b]); holdX0 = bayX(b);
     holdA = isNew ? player.yaw + Math.PI : bayA(b); g.hold = b; player.cool = 0.3; NAV.ready = false;
-    toast((isNew ? '🪵 ' + BAY_TYPES[g.bays[b]].name + ' جديد · ' : '✋ شيلت الرف · ') + 'امشي لأي مكان، لفّه بزر ⟳ أو R، وحطه بـ E', 3600); snd('pick'); return true;
+    toast((isNew ? '🪵 ' + BAY_TYPES[g.bays[b]].name + ' جديد · متبقي في القائمة ' + g.unplaced.length + ' · ' : '✋ شيلت الرف · ') + 'امشي لأي مكان، لفّه بزر ⟳ أو R، وحطه بـ E', 3600); snd('pick'); return true;
   }
   function rotateShelf(d) { if (holdBay < 0) return; holdA += (d || 1) * Math.PI / 12; snd('click', 0.5); }
   function cancelShelf() {
     if (holdBay < 0) return;
-    if (holdNew) { toast('الرف الجديد لازم يتحط في مكان الأول', 2200); return; }
+    if (holdNew) {
+      holdBay = -1; holdNew = false; g.hold = null; g.placementPaused = true; NAV.ready = false; snd('click', 0.5);
+      toast('⏸ وقفت وضع الرفوف · ' + g.unplaced.length + ' رف مدفوع ومحفوظ، كمّلهم من 🏪 تجهيز المحل من غير دفع تاني', 3800); writeSave(); return;
+    }
     g.bplace[holdBay] = holdOld; syncBays(g); holdBay = -1; g.hold = null; NAV.ready = false; snd('click', 0.5);
   }
   function rerouteActors() {
@@ -5919,9 +6049,13 @@ function startGame(root, opts) {
     if (holdBay < 0) return false;
     const q = holdPose(), bad = poseProblem(holdBay, q);
     if (bad) { toast('🚫 ' + bad, 2400); snd('angry', 0.35); return false; }
-    const b = holdBay; g.bplace[b] = { x: +q.x.toFixed(3), z: +q.z.toFixed(3), a: +q.a.toFixed(4) }; syncBays(g);
+    const b = holdBay, wasNew = holdNew; g.bplace[b] = { x: +q.x.toFixed(3), z: +q.z.toFixed(3), a: +q.a.toFixed(4) };
+    if (wasNew) g.unplaced = g.unplaced.filter((x) => x !== b);
+    syncBays(g);
     holdBay = -1; holdNew = false; g.hold = null; rerouteActors(); snd('putbox');
-    addFloat(q.x, 2.2, q.z, 'الرف اتحط هنا ✓', '#8be28b'); writeSave(); return true;
+    addFloat(q.x, 2.2, q.z, 'الرف اتحط هنا ✓', '#8be28b'); writeSave();
+    if (wasNew && !g.placementPaused) startShelfQueue();   // اللي بعده في إيدك من غير إدارة
+    return true;
   }
   function drawHoldGhost() {
     const q = holdPose(), bad = poseProblem(holdBay, q), col = bad ? '#e5383b' : '#3ddc84';
@@ -5956,7 +6090,7 @@ function startGame(root, opts) {
         if ((g.door[it.id] || 0) > 0) { const q = doorP(g, i); cons(q[0], 0.42, q[1], { kind: 'pick', pri: 3, id: it.id, src: g.door, x: q[0], z: q[1], by: 0.35 }, 1.9); }
         if ((g.store[it.id] || 0) > 0) { const q = pileP(g, i); cons(q[0], 0.7, q[1], { kind: 'pick', pri: 3, id: it.id, src: g.store, x: q[0], z: q[1], by: 0.5 }, 2.0); }
       }
-      for (let b = 0; b < NB; b++) { if (!g.bays[b]) continue; const cp = bayP(b, 0, 0.55); cons(cp[0], 1.0, cp[1], { kind: 'grab', pri: 2, bay: b, x: cp[0], z: cp[1], by: 0.95 }, 2.3); }
+      for (let b = 0; b < NB; b++) { if (!bayPlaced(g, b)) continue; const cp = bayP(b, 0, 0.55); cons(cp[0], 1.0, cp[1], { kind: 'grab', pri: 2, bay: b, x: cp[0], z: cp[1], by: 0.95 }, 2.3); }
     } else {
       const id = player.carry, si = slotOf(g, id);
       if (si >= 0 && g.shelves[id].stock < capOf(g)) { const cp = bayP(si >> 1, ((si & 1) ? 0.3 : -0.3), 0.95); cons(cp[0], 0.75, cp[1], { kind: 'place', pri: 6, minCos: 0.35, id: id, x: cp[0], z: cp[1], by: 0.7 }, 2.0); }
@@ -6137,7 +6271,7 @@ function startGame(root, opts) {
   function updateHud() {
     $('mm-coins').textContent = runMode === 'sandbox' ? '🪙 ∞' : '🪙 ' + g.coins;
     { const v = ensureV2(g); $('mm-day').textContent = (runMode === 'sandbox' ? '🧪 تجربة' : runMode === 'daily' ? '📅 التحدي' : 'اليوم ' + g.day) + ' · ⭐' + v.rep.toFixed(1) + ' ' + V2_WEATHER[v.weather].ico; }
-    $('mm-angry').textContent = runMode === 'sandbox' ? '😡 ' + sbAngry + ' · حر' : '😡 ' + Math.min(g.walkouts, CONFIG.maxWalkouts) + '/' + CONFIG.maxWalkouts;
+    $('mm-angry').textContent = runMode === 'sandbox' ? '😡 ' + sbAngry + ' · حر بلا غرامة' : '😡 ' + g.walkouts + ' · ' + (g.walkouts % CONFIG.walkoutGroup) + '/' + CONFIG.walkoutGroup + ' للخصم';
     updateClock();
     {
       nearPOS = g.phase === 'playing' && Math.hypot(player.x - TILL_SPOT[0], player.z - TILL_SPOT[1]) < 1.25; nearMgmt = g.phase === 'playing' && Math.hypot(player.x - MGMT_SPOT[0], player.z - MGMT_SPOT[1]) < 1.25; nearPC = nearMgmt; g.nearPC = nearPC;
@@ -6150,10 +6284,11 @@ function startGame(root, opts) {
     }
     {
       const showA = g.phase === 'playing' && !ui.open && !paused && (!!aim || holdBay >= 0);
-      const labA = !showA ? '' : aim && aim.kind === 'sign' ? (g.shopOpen ? '🔴 اقلب اليافطة: مغلق (E)' : '🟢 اقلب اليافطة: مفتوح (E)') : aim && aim.kind === 'broom' ? (g.broomHeld ? '🧹 رجّع المقشة (E)' : '🧹 خد المقشة (E)') : aim && aim.kind === 'maint' ? '🔧 صلّح بـ ' + MAINT_COST[aim.what] + ' ج (E)' : aim && aim.kind === 'v2clean' ? (cleanJob ? '🧹 بيكنس…' : g.broomHeld ? '🧹 اكنس (E)' : '🧹 هات المقشة الأول') : aim && aim.kind === 'v2collect' ? '🛵 اجمع ' + ITEMS[IDX[aim.id]].name + ' للطلب' : aim && aim.kind === 'v2deliver' ? '🛵 سلّم الطلب للمندوب' : holdBay >= 0 ? (holdSpotFree() ? '✋ حط الرف هنا (E)' : '🚫 ' + poseProblem(holdBay, holdPose())) : aim.kind === 'grab' ? '✋ شيل الرف ' + BAY_TYPES[g.bays[aim.bay]].name : (aim.kind === 'door' ? (DS[aim.door].want ? '🚪 اقفل الباب' : '🚪 افتح الباب') : aim.kind === 'pick' ? '📦 شيل كرتونة ' + ITEMS[IDX[aim.id]].name : aim.kind === 'place' ? '🛒 حطها على رف ' + ITEMS[IDX[aim.id]].name : '📥 رجّعها للمخزن');
+      const labA = !showA ? '' : aim && aim.kind === 'sign' ? (g.shopOpen ? '🔴 اقلب اليافطة: مغلق (E)' : '🟢 اقلب اليافطة: مفتوح (E)') : aim && aim.kind === 'broom' ? (g.broomHeld ? '🧹 رجّع المقشة (E)' : '🧹 خد المقشة (E)') : aim && aim.kind === 'maint' ? '🔧 صلّح بـ ' + MAINT_COST[aim.what] + ' ج (E)' : aim && aim.kind === 'v2clean' ? (cleanJob ? '🧹 بيكنس…' : g.broomHeld ? '🧹 اكنس (E)' : '🧹 هات المقشة الأول') : aim && aim.kind === 'v2collect' ? '🛵 اجمع ' + ITEMS[IDX[aim.id]].name + ' للطلب' : aim && aim.kind === 'v2deliver' ? '🛵 سلّم الطلب للمندوب' : holdBay >= 0 ? (holdSpotFree() ? '✋ حط الرف هنا (E)' + (holdNew && g.unplaced.length ? ' · متبقي ' + g.unplaced.length : '') : '🚫 ' + poseProblem(holdBay, holdPose())) : aim.kind === 'grab' ? '✋ شيل الرف ' + BAY_TYPES[g.bays[aim.bay]].name : (aim.kind === 'door' ? (DS[aim.door].want ? '🚪 اقفل الباب' : '🚪 افتح الباب') : aim.kind === 'pick' ? '📦 شيل كرتونة ' + ITEMS[IDX[aim.id]].name : aim.kind === 'place' ? '🛒 حطها على رف ' + ITEMS[IDX[aim.id]].name : '📥 رجّعها للمخزن');
       if (abtn.dataset.l !== labA) { abtn.dataset.l = labA; abtn.innerHTML = labA; abtn.style.display = showA ? 'block' : 'none'; }
       $('mm-rotb').style.display = holdBay >= 0 && g.phase === 'playing' && !ui.open ? 'block' : 'none';
-      $('mm-canb').style.display = holdBay >= 0 && !holdNew && g.phase === 'playing' && !ui.open ? 'block' : 'none';
+      $('mm-canb').style.display = holdBay >= 0 && g.phase === 'playing' && !ui.open ? 'block' : 'none';
+      $('mm-canb').textContent = holdNew ? '⏸ وقّف الوضع' : '↩ رجّعه';
     }
     {
       const T2 = g.till, ps = [T2.state, T2.cust ? T2.cust.qid : 0, T2.scanI, (T2.units || []).length, T2.total, T2.want, T2.method, T2.tender, T2.change, T2.given, T2.err > 0 ? 1 : 0, T2.state === 'paying' ? Math.floor(T2.t * 10) : 0, actors.filter((a) => a.state === 'queue' || a.state === 'toQueue').length, g.served].join('|');
@@ -6162,8 +6297,7 @@ function startGame(root, opts) {
     let hint = '';
     if (g.phase === 'playing') {
       const T = g.till;
-      if (g.failing) hint = '😡 المحل هيقفل بعد آخر زبون · خدمهم كويس';
-      else if (g.closing) hint = '🔒 قفلنا الساعة ٩ · خلّص آخر الزباين الأول';
+      if (g.closing) hint = '🔒 قفلنا الساعة ٩ · خلّص آخر الزباين الأول';
       else if (!g.shopOpen && holdBay < 0 && !player.carry) hint = '🔴 المحل مغلق · رص ورتّب براحتك، وبعدين اقلب يافطة «مفتوح» عند الباب (E)';
       else if (actors.some((a) => a.state === 'flee')) hint = '🚨 حرامي هارب بالبضاعة · اجري وراه وقرّب منه!';
       else if (g.ev && g.ev.type === 'fridge' && !g.ev.done) hint = g.ev.fixing ? '🔧 بتصلّح التلاجة… ' + Math.round(100 * g.ev.fix / CONFIG.events.fridgeFix) + '%' : '🧊 التلاجة عطلانة · روح جنبها (الحيطة الشمال ورا) وقف ٣ ثواني';
@@ -6174,7 +6308,7 @@ function startGame(root, opts) {
       else if (ensureV2(g).online.some((o) => o.st === 'active')) hint = '🛵 اجمع أصناف الطلب من الرفوف المعلّمة بالأزرق';
       else if (ensureV2(g).online.some((o) => o.st === 'pending')) hint = '🛵 فيه طلب أونلاين مستني في كمبيوتر الإدارة';
       else if (actors.some((a) => a.state === 'queue' || a.state === 'atCounter') && !playerAtTill) hint = 'فيه زبون مستني على الكاشير';
-      else if (holdBay >= 0) hint = 'شايل رف · امشي للمكان الجديد وبعدين دوس «حط الرف هنا»';
+      else if (holdBay >= 0) hint = holdNew ? 'شايل رف جديد · متبقي في قائمة الوضع ' + g.unplaced.length + ' · اللي بعده ييجي تلقائيًا' : 'شايل رف · امشي للمكان الجديد وبعدين دوس «حط الرف هنا»';
       else if (player.carry) hint = 'شايل كرتونة ' + ITEMS[IDX[player.carry]].name + ' (' + player.carryQty + ') · وديها لرفها';
       else if (unlocked().some((it) => g.shelves[it.id].stock === 0 && (g.store[it.id] > 0 || g.door[it.id] > 0))) hint = 'فيه رف فضي · هات كرتونته من المخزن أو الباب';
       else if (unlocked().some((it) => g.shelves[it.id].stock === 0)) hint = 'رف فضي ومفيش بضاعة · روح لمكتب الإدارة 🛠️ واطلب من المورد 🚚';
@@ -6222,8 +6356,7 @@ function startGame(root, opts) {
   function advance(dt) {
     if (pointerLocked() && !freeRoam()) releasePointerLock();   // شبكة أمان لأي انتقال حالة
     if (paused) return;
-    if (tillMode && g && g.phase === 'playing') update(dt, true);   // تجميد وقت/صبر الكاشير السابق محفوظ
-    else if (!(ui.open && ui.mode === 'day')) update(dt);
+    if (!(ui.open && ui.mode === 'day')) update(dt);   // tillMode داخل التحديث الكامل مرة واحدة؛ الإدارة النهارية بس بسلوكها الحالي
     else if (g && g.phase === 'playing') updateTill(dt);
   }
   function frame(now) {
@@ -6265,7 +6398,7 @@ function startGame(root, opts) {
     v2: function () { return ensureV2(g); }, v2MakeOnline: v2MakeOnline, v2OnlineAction: v2OnlineAction, v2Collect: v2Collect, v2Deliver: v2Deliver, v2AddDirt: v2AddDirt, v2Clean: v2Clean, v2SpawnMul: v2SpawnMul, v2DemandWeight: v2DemandWeight, v2StyleAction: v2StyleAction, v2EndDay: v2EndDay, v2SetupDay: function () { return v2SetupDay(g); }, v2Review: v2Review, v2Street: function () { return { cars: v2Cars, walkers: v2Walkers }; }, nextDay: nextDay, continueRun: continueRun, doAction: doAction, toggleSign: toggleSign, holdPose: holdPose, poseProblem: poseProblem, rotateShelf: rotateShelf, grabShelf: grabShelf, dropShelf: dropShelf, fitAction: fitAction, walkable: walkable, pileP: (i) => pileP(g, i), doorP: (i) => doorP(g, i), bayP: bayP, navPath: navPath, waitPt: waitPt, slotOf: (id) => slotOf(g, id), cancelShelf: cancelShelf, hold: () => holdBay, loadSave: loadSave, writeSave: writeSave, renderShop: renderShop,
     round4: {
       stages: () => STAGES.map((q, i) => ({ stage: i, x0: X0, z0: Z0, x1: q.x1, z1: q.z1, area: +((q.x1 - X0) * (q.z1 - Z0)).toFixed(1) })),
-      rect: () => stageRect(g), storage: () => Object.assign({}, storRect(g), { cap: storeCap(g), listed: listedCount(g), piles: Array.from({ length: NS }, (_, i) => slotItem(g, i) ? pileP(g, i) : null).filter(Boolean) }),
+      rect: () => stageRect(g), storage: () => Object.assign({}, storRect(g), { unlimitedGoods: true, listed: listedCount(g), piles: Array.from({ length: NS }, (_, i) => slotItem(g, i) ? pileP(g, i) : null).filter(Boolean) }),
       tillMode: () => tillMode, tillMix: () => tillMix, enterTill: enterTill, exitTill: exitTill, projected: tillProjected,
       lastHit: () => lastTillHit, hit: tillHit, click: tillClick, buttons: () => posButtons(g), layout: () => tillUnitLayout(g),
       rate: customerRate, staff: () => ({ cap: staffCap(), count: staffCount(), staff: g.staff }),
@@ -6275,6 +6408,7 @@ function startGame(root, opts) {
       localPt: (x, y) => localPt({ clientX: x, clientY: y }),
     },
     controls: { keys: () => Object.assign({}, keys), vel: () => Object.assign({}, vel), locked: pointerLocked, freeRoam: freeRoam, capture: capturePointer, release: releasePointerLock, hint: () => mouseHintEl.style.display, input: inputVec, pend: () => Object.assign({}, pend) },
+    dynamic: () => ({ NB: NB, NS: NS, bays: g.bays.length, placed: g.bays.filter((t,i)=>bayPlaced(g,i)).length, unplaced: g.unplaced.slice(), placementPaused: !!g.placementPaused, dayEndSave: dayEndSave }), buyShelves: buyShelves, startShelfQueue: startShelfQueue, cleanQty: cleanQty, cartTotal: cartTotal, cartCount: cartCount, giveUp: giveUp,
     pending: () => pendingList().map((e) => Object.assign({}, e)), queueStaff: queueStaff, projectedStaff: projectedStaffLevels, projectedUpgrade: projectedUpgradeLevel, wagesProjected: wagesProjected,
     glr: GLR, DS: DS, toggleDoor: toggleDoor, aimf2: function () { return aim; }, dbg: function () { return { f: faces.length, bg: bgFaces.length, t: texts.length, W: W, H: H, focal: Math.round(cam.focal), px: Math.round(cam.px), py: Math.round(cam.py), phase: g.phase }; },
   };
@@ -6296,7 +6430,7 @@ function startGame(root, opts) {
 
 const LS='market-mania-3d-best';
 const SK='market-mania-3d-save';
-startGame(document.getElementById('app'),{save:{load:function(){try{const r=localStorage.getItem(SK);return r?JSON.parse(r):null}catch(e){return null}},save:function(o){try{localStorage.setItem(SK,JSON.stringify(o))}catch(e){}},clear:function(){try{localStorage.removeItem(SK)}catch(e){}}},storage:{get:function(){try{return +localStorage.getItem(LS)||0}catch(e){return 0}},set:function(v){try{localStorage.setItem(LS,String(v))}catch(e){}}}});
+startGame(document.getElementById('app'),{save:{load:function(){try{const r=localStorage.getItem(SK);return r?JSON.parse(r):null}catch(e){return null}},save:function(o){try{localStorage.setItem(SK,JSON.stringify(o));return true}catch(e){return false}},clear:function(){try{localStorage.removeItem(SK)}catch(e){}}},storage:{get:function(){try{return +localStorage.getItem(LS)||0}catch(e){return 0}},set:function(v){try{localStorage.setItem(LS,String(v))}catch(e){}}}});
 </script><script>
 // PWA only: offline cache. Guarded so file:// or odd hosts never error.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {

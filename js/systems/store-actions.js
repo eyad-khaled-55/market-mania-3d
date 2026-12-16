@@ -38,7 +38,7 @@ function doAction() {
       if (!mmRuntime.cleanJob) mmRuntime.cleanJob = { id: mmRuntime.aim.dirt, t: 0 };
       return;
     }
-    if (mmRuntime.aim.kind === 'v2collect') { const o = ensureV2(mmRuntime.g).online.find((x) => x.id === mmRuntime.aim.order); if (o) v2Collect(o, o.lines.find((l) => l.id === mmRuntime.aim.id)); return; }
+    if (mmRuntime.aim.kind === 'v2collect') { const o = ensureV2(mmRuntime.g).online.find((x) => x.id === mmRuntime.aim.order); if (o) v2Collect(o, o.lines.find((l) => l.id === mmRuntime.aim.id), mmRuntime.aim.sec); return; }
     if (mmRuntime.aim.kind === 'v2deliver') { v2Deliver(ensureV2(mmRuntime.g).online.find((x) => x.id === mmRuntime.aim.order)); return; }
     const id = mmRuntime.aim.id;
     if (mmRuntime.aim.kind === 'pick') {
@@ -49,15 +49,26 @@ function doAction() {
         addFloat(mmRuntime.player.x, 1.8, mmRuntime.player.z, 'كرتونة ' + mmRuntime.ITEMS[mmRuntime.IDX[id]].name, '#fff'); snd('pick');
       }
     } else if (mmRuntime.aim.kind === 'place') {
-      const sh = mmRuntime.g.shelves[id];
-      if (mmRuntime.player.carry === id && sh.stock < mmRuntime.capOf(mmRuntime.g)) {
-        const put = Math.min(mmRuntime.player.carryQty || mmRuntime.E.cartonSize, mmRuntime.capOf(mmRuntime.g) - sh.stock);
-        sh.stock += put; mmRuntime.player.carryQty = (mmRuntime.player.carryQty || mmRuntime.E.cartonSize) - put;
-        if (mmRuntime.g.tut && mmRuntime.g.tut.step === 3) mmRuntime.g.tut.placed = true;
-        addFloat(mmRuntime.player.x, 1.9, mmRuntime.player.z, put >= mmRuntime.E.cartonSize ? 'الرف اتملا' : '+' + put, '#8be28b'); snd('putbox');
-        if (mmRuntime.player.carryQty > 0) { mmRuntime.g.store[id] += mmRuntime.player.carryQty; addFloat(mmRuntime.player.x, 2.2, mmRuntime.player.z, 'الباقي رجع المخزن', '#fff'); mmRuntime.player.carryQty = 0; }
-        mmRuntime.player.carry = null; mmRuntime.player.carryQty = 0;
+      // إعادة تحقق كاملة وقت الفعل نفسه: القسم المصوّب عليه بالظبط، فاضي
+      // ومناسب = الصنف يتعيّن ويترص من غير أي تجهيز إدارة قبله؛ نفس الصنف =
+      // تعبئة؛ نوع غلط أو صنف تاني أو مليان = رفض واضح والكرتونة في إيدك،
+      // ومفيش تبديل صامت أبدًا.
+      let s2 = mmRuntime.aim.sec;
+      if (!Number.isInteger(s2)) {   // تصويب قديم/اختبار من غير قسم: نفس الصنف الناقص الأول، بعده أي فاضي مناسب
+        s2 = mmRuntime.sectionsOf(mmRuntime.g, id).find((x) => mmRuntime.canStock(mmRuntime.g, x, id));
+        if (s2 == null) for (let x = 0; x < mmRuntime.NS; x++) if (mmRuntime.canStock(mmRuntime.g, x, id)) { s2 = x; break; }
       }
+      if (mmRuntime.player.carry !== id) return;
+      const bad = Number.isInteger(s2) ? mmRuntime.sectionProblem(mmRuntime.g, s2, id) : 'مفيش قسم مناسب فاضي أو ناقص للصنف ده';
+      if (bad) { toast(bad, 3000); snd('angry', 0.35); return; }
+      const wasEmpty = !mmRuntime.slotItem(mmRuntime.g, s2);
+      if (wasEmpty) mmRuntime.g.slots[s2] = id;
+      const qty = mmRuntime.player.carryQty || mmRuntime.E.cartonSize;
+      const put = mmRuntime.addSection(mmRuntime.g, s2, qty, 100);
+      if (mmRuntime.g.tut && mmRuntime.g.tut.step === 3) mmRuntime.g.tut.placed = true;
+      addFloat(mmRuntime.player.x, 1.9, mmRuntime.player.z, wasEmpty ? mmRuntime.ITEMS[mmRuntime.IDX[id]].name + ' بقى معروض هنا ✓' : put >= mmRuntime.E.cartonSize ? 'القسم اتملا' : '+' + put, '#8be28b'); snd('putbox');
+      if (qty - put > 0) { mmRuntime.g.store[id] = (mmRuntime.g.store[id] || 0) + qty - put; addFloat(mmRuntime.player.x, 2.2, mmRuntime.player.z, 'الباقي رجع المخزن', '#fff'); }
+      mmRuntime.player.carry = null; mmRuntime.player.carryQty = 0;
     } else if (mmRuntime.aim.kind === 'ret') {
       mmRuntime.aim.src[id] = (mmRuntime.aim.src[id] || 0) + (mmRuntime.player.carryQty || mmRuntime.E.cartonSize);
       addFloat(mmRuntime.player.x, 1.8, mmRuntime.player.z, 'رجّعتها المخزن', '#fff'); snd('putbox');
@@ -71,7 +82,7 @@ function renderDayEnd(flash) {
     renderShop(flash);
   }
 
-function totalUnits() { return mmRuntime.unlocked().reduce((s, it) => s + mmRuntime.unitsAll(it.id), 0); }
+function totalUnits() { return mmRuntime.listedItems(mmRuntime.g).reduce((s, it) => s + mmRuntime.unitsAll(it.id), 0); }
 
 function endDay(restored) {
     const { exitTill, snd, v2EndDay, deliverSupplyOrder, fixedCosts, unlockAch, dailyFinish, payGoal, writeSave, hidePanel } = mmRuntime;

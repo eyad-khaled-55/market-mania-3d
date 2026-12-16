@@ -129,7 +129,7 @@ function drawEnvironment(g, carrying) {
     quadF([bx + 0.004, by0, bz0], [bx + 0.004, by0, bz1], [bx + 0.004, by1, bz1], [bx + 0.004, by1, bz0], nL, mmRuntime.hex('#22302c'), [0.95, 0.97, 0.95], { grad: true, noedge: true });
     const zc = (bz0 + bz1) / 2;
     label3([bx + 0.05, by1 - 0.14, zc], 'أسعار النهارده', 0.16, '#f7e9a8', { plane:true, yaw:Math.PI/2, w:2.1, h:0.22 });
-    const un = []; for (let s = 0; s < mmRuntime.NS; s++) { const it = slotItem(g, s); if (it) un.push(it); }
+    const un = [], _seen = new Set(); for (let s = 0; s < mmRuntime.NS; s++) { const it = slotItem(g, s); if (it && !_seen.has(it.id)) { _seen.add(it.id); un.push(it); } }
     un.slice(0, 8).forEach((it, i) => label3([bx + 0.05, by1 - 0.34 - i * 0.16, zc], it.name + '  ' + g.prices[it.id] + ' ج', 0.115, '#f4efe2', { plane:true, yaw:Math.PI/2, w:2.1, h:0.15 }));
   }
   // لوحات فوق الباب الداخلي للمخزن
@@ -273,7 +273,7 @@ function drawEnvironment(g, carrying) {
     for (let sd = 0; sd < 2; sd++) {
       const s = b * 2 + sd, it = slotItem(g, s), hx = sx + (sd ? 0.3 : -0.3);
       if (!it) { mmRuntime.boxShape(hx, 1.0, 0.96, 0.42, 0.20, 0.025, 0, '#e7e0cf', {}); label3([hx, 1.0, 0.98], 'فاضي', 0.12, '#6b5a45', { plane:true, yaw:0, w:0.36, h:0.16 }); continue; }
-      const stock = g.shelves[it.id].stock;
+      const stock = mmRuntime.secOf(g, s).stock;   // القسم ده بس
       mmRuntime.boxShape(hx, 2.3, 0.5, 0.56, 0.4, 0.1, 0, it.color, {});
       label3([hx, 2.3, 0.56], it.id, 0.27, '#fff', { kind:'icon', plane:true, yaw:0, w:0.48, h:0.35 });
       const vis = stock <= 0 ? 0 : Math.max(1, Math.round(stock / cap * 6));
@@ -357,13 +357,16 @@ function drawEnvironment(g, carrying) {
   }
   // منصة استلام غرب المحل جوه البداية، جنب باب المخزن
   mmRuntime.boxShape(mmRuntime.DOCK.x, 0.06, mmRuntime.DOCK.z, mmRuntime.DOCK.hw * 2, 0.12, mmRuntime.DOCK.hd * 2, 0, '#8b6b43', { grad: true });
-  for (let sI = 0; sI < mmRuntime.NS; sI++) {
-    const it = slotItem(g, sI); if (!it || !(g.door[it.id] > 0)) continue;
-    const dp = doorP(g, sI), x = dp[0], PZ = dp[1], cn = Math.ceil((g.door[it.id] || 0) / mmRuntime.E.cartonSize);
-    mmRuntime.boxShape(x, 0.3, PZ, 0.34, 0.36, 0.42, 0, '#c8955a', { grad: true });
-    mmRuntime.boxShape(x + 0.18, 0.3, PZ, 0.012, 0.16, 0.22, 0, it.color, { noedge: true });
-    if (cn >= 2) mmRuntime.boxShape(x, 0.66, PZ, 0.32, 0.34, 0.40, 0, '#d6a56a', { grad: true });
-    label3([x + 0.20, 0.30, PZ], it.id, 0.13, '#fff', { kind:'icon', plane:true, yaw:Math.PI/2, w:0.18, h:0.16 });
+  for (const it of mmRuntime.ITEMS) {
+    if (!(g.door[it.id] > 0)) continue;
+    // خانة رف استلام مميزة لكل صنف واصل، معروض أو لسه مالوش قسم
+    const dp = doorP(g, it.id), x = dp[0], PZ = dp[1], Y = dp[2], cn = Math.ceil((g.door[it.id] || 0) / mmRuntime.E.cartonSize);
+    mmRuntime.boxShape(x, Y - 0.22, PZ, 0.5, 0.04, 0.48, 0, '#8d99a6', { grad: true });
+    for (const dz2 of [-0.22, 0.22]) mmRuntime.boxShape(x - 0.24, Y, PZ + dz2, 0.04, 0.56, 0.04, 0, '#6b7683', {});
+    mmRuntime.boxShape(x, Y, PZ, 0.36, 0.36, 0.40, 0, '#c8955a', { grad: true });
+    mmRuntime.boxShape(x + 0.19, Y, PZ, 0.012, 0.20, 0.26, 0, it.color, { noedge: true });
+    label3([x + 0.205, Y + 0.04, PZ], it.id, 0.13, '#fff', { kind:'icon', plane:true, yaw:Math.PI/2, w:0.20, h:0.17 });
+    label3([x + 0.205, Y - 0.13, PZ], '‪×' + cn + '‬', 0.10, '#fff', { plane:true, yaw:Math.PI/2, w:0.20, h:0.12 });
   }
   mmRuntime.boxShape(mmRuntime.LX0 + 0.06, 2.72, mmRuntime.DOCK.z, 0.07, 0.38, 1.7, 0, '#6b4423', { grad: true });
   label3([mmRuntime.LX0 + 0.11, 2.72, mmRuntime.DOCK.z], 'استلام الطلبيات', 0.20, '#ffffff', { plane:true, yaw:Math.PI/2, w:1.55, h:0.30 });

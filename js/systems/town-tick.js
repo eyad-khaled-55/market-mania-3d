@@ -16,12 +16,7 @@ function v2Tick(dt) {
     mmRuntime.v2Cars.forEach((c) => { c.x += c.dir * c.sp * dt * (v.weather === 'rain' ? 0.72 : 1); if (c.x > 30) c.x = -30; if (c.x < -30) c.x = 30; });
     mmRuntime.v2Walkers.forEach((p) => { p.x += p.dir * p.sp * dt; p.ph += dt * 6; if (p.x > 19) p.dir = -1; if (p.x < -19) p.dir = 1; });
     if (mmRuntime.g.phase !== 'playing' || mmRuntime.g.tut) return;
-    mmRuntime.unlocked().forEach((it) => {
-      const now = mmRuntime.g.shelves[it.id].stock, prev = v.prevStock[it.id] == null ? now : v.prevStock[it.id];
-      if (now > prev && now > 0) v.freshness[it.id] = mmRuntime.clamp((v2FreshOf(it.id) * prev + 100 * (now - prev)) / now, 0, 100);
-      if (now <= 0) v.freshness[it.id] = 100;
-      v.prevStock[it.id] = now;
-    });
+    // الصلاحية بتتحدث وقت الرص نفسه (addSection) لكل قسم، فمفيش تتبّع عام هنا
     if (!mmRuntime.g.closing) {
       v.onlineT -= dt;
       if (v.onlineT <= 0) { v2MakeOnline(false); v.onlineT = (v.weather === 'rain' ? 58 : 82) + Math.random() * 35; }
@@ -46,16 +41,16 @@ function v2EndDay() {
     if (v.dirt.length >= 2) v2Review(-0.04 * Math.min(3, v.dirt.length - 1), 'المحل قفل ومش نضيف');
     else if (!v.dirt.length && mmRuntime.g.served >= 5) v2Review(0.025, 'محل نضيف ومرتب');
     let lost = 0, val = 0;
-    mmRuntime.unlocked().forEach((it) => {
-      const sh = mmRuntime.g.shelves[it.id]; if (sh.stock <= 0) { v.freshness[it.id] = 100; return; }
+    for (let s2 = 0; s2 < mmRuntime.NS; s2++) {
+      const it = mmRuntime.slotItem(mmRuntime.g, s2); if (!it) continue;
+      const q = mmRuntime.g.sec[s2]; if (q.stock <= 0) { q.fresh = 100; continue; }
       const drop = it.cat === 'meat' ? 34 : it.cat === 'drink' ? 18 : ['bread', 'apple'].includes(it.id) ? 30 : 7;
-      v.freshness[it.id] = v2FreshOf(it.id) - drop;
-      if (v.freshness[it.id] <= 0) {
-        const n = Math.ceil(sh.stock / 2); sh.stock -= n; lost += n; val += n * it.cost; v.stats.expired += n;
-        v.freshness[it.id] = sh.stock ? 55 : 100;
+      q.fresh -= drop;
+      if (q.fresh <= 0) {
+        const n = Math.ceil(q.stock / 2); q.stock -= n; lost += n; val += n * it.cost; v.stats.expired += n;
+        q.fresh = q.stock ? 55 : 100;
       }
-      v.prevStock[it.id] = sh.stock;
-    });
+    }
     if (lost) { mmRuntime.g.loss += val; mmRuntime.g.spoiled += lost; mmRuntime.g.evLog.push('📅 صلاحية: رميت ' + lost + ' قطعة قديمة (-' + val + ' ج)'); v2Review(-0.05, 'فيه بضاعة قديمة اتشالت'); }
   }
 

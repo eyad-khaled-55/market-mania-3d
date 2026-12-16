@@ -27,7 +27,7 @@ function v2RivalForDay(day) {
 function v2Fresh(day) {
   return {
     dayKey: day, rep: 3.5, reviews: [], weather: v2WeatherForDay(day), season: v2SeasonForDay(day), rival: v2RivalForDay(day),
-    online: [], onlineSeq: 1, onlineT: 55, dirt: [], dirtT: 70, dirtSeq: 1, freshness: {}, prevStock: {},
+    online: [], onlineSeq: 1, onlineT: 55, dirt: [], dirtT: 70, dirtSeq: 1,   // الصلاحية لكل قسم في g.sec، مش عامة
     custom: { name: mmRuntime.CONFIG.title, theme: 'red', floor: 'classic', decor: 'none', owned: ['none'] },
     stats: { onlineDone: 0, onlineLost: 0, cleaned: 0, expired: 0 }, repDay: 0,
   };
@@ -55,12 +55,12 @@ function ensureV2(gg) {
   v.online = Array.isArray(v.online) ? v.online.filter((o) => o && Array.isArray(o.lines)).map((o) => ({
     id: +o.id || 1, st: ['pending', 'active', 'ready'].includes(o.st) ? o.st : 'pending', left: mmRuntime.clamp(+o.left || 90, 1, 240),
     payout: Math.max(0, Math.round(+o.payout || 0)), fee: Math.max(0, Math.round(+o.fee || 0)),
-    lines: o.lines.filter((l) => l && mmRuntime.IDX[l.id] != null).map((l) => ({ id: l.id, qty: mmRuntime.clamp(Math.round(+l.qty || 1), 1, 4), got: !!l.got })),
+    lines: o.lines.filter((l) => l && mmRuntime.IDX[l.id] != null).map((l) => ({ id: l.id, qty: mmRuntime.clamp(Math.round(+l.qty || 1), 1, 4), got: !!l.got, sec: Number.isInteger(l.sec) && l.sec >= 0 ? l.sec : undefined, fresh: Number.isFinite(+l.fresh) ? mmRuntime.clamp(+l.fresh, 0, 100) : undefined })),
   })).filter((o) => o.lines.length).slice(0, 3) : [];
   v.dirt = Array.isArray(v.dirt) ? v.dirt.filter((x) => x && Number.isFinite(+x.x) && Number.isFinite(+x.z)).map((x) => ({ id: +x.id || 1, x: +x.x, z: +x.z, kind: x.kind === 'trash' ? 'trash' : 'spill', age: Math.max(0, +x.age || 0) })).slice(0, 14) : [];
-  ['freshness', 'prevStock'].forEach((k) => {
-    const src = v[k] && typeof v[k] === 'object' && !Array.isArray(v[k]) ? v[k] : {};
-    v[k] = {}; Object.keys(src).forEach((id) => { if (mmRuntime.IDX[id] != null && Number.isFinite(+src[id])) v[k][id] = mmRuntime.clamp(+src[id], 0, 100); });
+  ['freshness', 'prevStock'].forEach((k) => {   // حفظ قديم بس، لترحيل الصلاحية للأقسام؛ الجديد ما بيكتبهاش
+    if (!v[k] || typeof v[k] !== 'object' || Array.isArray(v[k])) { delete v[k]; return; }
+    const src = v[k]; v[k] = {}; Object.keys(src).forEach((id) => { if (mmRuntime.IDX[id] != null && Number.isFinite(+src[id])) v[k][id] = mmRuntime.clamp(+src[id], 0, 100); });
   });
   const c = v.custom && typeof v.custom === 'object' && !Array.isArray(v.custom) ? v.custom : {};
   v.custom = {

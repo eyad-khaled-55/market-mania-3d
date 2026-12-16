@@ -11,12 +11,15 @@ function v2MakeOnline(force) {
     const { ensureV2, v2Pick, snd, toast } = mmRuntime;
     const v = ensureV2(mmRuntime.g);
     if (!mmRuntime.g.shopOpen || v.online.length >= 3 || (!force && (mmRuntime.g.tut || mmRuntime.g.closing || mmRuntime.g.timeLeft < 75))) return null;
-    const pool = mmRuntime.unlocked().filter((it) => mmRuntime.g.shelves[it.id].stock > 0);
+    const pool = mmRuntime.unlocked().filter((it) => mmRuntime.shelfStock(mmRuntime.g, it.id) > 0);
     if (!pool.length) return null;
     const lines = [], used = new Set(), want = Math.min(pool.length, 2 + (Math.random() < 0.45 ? 1 : 0));
     for (let k = 0; k < want; k++) {
       const it = v2Pick(pool.filter((x) => !used.has(x.id))); if (!it) break;
-      used.add(it.id); lines.push({ id: it.id, qty: Math.min(mmRuntime.g.shelves[it.id].stock, 1 + (Math.random() < 0.4 ? 1 : 0)), got: false });
+      // الكمية ما تعدّيش أكبر قسم واحد: الجمع فيزيائي من قسم معيّن
+      const mx = Math.max.apply(null, mmRuntime.sectionsOf(mmRuntime.g, it.id).map((s) => mmRuntime.secOf(mmRuntime.g, s).stock));
+      const qty = Math.min(mx, 1 + (Math.random() < 0.4 ? 1 : 0));
+      used.add(it.id); lines.push({ id: it.id, qty: qty, got: false, sec: mmRuntime.pickSection(mmRuntime.g, it.id, { qty: qty }) });
     }
     if (!lines.length) return null;
     const goods = lines.reduce((s, l) => s + mmRuntime.priceOf(l.id) * l.qty, 0), fee = 8 + lines.length * 2;
@@ -28,8 +31,7 @@ function v2MakeOnline(force) {
 function v2ReturnOnline(o) {
     o.lines.forEach((l) => {
       if (!l.got) return;
-      const sh = mmRuntime.g.shelves[l.id], put = Math.min(l.qty, Math.max(0, mmRuntime.capOf(mmRuntime.g) - sh.stock));
-      sh.stock += put; if (put < l.qty) mmRuntime.g.store[l.id] = (mmRuntime.g.store[l.id] || 0) + l.qty - put; l.got = false;
+      mmRuntime.returnUnits(mmRuntime.g, l.id, l.qty, l.sec, l.fresh); l.got = false;   // لقسمها بصلاحيتها، والفائض للمخزن
     });
   }
 
@@ -46,11 +48,15 @@ function v2OnlineAction(str) {
     renderShop();
   }
 
-function v2Collect(o, line) {
+function v2Collect(o, line, sec) {
     const { toast, snd, addFloat } = mmRuntime;
     if (!o || !line || line.got) return false;
-    if (mmRuntime.g.shelves[line.id].stock < line.qty) { toast('الرف مافيهوش ' + line.qty + ' ' + mmRuntime.ITEMS[mmRuntime.IDX[line.id]].name + ' · عبّيه الأول', 2600); snd('angry', 0.35); return false; }
-    mmRuntime.g.shelves[line.id].stock -= line.qty; line.got = true; snd('shelf', 0.8);
+    // القسم المصوّب عليه، أو قسم السطر لو لسه مكفّي، أو أي قسم واحد مكفّي
+    const okSec = (s) => Number.isInteger(s) && mmRuntime.g.slots[s] === line.id && mmRuntime.slotItem(mmRuntime.g, s) && mmRuntime.secOf(mmRuntime.g, s).stock >= line.qty;
+    let s2 = okSec(sec) ? sec : okSec(line.sec) ? line.sec : mmRuntime.sectionsOf(mmRuntime.g, line.id).find(okSec);
+    if (!Number.isInteger(s2)) { toast('مفيش قسم واحد فيه ' + line.qty + ' ' + mmRuntime.ITEMS[mmRuntime.IDX[line.id]].name + ' · عبّي قسم الأول', 2600); snd('angry', 0.35); return false; }
+    const got = mmRuntime.takeSection(mmRuntime.g, s2, line.qty);
+    line.sec = s2; line.fresh = got.fresh; line.got = true; snd('shelf', 0.8);
     addFloat(mmRuntime.player.x, 1.9, mmRuntime.player.z, 'طلب: ' + mmRuntime.ITEMS[mmRuntime.IDX[line.id]].name + ' ✓', '#7ee0c0');
     if (o.lines.every((l) => l.got)) { o.st = 'ready'; toast('🛵 الطلب جاهز · سلّمه للمندوب عند الباب', 3200); snd('ding', 0.8); }
     return true;

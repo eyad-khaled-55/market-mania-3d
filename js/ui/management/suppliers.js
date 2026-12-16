@@ -35,11 +35,11 @@ function suppliersHTML() {
         '<input data-negreq="' + x.id + '" inputmode="numeric" value="' + req + '" aria-label="نسبة الخصم المطلوبة"><span>%</span>' +
         '<button class="mm-buy" data-neg="' + x.id + '"' + (r.lastNegDay === mmRuntime.g.day ? ' disabled' : '') + '>' + (r.lastNegDay === mmRuntime.g.day ? 'فاوضته النهاردة' : 'فاوض') + '</button></div></div>';
     }).join('') + '</div>';
-    const list = mmRuntime.unlocked();
+    const list = mmRuntime.listedItems(mmRuntime.g);   // عقود لأي صنف في الكتالوج، معروض أو لأ
     h += '<div class="mm-sec">📝 عقد يومي جديد مع ' + mmRuntime.supplierById(sel).name + ' <small>· الأسعار والخصومات تتقفل وقت الإمضاء وغلاء يومي بعد كده ما يغيّرهاش</small></div>';
     h += list.length ? '<div class="mm-grid">' + list.map((it) => '<div class="mm-or"><div class="mm-ce">' + icoImg(it.id) + '</div><div class="mm-oi"><b>' + it.name + '</b><small>كرتونة مقفولة ' + supplierCartonPrice(sel,it,false) + ' ج · الموجود ' + mmRuntime.unitsAll(it.id) + '</small></div>' +
       '<div class="mm-qty"><button data-c="' + it.id + '" data-d="-1">−</button><input data-cqty="' + it.id + '" inputmode="numeric" value="' + mmRuntime.cleanQty(mmRuntime.ui.contractQty[it.id]) + '"><button data-c="' + it.id + '" data-d="1">+</button><button class="alt" data-c="' + it.id + '" data-d="5">+5</button><button class="alt" data-c="' + it.id + '" data-d="10">+10</button></div></div>').join('') + '</div>' + contractSummaryHTML()
-      : '<div class="mm-tip">اعرض منتجات الأول عشان تعمل عقد</div>';
+      : '<div class="mm-tip">ضيف منتجات للكتالوج الأول عشان تعمل عقد</div>';
     const cs = ensureSupply().contracts;
     h += '<div class="mm-sec">📦 العقود (' + cs.filter((c)=>c.active).length + ' شغال)</div>' + (cs.length ? cs.slice().reverse().map((c) => {
       const x = mmRuntime.supplierById(c.supplier);

@@ -3,7 +3,7 @@
 export function orderingPanel(mmRuntime) {
 function shortagePlan() {
     const { supplierCartonPrice, ensureSupply, quoteSupply } = mmRuntime;
-    const rows = mmRuntime.unlocked().map((it) => ({ it: it, all: mmRuntime.unitsAll(it.id), shelf: mmRuntime.g.shelves[it.id].stock }))
+    const rows = mmRuntime.unlocked().map((it) => ({ it: it, all: mmRuntime.unitsAll(it.id), shelf: mmRuntime.shelfStock(mmRuntime.g, it.id) }))
       .filter((r) => r.all <= mmRuntime.carton * 2 || r.shelf === 0).sort((a, b) => a.all - b.all);
     let budget = mmRuntime.g.coins; const plan = {};
     for (const r of rows) {
@@ -45,14 +45,14 @@ function orderHTML() {
     const subs = '<div class="mm-subs"><button class="mm-sub' + (mmRuntime.ui.sub === 'order' ? ' on' : '') + '" data-sub="order">📦 طلب بضاعة</button><button class="mm-sub' + (mmRuntime.ui.sub === 'suppliers' ? ' on' : '') + '" data-sub="suppliers">🤝 الموردين والعقود' + (debtSummary().overdue ? ' ⛔' : '') + '</button><button class="mm-sub' + (mmRuntime.ui.sub === 'cat' ? ' on' : '') + '" data-sub="cat">📖 الكتالوج</button></div>';
     if (mmRuntime.ui.sub === 'cat') return subs + catalogHTML();
     if (mmRuntime.ui.sub === 'suppliers') return subs + suppliersHTML();
-    const list = mmRuntime.unlocked();
-    if (!list.length) return subs + '<div class="mm-tip">مفيش منتجات معروضة · اعرض منتجات من 🏪 تجهيز المحل</div>';
+    const list = mmRuntime.listedItems(mmRuntime.g);   // الكتالوج كله ينطلب، معروض أو لسه مالوش قسم
+    if (!list.length) return subs + '<div class="mm-tip">مفيش منتجات في الكتالوج · ضيف من 📖 الكتالوج</div>';
     const rows = list.map((it) => {
-      const n = mmRuntime.cleanQty(mmRuntime.g.cart[it.id]), sh = mmRuntime.g.shelves[it.id].stock, st = mmRuntime.g.store[it.id] || 0, dr = mmRuntime.g.door[it.id] || 0, inc = mmRuntime.incoming(it.id);
+      const n = mmRuntime.cleanQty(mmRuntime.g.cart[it.id]), sh = mmRuntime.shelfStock(mmRuntime.g, it.id), nSec = mmRuntime.sectionsOf(mmRuntime.g, it.id).length, st = mmRuntime.g.store[it.id] || 0, dr = mmRuntime.g.door[it.id] || 0, inc = mmRuntime.incoming(it.id);
       const low = mmRuntime.unitsAll(it.id) < mmRuntime.carton;
       return '<div class="mm-or' + (low ? ' low' : '') + '" data-order-row data-cat="' + it.cat + '" data-low="' + (low ? 1 : 0) + '" data-search="' + mmRuntime.v2Esc((it.name + ' ' + it.id).toLowerCase()) + '"><div class="mm-ce">' + icoImg(it.id) + '</div>' +
         '<div class="mm-oi"><b>' + it.name + '</b><small>' + mmRuntime.supplierById(ensureSupply().selected).short + ': كرتونة ' + mmRuntime.carton + ' = ' + supplierCartonPrice(ensureSupply().selected,it) + ' ج' + (mmRuntime.g.costMul > 1 ? ' 📈 غلاء النهاردة' : '') + ' · ' + mmRuntime.SUPPLIERS.map((x)=>x.short+' '+supplierCartonPrice(x.id,it)).join(' · ') + ' · الأرخص ' + mmRuntime.SUPPLIERS.slice().sort((a,b)=>supplierCartonPrice(a.id,it)-supplierCartonPrice(b.id,it))[0].short + '</small>' +
-        '<small>الموجود ' + mmRuntime.unitsAll(it.id) + ' · رف ' + sh + '/' + mmRuntime.capOf(mmRuntime.g) + ' · مخزن ' + st + (dr ? ' · باب ' + dr : '') + (inc ? ' · جاي ' + inc : '') + '</small></div>' +
+        '<small>الموجود ' + mmRuntime.unitsAll(it.id) + ' · رفوف ' + sh + '/' + (nSec * mmRuntime.capOf(mmRuntime.g)) + (nSec ? ' (' + nSec + ' قسم)' : ' (مش معروض)') + ' · مخزن ' + st + (dr ? ' · باب ' + dr : '') + (inc ? ' · جاي ' + inc : '') + '</small></div>' +
         '<div class="mm-qty"><button data-o="' + it.id + '" data-d="-1" aria-label="نقص كرتونة">−</button>' +
         '<input data-oqty="' + it.id + '" inputmode="numeric" autocomplete="off" aria-label="كراتين ' + it.name + '" value="' + n + '">' +
         '<button data-o="' + it.id + '" data-d="1">+</button><button class="alt" data-o="' + it.id + '" data-d="5">+5</button><button class="alt" data-o="' + it.id + '" data-d="10">+10</button>' +

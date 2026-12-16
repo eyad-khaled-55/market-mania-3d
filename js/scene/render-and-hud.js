@@ -20,12 +20,10 @@ function draw() {
     if (mmRuntime.holdBay >= 0 && mmRuntime.g.phase === 'playing') drawHoldGhost();
     for (const a of mmRuntime.actors) if (mmRuntime.zoneVisible(mmRuntime.zoneOf(a.x, a.z))) shadowEllipse(a.x, a.z, 0.32 * a.scale, 0.26 * a.scale, 0.16);
     if (mmRuntime.g.phase === 'playing' && !mmRuntime.photoMode) {
-      for (let i = 0; i < mmRuntime.NS; i++) {
-        const it = slotItem(mmRuntime.g, i); if (!it) continue;
-        const needBox = mmRuntime.player.carry === it.id && mmRuntime.g.shelves[it.id].stock < mmRuntime.capOf(mmRuntime.g);
-        if (needBox) { const _c = bayP(i >> 1, (i & 1) ? 0.3 : -0.3, 0.95); pushRing(_c[0], _c[1], 0.4, 'rgba(126,224,192,.95)', 4); }
+      if (mmRuntime.player.carry) for (let i = 0; i < mmRuntime.NS; i++) {
+        if (mmRuntime.canStock(mmRuntime.g, i, mmRuntime.player.carry)) { const _c = bayP(i >> 1, (i & 1) ? 0.3 : -0.3, 0.95); pushRing(_c[0], _c[1], 0.4, slotItem(mmRuntime.g, i) ? 'rgba(126,224,192,.95)' : 'rgba(126,224,192,.55)', 4); }
       }
-      if (!mmRuntime.player.carry) for (let i = 0; i < mmRuntime.NS; i++) { const it = slotItem(mmRuntime.g, i); if (it && mmRuntime.g.shelves[it.id].stock <= 1) { const _q = mmRuntime.g.store[it.id] > 0 ? pileP(mmRuntime.g, i) : mmRuntime.g.door[it.id] > 0 ? doorP(mmRuntime.g, i) : null; if (_q) pushRing(_q[0], _q[1], 0.3, 'rgba(96,196,255,.85)', 3); } }
+      if (!mmRuntime.player.carry) { const _low = new Set(); for (let i = 0; i < mmRuntime.NS; i++) { const it = slotItem(mmRuntime.g, i); if (it && mmRuntime.secOf(mmRuntime.g, i).stock <= 1) _low.add(it.id); } _low.forEach((id) => { const _q = mmRuntime.g.store[id] > 0 ? pileP(mmRuntime.g, id) : mmRuntime.g.door[id] > 0 ? doorP(mmRuntime.g, id) : null; if (_q) pushRing(_q[0], _q[1], 0.3, 'rgba(96,196,255,.85)', 3); }); }
       if (mmRuntime.g.ev && mmRuntime.g.ev.type === 'fridge' && !mmRuntime.g.ev.done) pushRing(mmRuntime.FRIDGE.fix[0], mmRuntime.FRIDGE.fix[1], 0.62, 'rgba(255,120,100,' + (0.5 + 0.4 * Math.sin(mmRuntime.clock * 6)).toFixed(2) + ')', 4);
       { const gt = guideTarget(); if (gt && gt.icon !== 'till') pushRing(gt.x, gt.z, 0.42, 'rgba(255,209,102,' + (0.55 + 0.35 * Math.sin(mmRuntime.clock * 6)).toFixed(2) + ')', 4); }
       if (mmRuntime.aim) pushRing(mmRuntime.aim.x, mmRuntime.aim.z, 0.4, 'rgba(61,220,132,' + (0.5 + 0.4 * Math.sin(mmRuntime.clock * 7)).toFixed(2) + ')', 4);
@@ -179,10 +177,10 @@ function updateHud() {
       else if (ensureV2(mmRuntime.g).online.some((o) => o.st === 'pending')) hint = '🛵 فيه طلب أونلاين مستني في كمبيوتر الإدارة';
       else if (mmRuntime.actors.some((a) => a.state === 'queue' || a.state === 'atCounter') && !mmRuntime.playerAtTill) hint = 'فيه زبون مستني على الكاشير';
       else if (mmRuntime.holdBay >= 0) hint = mmRuntime.holdNew ? 'شايل رف جديد · متبقي في قائمة الوضع ' + mmRuntime.g.unplaced.length + ' · اللي بعده ييجي تلقائيًا' : 'شايل رف · امشي للمكان الجديد وبعدين دوس «حط الرف هنا»';
-      else if (mmRuntime.player.carry) hint = 'شايل كرتونة ' + mmRuntime.ITEMS[mmRuntime.IDX[mmRuntime.player.carry]].name + ' (' + mmRuntime.player.carryQty + ') · وديها لرفها';
-      else if (mmRuntime.unlocked().some((it) => mmRuntime.g.shelves[it.id].stock === 0 && (mmRuntime.g.store[it.id] > 0 || mmRuntime.g.door[it.id] > 0))) hint = 'فيه رف فضي · هات كرتونته من المخزن أو الباب';
-      else if (mmRuntime.unlocked().some((it) => mmRuntime.g.shelves[it.id].stock === 0)) hint = 'رف فضي ومفيش بضاعة · روح لمكتب الإدارة 🛠️ واطلب من المورد 🚚';
-      else if (mmRuntime.unlocked().some((it) => mmRuntime.g.door[it.id] > 0)) hint = 'وصلت طلبية عند الباب 🚚 · فكّها على الرفوف';
+      else if (mmRuntime.player.carry) hint = 'شايل كرتونة ' + mmRuntime.ITEMS[mmRuntime.IDX[mmRuntime.player.carry]].name + ' (' + mmRuntime.player.carryQty + ') · حطها في أي قسم مناسب فاضي أو عبّي قسمها';
+      else if (mmRuntime.unlocked().some((it) => mmRuntime.sectionsOf(mmRuntime.g, it.id).some((s) => mmRuntime.secOf(mmRuntime.g, s).stock === 0) && (mmRuntime.g.store[it.id] > 0 || mmRuntime.g.door[it.id] > 0))) hint = 'فيه قسم فضي · هات كرتونته من المخزن أو الباب';
+      else if (mmRuntime.unlocked().some((it) => mmRuntime.shelfStock(mmRuntime.g, it.id) === 0)) hint = 'صنف خلص من كل أقسامه ومفيش بضاعة · روح لمكتب الإدارة 🛠️ واطلب من المورد 🚚';
+      else if (mmRuntime.ITEMS.some((it) => mmRuntime.g.door[it.id] > 0)) hint = 'وصلت طلبية عند الباب 🚚 · فكّها على أي أقسام مناسبة';
       else hint = 'الزباين بياخدوا حاجتهم لوحدهم · استناهم على الكاشير';
     }
     if (mmRuntime.g.tut || mmRuntime.ui.open || mmRuntime.paused || mmRuntime.tillMode) hint = '';

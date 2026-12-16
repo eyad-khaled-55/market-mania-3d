@@ -112,6 +112,16 @@ export function install_simulation(mmRuntime) {
 
     for (let i = mmRuntime.actors.length - 1; i >= 0; i--) {
       const a = mmRuntime.actors[i];
+      if (a.state === 'toShelf' || a.state === 'shelfWait') {
+        // قسمه فضي أو اتغيّر أو اتشال وفيه قسم تاني لنفس الصنف فيه بضاعة:
+        // يعيد التوجيه له فعلًا بدل ما يستنى قدام الفاضي
+        const curOk = Number.isInteger(a.sec) && mmRuntime.g.slots[a.sec] === a.itemId && mmRuntime.slotItem(mmRuntime.g, a.sec);
+        if (!curOk || mmRuntime.secOf(mmRuntime.g, a.sec).stock <= 0) {
+          const alt = mmRuntime.pickSection(mmRuntime.g, a.itemId, { stockedOnly: true, x: a.x, z: a.z });
+          if (alt >= 0 && alt !== a.sec) { a.sec = alt; a.lookT = 0; a.state = 'toShelf'; const _w = waitPt(alt, a.shelfOff, 0); a.route = navPath(a.x, a.z, _w[0], _w[1]); }
+          else if (!curOk) a.sec = mmRuntime.pickSection(mmRuntime.g, a.itemId, { x: a.x, z: a.z });
+        }
+      }
       let t, speed = a.spd || 2.2;
       if (a.state === 'leave') {
         if (!a.exitPath) a.exitPath = navPath(a.x, a.z, mmRuntime.ENTRY_OUT[0], mmRuntime.ENTRY_OUT[1]);
@@ -126,7 +136,7 @@ export function install_simulation(mmRuntime) {
         t = (a.state === 'toQueue' && a.queuePath && a.queuePath.length) ? a.queuePath[0] : (a.slot || mmRuntime.SERVICE_SPOT);
       }
       else if (a.route.length) t = a.route[0];
-      else t = waitPt(slotOf(mmRuntime.g, a.itemId), a.shelfOff, 0);
+      else t = waitPt(a.sec, a.shelfOff, 0);
       t = detour(a.x, a.z, t);
       const dx = t[0] - a.x, dz = t[1] - a.z, d = Math.hypot(dx, dz);
       if (a.hop > 0) a.hop = Math.max(0, a.hop - dt * 2.6);
@@ -160,14 +170,14 @@ export function install_simulation(mmRuntime) {
         if (a.state === 'atCounter') face = mmRuntime.TILL_SPOT;
         else if (a.state === 'atCounter2') face = mmRuntime.TILL2_SPOT;
         else if (a.state === 'queue' && a.slot && Math.hypot(a.x - a.slot[0], a.z - a.slot[1]) < 0.24) face = a.facePt || mmRuntime.SERVICE_SPOT;
-        else if (a.state === 'shelfWait' && !a.route.length) { const sl2 = slotOf(mmRuntime.g, a.itemId); if (sl2 >= 0) face = bayP(sl2 >> 1, (sl2 & 1) ? 0.3 : -0.3, 0.5); }
+        else if (a.state === 'shelfWait' && !a.route.length) { const sl2 = a.sec; if (sl2 >= 0) face = bayP(sl2 >> 1, (sl2 & 1) ? 0.3 : -0.3, 0.5); }
         if (face && Math.hypot(face[0] - a.x, face[1] - a.z) > 0.05) a.yaw += mmRuntime.angd(Math.atan2(face[0] - a.x, face[1] - a.z), a.yaw) * Math.min(1, dt * 9);
       }
       if (a.state === 'toShelf' || a.state === 'shelfWait') {
         if (!a.route.length) {
           a.state = 'shelfWait';
           if (mmRuntime.g.phase === 'playing') {
-            if (mmRuntime.g.shelves[a.itemId].stock > 0) {
+            if (Number.isInteger(a.sec) && mmRuntime.g.slots[a.sec] === a.itemId && mmRuntime.secOf(mmRuntime.g, a.sec).stock > 0) {
               a.lookT += dt;
               if (a.lookT >= mmRuntime.E.decideSeconds) {
                 if (mmRuntime.priceOf(a.itemId) / mmRuntime.refOf(a.itemId) > a.tol) refuse(a); else takeItems(a);

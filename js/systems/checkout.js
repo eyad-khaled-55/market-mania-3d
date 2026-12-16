@@ -25,30 +25,31 @@ export function install_checkout(mmRuntime) {
   }
 
 function takeItems(a) {
-    const { addFloat, snd, toast, waitPt, slotOf, navPath } = mmRuntime;
+    const { addFloat, snd, toast, waitPt, navPath } = mmRuntime;
     const cur = a.wants ? a.wants[a.wi] : { id: a.itemId, qty: a.qty };
-    const sh = mmRuntime.g.shelves[cur.id];
+    // القسم اللي واقف قدامه فعلًا، مش أي قسم تاني لنفس الصنف
+    if (!Number.isInteger(a.sec) || mmRuntime.g.slots[a.sec] !== cur.id || !mmRuntime.slotItem(mmRuntime.g, a.sec)) return false;
     const ratio = mmRuntime.priceOf(cur.id) / mmRuntime.refOf(cur.id);
     let q = cur.qty;
     if (a.kind !== 'thief') {
       if (ratio <= 0.85 && Math.random() < 0.55) { q += 1; addFloat(a.x, 2.1, a.z, 'رخيص! +1', '#8be28b'); }
       else if (ratio >= 1.3 && q > 1 && Math.random() < 0.6) q -= 1;
     }
-    const n = Math.min(q, sh.stock);
+    const got = mmRuntime.takeSection(mmRuntime.g, a.sec, q), n = got.qty;
     if (n <= 0) return false;
-    sh.stock -= n;
     if (a.kind === 'thief') {
-      a.stolen = { id: cur.id, qty: n }; a.state = 'flee'; a.mood = 'ok'; a.spd = 2.4; a.basket = []; a.hasBasket = false; a.hop = 0.3;
+      a.stolen = { id: cur.id, qty: n, sec: a.sec, fresh: got.fresh }; a.state = 'flee'; a.mood = 'ok'; a.spd = 2.4; a.basket = []; a.hasBasket = false; a.hop = 0.3;
       addFloat(a.x, 2.0, a.z, 'حرامي! 🚨', '#ff6b5b'); snd('angry', 0.9);
       toast('🚨 حرامي بيهرب بالبضاعة! امسكه قبل الباب', 3000);
       return true;
     }
-    a.basket.push({ id: cur.id, qty: n });
+    a.basket.push({ id: cur.id, qty: n, sec: a.sec, fresh: got.fresh });   // مصدر كل سطر محفوظ لأي رجوع
     addFloat(a.x, 1.7, a.z, '+' + n, '#9be7ff'); snd('shelf', 0.45);
     if (a.wants && a.wi < a.wants.length - 1) {
       a.wi++; a.itemId = a.wants[a.wi].id; a.lookT = 0; a.hop = 0.35;
-      const wp2 = waitPt(slotOf(mmRuntime.g, a.itemId), a.shelfOff, mmRuntime.rand(0, 0.3));
-      a.route = navPath(a.x, a.z, wp2[0], wp2[1]);
+      a.sec = mmRuntime.pickSection(mmRuntime.g, a.itemId, { qty: a.wants[a.wi].qty, random: true });
+      const wp2 = waitPt(a.sec, a.shelfOff, mmRuntime.rand(0, 0.3));
+      a.route = navPath(a.x, a.z, wp2[0], wp2[1]); a.state = 'toShelf';
       return true;
     }
     a.state = 'toQueue'; a.qid = ++mmRuntime.queueSeq; a.patience = 100; a.hop = 0.5; a.mood = 'happy';
@@ -57,7 +58,7 @@ function takeItems(a) {
 
 function refuse(a) {
     const { v2Review, addFloat, snd } = mmRuntime;
-    if (a.basket) a.basket.forEach((b) => { const sh = mmRuntime.g.shelves[b.id], put = Math.min(b.qty, Math.max(0, mmRuntime.capOf(mmRuntime.g) - sh.stock)); sh.stock += put; if (put < b.qty) mmRuntime.g.store[b.id] = (mmRuntime.g.store[b.id] || 0) + b.qty - put; });
+    if (a.basket) a.basket.forEach((b) => mmRuntime.returnUnits(mmRuntime.g, b.id, b.qty, b.sec, b.fresh));
     a.state = 'leave'; a.happy = false; a.mood = 'angry'; a.basket = [];
     mmRuntime.g.refused++; v2Review(-0.07, 'فيه أسعار غالية');
     addFloat(a.x, 1.9, a.z, 'غالي! 💸', '#ffb3a3'); snd('angry', 0.8);
@@ -67,12 +68,12 @@ function giveUp(a) {
     const { v2Review, addFloat, snd, toast, writeSave } = mmRuntime;
     (mmRuntime.g.wk || (mmRuntime.g.wk = [])).push(a.kind + ':' + a.state + ':' + a.itemId);
     if (a.state === 'toShelf' || a.state === 'shelfWait') mmRuntime.g.stockouts++;
-    if (a.basket && a.basket.length) a.basket.forEach((b) => { const sh = mmRuntime.g.shelves[b.id]; sh.stock = Math.min(mmRuntime.capOf(mmRuntime.g), sh.stock + b.qty); });
+    if (a.basket && a.basket.length) a.basket.forEach((b) => mmRuntime.returnUnits(mmRuntime.g, b.id, b.qty, b.sec, b.fresh));   // الفائض عن سعة القسم للمخزن، مفيش قطعة بتتقصّ
     if (a.state === 'atCounter' && mmRuntime.g.till.cust === a) resetTill();
     if (mmRuntime.g.c2.cust === a) mmRuntime.g.c2.cust = null;
     if (mmRuntime.g.c1 && mmRuntime.g.c1.cust === a) mmRuntime.g.c1.cust = null;
     a.state = 'leave'; a.happy = false; a.mood = 'angry'; a.basket = [];
-    mmRuntime.g.missed++; mmRuntime.g.walkouts++; if (mmRuntime.runMode !== 'sandbox') v2Review((a.state === 'leave' && mmRuntime.g.stockouts) ? -0.08 : -0.10, mmRuntime.g.shelves[a.itemId] && mmRuntime.g.shelves[a.itemId].stock <= 0 ? 'البضاعة خلصت والزبون مشي' : 'الانتظار كان طويل');
+    mmRuntime.g.missed++; mmRuntime.g.walkouts++; if (mmRuntime.runMode !== 'sandbox') v2Review((a.state === 'leave' && mmRuntime.g.stockouts) ? -0.08 : -0.10, mmRuntime.shelfStock(mmRuntime.g, a.itemId) <= 0 ? 'البضاعة خلصت والزبون مشي' : 'الانتظار كان طويل');
     addFloat(a.x, 1.8, a.z, 'زعلان', '#ff9a86'); snd('angry');
     mmRuntime.g.failing = false;
     if (mmRuntime.runMode !== 'sandbox' && mmRuntime.g.walkouts % mmRuntime.CONFIG.walkoutGroup === 0) {

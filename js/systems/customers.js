@@ -18,13 +18,14 @@ function chooseKind() {
 function newCustomer(forceKind) {
     const { v2Pick, v2TolMul, waitPt, slotOf, navPath, snd, addFloat } = mmRuntime;
     const id = mmRuntime.nextId++;
-    const pool = mmRuntime.unlocked();
+    const pool = mmRuntime.unlocked();   // أصناف فريدة: تكرار قسم ما يضاعفش طلب الصنف
+    if (!pool.length) return null;   // مفيش حاجة معروضة خالص: مفيش زبون ييجي على فاضي
     let kind = forceKind || chooseKind();
-    const inStock = pool.filter((x) => mmRuntime.g.shelves[x.id].stock > 0);
+    const inStock = pool.filter((x) => mmRuntime.shelfStock(mmRuntime.g, x.id) > 0);
     if (kind === 'thief' && !inStock.length) kind = 'normal';
     if (kind === 'trolley' && inStock.length < 2) kind = 'normal';
     let it = v2Pick(pool);
-    if (mmRuntime.g.shelves[it.id].stock <= 0 && Math.random() < 0.65) { if (inStock.length) it = v2Pick(inStock); }
+    if (mmRuntime.shelfStock(mmRuntime.g, it.id) <= 0 && Math.random() < 0.65) { if (inStock.length) it = v2Pick(inStock); }
     if (kind === 'kid') { const cheap = pool.filter((x) => x.price <= 6); if (cheap.length) it = mmRuntime.pick(cheap); }
     if (kind === 'thief') it = mmRuntime.pick(inStock);
     let look;
@@ -69,12 +70,15 @@ function newCustomer(forceKind) {
       if (a.wants) { for (let k = 0; extra > 0; k++) { a.wants[k % a.wants.length].qty++; extra--; } } else a.qty += extra;
     }
     a.tol *= v2TolMul(a.itemId);
-    const sel = a.itemId;
-    const wp = waitPt(slotOf(mmRuntime.g, sel), a.shelfOff, mmRuntime.rand(0, 0.3));
+    // قسم معيّن بالاسم في a.sec (a.slot محجوزة لمكان الطابور): اللي فيه
+    // الكمية لو موجود، وموزّع بالتساوي على الأقسام المكررة
+    a.sec = mmRuntime.pickSection(mmRuntime.g, a.itemId, { qty: a.wants ? a.wants[0].qty : a.qty, random: true });
+    const wp = waitPt(a.sec, a.shelfOff, mmRuntime.rand(0, 0.3));
     a.route = navPath(mmRuntime.ENTRY_IN[0], mmRuntime.ENTRY_IN[1], wp[0], wp[1]);
     mmRuntime.actors.push(a); snd('door', 0.8);
     { const _gd = Object.values(mmRuntime.g.agents || {}).find((a) => a.role === 'door'); if (_gd) _gd.wave = 1.3; }
     if (kind !== 'normal') { const q = mmRuntime.KIND_TAG[kind]; addFloat(a.x + 0.2, 2.0, a.z, q[0], q[1]); }
+    return a;
   }
 
 function tipFor(c) {
@@ -88,7 +92,7 @@ function tipFor(c) {
 
 function caught(a, by) {
     const { unlockAch, addFloat, snd, toast } = mmRuntime;
-    if (a.stolen) { const sh = mmRuntime.g.shelves[a.stolen.id]; sh.stock = Math.min(mmRuntime.capOf(mmRuntime.g), sh.stock + a.stolen.qty); }
+    if (a.stolen) mmRuntime.returnUnits(mmRuntime.g, a.stolen.id, a.stolen.qty, a.stolen.sec, a.stolen.fresh);   // لقسمها الأصلي بصلاحيتها، والفائض للمخزن
     a.stolen = null; a.state = 'leave'; a.happy = false; a.mood = 'angry'; a.spd = 3.2;
     mmRuntime.g.caught++; unlockAch('thief');
     const rw = by === 'player' ? 6 : 0;

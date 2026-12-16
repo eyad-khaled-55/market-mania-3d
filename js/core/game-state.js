@@ -17,7 +17,9 @@ function planEvent(day) {
 function fresh(day, coins, up) {
     const { makeGoal, supplyFresh, v2Fresh, syncBays } = mmRuntime;
     const gg = { staff: { restock: false, cashier: false, door: false, organizer: false }, os: null, hist: [], ev: null, evPlan: null, evLog: [], costMul: 1, loss: 0, extra: 0, thefts: 0, caught: 0, tips: 0, blink: 0, rs: null, gd: null, spoiled: 0, goal: makeGoal(day), goalPaid: 0, tut: null, up: Object.assign({}, up || {}), c1: { cust: null, t: 0, total: 0 }, c2: { cust: null, t: 0 }, roster: [], staffSeq: 1, agents: {}, supply: supplyFresh(), helperT: 0, phase: 'playing', closing: false, failing: false, day: day, coins: coins, dayCoins: 0, served: 0, missed: 0, walkouts: 0, walkoutFineGroups: 0, walkoutFines: 0, unplaced: [], placementPaused: false, timeLeft: mmRuntime.CONFIG.daySeconds, spawnIn: 1.4,
-      shelves: Object.fromEntries(mmRuntime.ITEMS.map((it) => [it.id, { stock: mmRuntime.CONFIG.startStock }])),
+      // مخزون كل قسم لوحده: الأقسام الأربعة الابتدائية بس فيها بضاعة بداية،
+      // وأي صنف يتضاف أو يتعرض بعد كده يبدأ من صفر (مفيش ٣ قطع هدية خفية)
+      sec: (() => { const a = Array.from({ length: mmRuntime.NS }, () => ({ stock: 0, fresh: 100 })); [0, 1, 2, 4].forEach((s) => { if (a[s]) a[s].stock = mmRuntime.CONFIG.startStock; }); return a; })(),
       prices: Object.fromEntries(mmRuntime.ITEMS.map((it) => [it.id, it.price])),
       store: Object.fromEntries(mmRuntime.ITEMS.map((it, i) => [it.id, i < mmRuntime.CONFIG.startItems ? mmRuntime.E.startStoreCartons * mmRuntime.E.cartonSize : 0])),
       door: Object.fromEntries(mmRuntime.ITEMS.map((it) => [it.id, 0])),

@@ -120,7 +120,7 @@ function sbTools() {
         if (t === 'noev') { mmRuntime.g.costMul = 1; mmRuntime.g.ev = null; toast('رجعت الأسعار', 1500); }
         if (t === 'ups') { mmRuntime.CONFIG.upgrades.forEach((u) => { mmRuntime.g.up[u.id] = u.costs.length; }); toast('كل الترقيات اتفتحت', 1800); }
         if (t === 'staff') { mmRuntime.CONFIG.upgrades.forEach((u) => { mmRuntime.g.up[u.id] = u.costs.length; }); mmRuntime.g.roster = Object.keys(mmRuntime.CONFIG.staff).map((k) => ({ uid: mmRuntime.g.staffSeq++, role: k, level: 2 })); syncRoster(); toast('كل الموظفين اشتغلوا', 1800); }
-        if (t === 'fill') { mmRuntime.unlocked().forEach((it) => { mmRuntime.g.shelves[it.id].stock = mmRuntime.capOf(mmRuntime.g); mmRuntime.g.store[it.id] = Math.max(mmRuntime.g.store[it.id] || 0, 60); }); toast('الرفوف اتملت والمخزن اتزوّد', 1800); }
+        if (t === 'fill') { for (let s2 = 0; s2 < mmRuntime.NS; s2++) if (mmRuntime.slotItem(mmRuntime.g, s2)) { mmRuntime.g.sec[s2].stock = mmRuntime.capOf(mmRuntime.g); mmRuntime.g.sec[s2].fresh = 100; } mmRuntime.listedItems(mmRuntime.g).forEach((it) => { mmRuntime.g.store[it.id] = Math.max(mmRuntime.g.store[it.id] || 0, 60); }); toast('كل الأقسام اتملت والمخزن اتزوّد', 1800); }
         snd('click');
       };
     });

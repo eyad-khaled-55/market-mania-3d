@@ -27,7 +27,9 @@ function v2Clean(d) {
   }
 
 function v2FreshOf(id) {
-    const { ensureV2 } = mmRuntime; const v = ensureV2(mmRuntime.g); return v.freshness[id] == null ? 100 : v.freshness[id]; }
+    // أقدم قسم فيه بضاعة للصنف ده؛ الصلاحية الحقيقية لكل قسم في g.sec
+    const ss = mmRuntime.sectionsOf(mmRuntime.g, id).filter((s) => mmRuntime.secOf(mmRuntime.g, s).stock > 0);
+    return ss.length ? Math.min.apply(null, ss.map((s) => mmRuntime.secOf(mmRuntime.g, s).fresh)) : 100; }
 
   return {
     init() {

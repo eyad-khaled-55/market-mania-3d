@@ -56,7 +56,7 @@ function spoilCold() {
     const { snd } = mmRuntime;
     const ev = mmRuntime.g.ev; ev.done = true; ev.ok = false; ev.fixing = false;
     let lost = 0, val = 0;
-    mmRuntime.COLD.forEach((id) => { if (mmRuntime.IDX[id] >= mmRuntime.nItems(mmRuntime.g)) return; const sh = mmRuntime.g.shelves[id], n = Math.ceil(sh.stock * mmRuntime.CONFIG.events.spoil); if (n > 0) { sh.stock -= n; lost += n; val += n * mmRuntime.costOf(id); } });
+    mmRuntime.COLD.forEach((id) => mmRuntime.sectionsOf(mmRuntime.g, id).forEach((s) => { const q = mmRuntime.g.sec[s], n = Math.ceil(q.stock * mmRuntime.CONFIG.events.spoil); if (n > 0) { q.stock -= n; if (q.stock <= 0) { q.stock = 0; q.fresh = 100; } lost += n; val += n * mmRuntime.costOf(id); } }));   // نسبة البوظان على كل قسم لوحده
     mmRuntime.g.loss += val; mmRuntime.g.spoiled += lost;
     banner('🤢 البضاعة باظت', lost ? 'رميت ' + lost + ' قطعة من التلاجة (-' + val + ' ج) · الفني صلّحها' : 'التلاجة اتصلحت بس مكنش فيها حاجة', 'bad'); snd('angry', 0.8);
     mmRuntime.g.evLog.push('🧊 التلاجة باظت ورميت ' + lost + ' قطعة (-' + val + ' ج)');

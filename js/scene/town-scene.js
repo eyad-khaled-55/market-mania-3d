@@ -35,7 +35,7 @@ function drawV2World() {
         drawPerson({ x: mmRuntime.V2_RIDER[0], z: mmRuntime.V2_RIDER[1], yaw: 0, scale: 1, phase: 0, moving: false, hop: 0, skin: '#c98a5f', shirt: '#12877a', pants: '#26324a', hair: '#1b1b1b', shoe: '#26262b', hairStyle: 'short', cap: '#ffd166', style: 'vest', apron: '#ffd166', mood: 'happy', t: mmRuntime.clock, seed: 31, w: { wave: o.st === 'ready' ? 1 : 0 } });
         if (mmRuntime.g.phase === 'playing' && !mmRuntime.photoMode) {
           if (o.st === 'ready') pushRing(mmRuntime.V2_RIDER[0], mmRuntime.V2_RIDER[1], 0.65, 'rgba(255,209,102,.95)', 4);
-          o.lines.filter((l) => !l.got).forEach((l) => { const s = slotOf(mmRuntime.g, l.id); if (s >= 0) { const cp = bayP(s >> 1, ((s & 1) ? 0.3 : -0.3), 0.95); pushRing(cp[0], cp[1], 0.48, 'rgba(96,196,255,.95)', 4); } });
+          o.lines.filter((l) => !l.got).forEach((l) => mmRuntime.sectionsOf(mmRuntime.g, l.id).filter((s) => mmRuntime.secOf(mmRuntime.g, s).stock >= l.qty).forEach((s) => { const cp = bayP(s >> 1, ((s & 1) ? 0.3 : -0.3), 0.95); pushRing(cp[0], cp[1], 0.48, 'rgba(96,196,255,.95)', 4); }));
         }
       }
     }

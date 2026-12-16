@@ -25,6 +25,7 @@ function howTo() {
       '<span>🪵 الرفوف خشب وبوضع حر · اشتري أو شيل رف وحطه في أي مكان ولفّه</span>' +
       '<span>📦 المخزن أوضة ملحقة بباب داخلي في الحيطة الغربية</span>' +
       '<span>📦 رف فضي؟ هات كرتونة من المخزن أو من الباب</span>' +
+      '<span>🗄️ مفيش مكان ثابت لأي صنف: كل رف قسمين مستقلين، حط أي صنف مناسب في أي قسم فاضي بإيدك وكرّره في أقسام كتير لو عايز · الرف الخشب للناشف، واللبن والمشروبات لتلاجة العصاير، واللحوم والجبن لتلاجتهم</span>' +
       '<span>🧾 كاشير فيزيائي غرب البوابة · F عنده، دوس المنتجات على السير وأزرار شاشته بنفسك · Esc للخروج</span>' +
       '<span>💸 غالي = زباين تمشي · رخيص = ربح أقل</span>' +
       '<span>🎯 كل يوم له هدف · لو حققته بتاخد مكافأة</span>' +
@@ -150,6 +151,7 @@ function continueRun(sd) {
     mmRuntime.g = fresh(sd.day, sd.coins, sd.up);
     if (sd.v2) { mmRuntime.g.v2 = sd.v2; ensureV2(mmRuntime.g); }
     if (sd.sl) Object.assign(mmRuntime.g.staffLv, sd.sl);
+    mmRuntime.g.sec = [];   // أقسام اللعبة الجديدة الابتدائية ما تتلزقش على حفظ قديم؛ الترحيل تحت بعد المخزن والباب
     if (sd.bays) mmRuntime.g.bays = sd.bays; if (sd.slots) mmRuntime.g.slots = sd.slots; if (sd.listed) mmRuntime.g.listed = sd.listed; if (sd.bpos) mmRuntime.g.bpos = sd.bpos; if (sd.bplace) mmRuntime.g.bplace = sd.bplace; mmRuntime.g.unplaced = Array.isArray(sd.unplaced) ? sd.unplaced.slice() : []; if (Number.isInteger(sd.pendingHold) && !mmRuntime.g.unplaced.includes(sd.pendingHold)) mmRuntime.g.unplaced.push(sd.pendingHold); mmRuntime.g.placementPaused = !!sd.placementPaused; if (sd.room) mmRuntime.g.room = sd.room; if (sd.hist) mmRuntime.g.hist = sd.hist; if (sd.soldAll) mmRuntime.g.soldAll = sd.soldAll;
     syncBays(mmRuntime.g);
     if (sd.maint) mmRuntime.g.maint = { lamp: Number.isInteger(sd.maint.lamp) ? sd.maint.lamp : -1, belt: !!sd.maint.belt, fridge: !!sd.maint.fridge, t: Number.isFinite(+sd.maint.t) ? +sd.maint.t : 110 };
@@ -182,13 +184,33 @@ function continueRun(sd) {
     mmRuntime.g.staffSeq = Math.max(mmRuntime.g.staffSeq, mmRuntime.g.roster.reduce((m, w) => Math.max(m, w.uid + 1), 1)); syncRoster();
     mmRuntime.g.supply = sd.supply || supplyFresh(); ensureSupply();
     mmRuntime.g.loss = sd.loss || 0; mmRuntime.g.extra = sd.extra || 0; mmRuntime.g.thefts = sd.thefts || 0; mmRuntime.g.caught = sd.caught || 0; mmRuntime.g.tips = sd.tips || 0; mmRuntime.g.evLog = sd.evLog || [];
-    mmRuntime.ITEMS.forEach((it) => { if (sd.stock && sd.stock[it.id] != null) mmRuntime.g.shelves[it.id].stock = sd.stock[it.id]; });
     mmRuntime.g.dayCoins = sd.dayCoins || 0; mmRuntime.g.served = sd.served || 0; mmRuntime.g.walkouts = sd.walkouts || 0; mmRuntime.g.walkoutFineGroups = sd.walkoutFineGroups || 0; mmRuntime.g.walkoutFines = sd.walkoutFines || 0; mmRuntime.g.failing = false;
     mmRuntime.ITEMS.forEach((it) => {
       if (sd.prices && sd.prices[it.id] != null) mmRuntime.g.prices[it.id] = sd.prices[it.id];
       if (sd.store && sd.store[it.id] != null) mmRuntime.g.store[it.id] = sd.store[it.id];
       if (sd.door && sd.door[it.id] != null) mmRuntime.g.door[it.id] = sd.door[it.id];
     });
+    if (Array.isArray(sd.sec)) { mmRuntime.g.sec = sd.sec; syncBays(mmRuntime.g); }   // v6: كل قسم بمخزونه وصلاحيته، وsyncBays بينضف ويرجّع بضاعة أي قسم مش صالح للمخزن
+    else if (sd.stock) {
+      // ترحيل المخزون العام القديم للأقسام، من غير هدايا: المعروض الصالح يروح
+      // لأقسامه لحد سعة كل قسم والفائض للمخزن؛ اللي في الكتالوج أو كان في
+      // خانة مش صالحة يروح المخزن كامل؛ واللي لا في الكتالوج ولا عمره اتعرض
+      // كان ٣ قطع وهمية من إنشاء اللعبة القديم لكل صنف في الكتالوج، فبيتساب.
+      const oldFresh = (sd.v2 && sd.v2.freshness) || {};
+      mmRuntime.ITEMS.forEach((it) => {
+        if (sd.stock[it.id] == null) return;
+        let n = Number.isFinite(+sd.stock[it.id]) ? Math.max(0, Math.floor(+sd.stock[it.id])) : 0;
+        if (!n) return;
+        const fr = Number.isFinite(+oldFresh[it.id]) ? mmRuntime.clamp(+oldFresh[it.id], 0, 100) : 100;
+        const ss = mmRuntime.sectionsOf(mmRuntime.g, it.id);
+        if (ss.length) {
+          ss.forEach((s2) => { if (n > 0) { const put = Math.min(n, mmRuntime.capOf(mmRuntime.g)); mmRuntime.g.sec[s2] = { stock: put, fresh: fr }; n -= put; } });
+          if (n > 0) mmRuntime.g.store[it.id] = (mmRuntime.g.store[it.id] || 0) + n;
+        } else if (mmRuntime.g.listed[it.id] || mmRuntime.g.slots.includes(it.id)) mmRuntime.g.store[it.id] = (mmRuntime.g.store[it.id] || 0) + n;
+      });
+      syncBays(mmRuntime.g);
+    }
+    { const _v2 = ensureV2(mmRuntime.g); delete _v2.freshness; delete _v2.prevStock; }   // الصلاحية العامة خلص دورها
     if (sd.orders) mmRuntime.g.orders = sd.orders.slice();
     if (sd.courier && Object.keys(sd.courier.items).length) mmRuntime.g.orders.unshift(Object.assign({}, sd.courier, { eta: 0 }));
     if (sd.ds) { mmRuntime.g.cogs = sd.ds.cogs || 0; mmRuntime.g.refused = sd.ds.refused || 0; mmRuntime.g.stockouts = sd.ds.stockouts || 0; mmRuntime.g.fixed = sd.ds.fixed || null; mmRuntime.g.net = sd.ds.net || 0; mmRuntime.g.rescued = sd.ds.rescued || 0; mmRuntime.g.sold = sd.ds.sold || {}; }

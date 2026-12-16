@@ -161,21 +161,24 @@ function drawOutsideDyn(g, cz, ov) {
   const L = mmRuntime.LX0 - mmRuntime.SG, SR = storRect(g), R0 = SR.x0, D = SR.z1;
   { // دايمًا: حيطان المخزن الديناميكية تحجبها من أي منطقة غلط
     const region2 = 0.95, stBoards = 2 + mmRuntime.lvl(g, 'store');
-    for (let i = 0; i < mmRuntime.NS; i++) {
-      const it = slotItem(g, i); if (!it) continue;
-      const pp = pileP(g, i), px = pp[0], pz = pp[1], n = Math.ceil((g.store[it.id] || 0) / mmRuntime.E.cartonSize);
-      const uh = 0.38 + stBoards * 0.4;
-      mmRuntime.boxShape(px, 0.02, pz, 0.46, 0.04, 0.66, 0, '#7c8894', { region: region2 });
-      for (const dx2 of [-0.2, 0.2]) mmRuntime.boxShape(px + dx2, uh / 2, pz - 0.24, 0.05, uh, 0.05, 0, '#8d99a6', { region: region2 });
-      for (let b2 = 0; b2 < stBoards; b2++) {
-        const by = 0.34 + b2 * 0.4;
-        mmRuntime.boxShape(px, by, pz, 0.46, 0.04, 0.62, 0, '#a9b4bf', { region: region2, grad: true });
-        if (b2 < n) { mmRuntime.boxShape(px, by + 0.19, pz, 0.36, 0.32, 0.5, 0, b2 % 2 ? '#d6a56a' : '#c8955a', { region: region2, grad: true }); mmRuntime.boxShape(px, by + 0.19, pz + 0.26, 0.2, 0.18, 0.03, 0, it.color, { region: region2 }); }
+    for (const it of mmRuntime.pileItems(g)) {
+      // خانة رف مخزن مميزة لكل صنف في الكتالوج، معروض أو لسه مالوش قسم؛
+      // المستوى التاني فوق الأول، واللافتة بالأيقونة والعدد من الناحيتين
+      const pp = pileP(g, it.id), px = pp[0], pz = pp[1], Y = pp[2], n = Math.ceil((g.store[it.id] || 0) / mmRuntime.E.cartonSize);
+      mmRuntime.boxShape(px, Y - 0.30, pz, 0.46, 0.04, 0.62, 0, '#a9b4bf', { region: region2, grad: true });
+      for (const dx2 of [-0.21, 0.21]) for (const dz2 of [-0.28, 0.28]) mmRuntime.boxShape(px + dx2, Y, pz + dz2, 0.045, 0.92, 0.045, 0, '#8d99a6', { region: region2 });
+      if (n > 0) {
+        mmRuntime.boxShape(px, Y - 0.05, pz, 0.36, 0.40, 0.50, 0, '#c8955a', { region: region2, grad: true });
+        mmRuntime.boxShape(px, Y - 0.05, pz + 0.26, 0.22, 0.22, 0.02, 0, it.color, { region: region2 });
+        mmRuntime.boxShape(px, Y - 0.05, pz - 0.26, 0.22, 0.22, 0.02, 0, it.color, { region: region2 });
+        if (n >= 2) mmRuntime.boxShape(px, Y + 0.28, pz, 0.32, 0.22, 0.44, 0, '#d6a56a', { region: region2, grad: true });
       }
-      mmRuntime.boxShape(px, uh + 0.03, pz, 0.5, 0.06, 0.66, 0, '#6b7683', { region: region2 });
-      mmRuntime.boxShape(px, uh + 0.28, pz + 0.04, 0.42, 0.46, 0.035, 0, '#26313a', {}); label3([px, uh + 0.20, pz + 0.065], it.id, 0.16, '#fff', { kind:'icon', plane:true, yaw:0, w:0.34, h:0.24 });
-      label3([px, uh + 0.42, pz + 0.065], n > 0 ? '‪×' + n + '‬' : 'فاضي', 0.12, n > 0 ? '#fff' : '#ffb3a3', { plane:true, yaw:0, w:0.36, h:0.17 });
-      shadowEllipse(px, pz + 0.02, 0.24, 0.36, 0.18);
+      for (const sd2 of [1, -1]) {
+        mmRuntime.boxShape(px, Y + 0.42, pz + sd2 * 0.30, 0.42, 0.34, 0.03, 0, '#26313a', { region: region2 });
+        label3([px, Y + 0.36, pz + sd2 * 0.325], it.id, 0.14, '#fff', { kind:'icon', plane:true, yaw: sd2 > 0 ? 0 : Math.PI, w:0.32, h:0.20 });
+        label3([px, Y + 0.52, pz + sd2 * 0.325], n > 0 ? '‪×' + n + '‬' : 'فاضي', 0.11, n > 0 ? '#fff' : '#ffb3a3', { plane:true, yaw: sd2 > 0 ? 0 : Math.PI, w:0.34, h:0.15 });
+      }
+      if (Y < 1) shadowEllipse(px, pz + 0.02, 0.24, 0.36, 0.18);
     }
     mmRuntime.boxShape((R0 + L) / 2, 2.82, SR.z0 + 0.045, 1.5, 0.38, 0.05, 0, '#173d35', {}); label3([(R0 + L) / 2, 2.82, SR.z0 + 0.078], 'المخزن', 0.25, '#ffffff', { plane:true, yaw:0, w:1.35, h:0.32 });
   }

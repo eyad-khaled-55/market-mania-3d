@@ -70,11 +70,11 @@ function cancelShelf() {
   }
 
 function rerouteActors() {
-    const { waitPt, slotOf, navPath } = mmRuntime;
+    const { waitPt, navPath } = mmRuntime;
     mmRuntime.NAV.ready = false;
     for (const a of mmRuntime.actors) {
       a.queuePath = null; a.exitPath = null;
-      if (a.state === 'toShelf' || a.state === 'shelfWait') { const wp = waitPt(slotOf(mmRuntime.g, a.itemId), a.shelfOff, 0); a.route = navPath(a.x, a.z, wp[0], wp[1]); a.state = 'toShelf'; a.lookT = 0; }
+      if (a.state === 'toShelf' || a.state === 'shelfWait') { if (!mmRuntime.slotItem(mmRuntime.g, a.sec) || mmRuntime.g.slots[a.sec] !== a.itemId) a.sec = mmRuntime.pickSection(mmRuntime.g, a.itemId, { x: a.x, z: a.z }); const wp = waitPt(a.sec, a.shelfOff, 0); a.route = navPath(a.x, a.z, wp[0], wp[1]); a.state = 'toShelf'; a.lookT = 0; }
     }
   }
 
@@ -123,16 +123,24 @@ function computeAim() {
     if (mmRuntime.holdBay >= 0) {
       // في إيدك رف · مفيش تصويب تاني · بتحطه بالزرار
     } else if (!mmRuntime.player.carry) {
-      for (i = 0; i < mmRuntime.NS; i++) {
-        it = slotItem(mmRuntime.g, i); if (!it) continue;
-        if ((mmRuntime.g.door[it.id] || 0) > 0) { const q = doorP(mmRuntime.g, i); cons(q[0], 0.42, q[1], { kind: 'pick', pri: 3, id: it.id, src: mmRuntime.g.door, x: q[0], z: q[1], by: 0.35 }, 1.9); }
-        if ((mmRuntime.g.store[it.id] || 0) > 0) { const q = pileP(mmRuntime.g, i); cons(q[0], 0.7, q[1], { kind: 'pick', pri: 3, id: it.id, src: mmRuntime.g.store, x: q[0], z: q[1], by: 0.5 }, 2.0); }
+      // كرتونة فيزيائية لكل صنف واصل أو في المخزن، معروض أو لسه مالوش قسم
+      for (it of mmRuntime.ITEMS) {
+        if ((mmRuntime.g.door[it.id] || 0) > 0) { const q = doorP(mmRuntime.g, it.id); cons(q[0], q[2], q[1], { kind: 'pick', pri: 3, id: it.id, src: mmRuntime.g.door, x: q[0], z: q[1], by: 0.35 }, 2.7); }
+        if ((mmRuntime.g.store[it.id] || 0) > 0) { const q = pileP(mmRuntime.g, it.id); cons(q[0], q[2], q[1], { kind: 'pick', pri: 3, id: it.id, src: mmRuntime.g.store, x: q[0], z: q[1], by: 0.5 }, 2.0); }
       }
       for (let b = 0; b < mmRuntime.NB; b++) { if (!mmRuntime.bayPlaced(mmRuntime.g, b)) continue; const cp = bayP(b, 0, 0.55); cons(cp[0], 1.0, cp[1], { kind: 'grab', pri: 2, bay: b, x: cp[0], z: cp[1], by: 0.95 }, 2.3); }
     } else {
-      const id = mmRuntime.player.carry, si = slotOf(mmRuntime.g, id);
-      if (si >= 0 && mmRuntime.g.shelves[id].stock < mmRuntime.capOf(mmRuntime.g)) { const cp = bayP(si >> 1, ((si & 1) ? 0.3 : -0.3), 0.95); cons(cp[0], 0.75, cp[1], { kind: 'place', pri: 6, minCos: 0.35, id: id, x: cp[0], z: cp[1], by: 0.7 }, 2.0); }
-      if (si >= 0) { const q = pileP(mmRuntime.g, si); cons(q[0], 0.7, q[1], { kind: 'ret', pri: 6, id: id, src: mmRuntime.g.store, x: q[0], z: q[1], by: 0.5 }, 2.0); }
+      // كل قسم موضوع مرشّح بنفس الأولوية، والأقرب لمركز الشاشة يكسب: كده
+      // القسم الفاضي المناسب أو نفس الصنف يترص، والقسم الغلط (نوع تاني أو
+      // صنف تاني أو مليان) يتصوّب عليه فعلًا ويترفض بسبب واضح، من غير ما
+      // قسم مناسب جنبه يسرق الفعل ولا هو يسرق فعل مناسب مصوّب عليه.
+      const id = mmRuntime.player.carry;
+      for (i = 0; i < mmRuntime.NS; i++) {
+        if (!mmRuntime.bayPlaced(mmRuntime.g, i >> 1)) continue;
+        const cp = bayP(i >> 1, ((i & 1) ? 0.3 : -0.3), 0.95);
+        cons(cp[0], 0.95, cp[1], { kind: 'place', pri: 6, minCos: 0.35, id: id, sec: i, bad: mmRuntime.sectionProblem(mmRuntime.g, i, id), x: cp[0], z: cp[1], by: 0.7 }, 2.0);
+      }
+      { const q = pileP(mmRuntime.g, id); cons(q[0], q[2], q[1], { kind: 'ret', pri: 6, id: id, src: mmRuntime.g.store, x: q[0], z: q[1], by: 0.5 }, 2.0); }
     }
     if (mmRuntime.holdBay < 0) {
       cons(mmRuntime.LX0, 1.2, mmRuntime.ENTRY_Z, { kind: 'door', pri: 4, door: 'shop', anyZone: true, x: mmRuntime.LX0, z: mmRuntime.ENTRY_Z }, 2.4);
@@ -169,7 +177,7 @@ function drawAim() {
       mmRuntime.ctx.stroke();
       mmRuntime.ctx.font = '700 13px ' + mmRuntime.EMOJI_FONT; mmRuntime.ctx.textAlign = 'center'; mmRuntime.ctx.textBaseline = 'middle';
       mmRuntime.ctx.fillStyle = '#bff5d8';
-      const nm = mmRuntime.aim.kind === 'broom' ? (mmRuntime.g.broomHeld ? 'رجّع المقشة' : 'المقشة') : mmRuntime.aim.kind === 'maint' ? 'صلّح ' + ({ lamp: 'اللمبة', belt: 'السير', fridge: 'التلاجة' }[mmRuntime.aim.what]) + ' · ' + mmRuntime.MAINT_COST[mmRuntime.aim.what] + ' ج' : mmRuntime.aim.kind === 'v2clean' ? (mmRuntime.g.broomHeld ? 'اكنس هنا' : 'محتاج المقشة') : mmRuntime.aim.kind === 'v2collect' ? 'طلب أونلاين: ' + mmRuntime.ITEMS[mmRuntime.IDX[mmRuntime.aim.id]].name : mmRuntime.aim.kind === 'v2deliver' ? 'مندوب الدليفري' : mmRuntime.aim.kind === 'sign' ? (mmRuntime.g.shopOpen ? 'يافطة: مفتوح' : 'يافطة: مغلق') : mmRuntime.aim.kind === 'door' ? 'باب المخزن' : mmRuntime.aim.kind === 'grab' ? 'رف ' + mmRuntime.BAY_TYPES[mmRuntime.g.bays[mmRuntime.aim.bay]].name : mmRuntime.aim.kind === 'place' ? 'رف ' + mmRuntime.ITEMS[mmRuntime.IDX[mmRuntime.aim.id]].name : 'كرتونة ' + mmRuntime.ITEMS[mmRuntime.IDX[mmRuntime.aim.id]].name;
+      const nm = mmRuntime.aim.kind === 'broom' ? (mmRuntime.g.broomHeld ? 'رجّع المقشة' : 'المقشة') : mmRuntime.aim.kind === 'maint' ? 'صلّح ' + ({ lamp: 'اللمبة', belt: 'السير', fridge: 'التلاجة' }[mmRuntime.aim.what]) + ' · ' + mmRuntime.MAINT_COST[mmRuntime.aim.what] + ' ج' : mmRuntime.aim.kind === 'v2clean' ? (mmRuntime.g.broomHeld ? 'اكنس هنا' : 'محتاج المقشة') : mmRuntime.aim.kind === 'v2collect' ? 'طلب أونلاين: ' + mmRuntime.ITEMS[mmRuntime.IDX[mmRuntime.aim.id]].name : mmRuntime.aim.kind === 'v2deliver' ? 'مندوب الدليفري' : mmRuntime.aim.kind === 'sign' ? (mmRuntime.g.shopOpen ? 'يافطة: مفتوح' : 'يافطة: مغلق') : mmRuntime.aim.kind === 'door' ? 'باب المخزن' : mmRuntime.aim.kind === 'grab' ? 'رف ' + mmRuntime.BAY_TYPES[mmRuntime.g.bays[mmRuntime.aim.bay]].name : mmRuntime.aim.kind === 'place' ? (mmRuntime.aim.bad || (mmRuntime.slotItem(mmRuntime.g, mmRuntime.aim.sec) ? 'عبّي قسم ' + mmRuntime.ITEMS[mmRuntime.IDX[mmRuntime.aim.id]].name : 'حط ' + mmRuntime.ITEMS[mmRuntime.IDX[mmRuntime.aim.id]].name + ' هنا')) : 'كرتونة ' + mmRuntime.ITEMS[mmRuntime.IDX[mmRuntime.aim.id]].name;
       mmRuntime.ctx.fillText(nm, mmRuntime.aim.px, y1 + 14);
     }
     mmRuntime.ctx.restore();

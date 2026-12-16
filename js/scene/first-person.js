@@ -240,19 +240,22 @@ function guideTarget0() {
       if (st === 1) return null;
       if (st === 5 && !mmRuntime.playerAtTill) return { x: mmRuntime.TILL_SPOT[0], z: mmRuntime.TILL_SPOT[1], icon: 'till' };
       if (st === 2 && !mmRuntime.player.carry) {
-        for (let i = 0; i < mmRuntime.NS; i++) { const q = slotItem(mmRuntime.g, i); if (q && mmRuntime.g.door[q.id] > 0) { const _d = doorP(mmRuntime.g, i); return { x: _d[0], z: _d[1] - 0.7, icon: q.id }; } }
+        for (const q of mmRuntime.ITEMS) if (mmRuntime.g.door[q.id] > 0) { const _d = doorP(mmRuntime.g, q.id); return { x: _d[0] + 0.9, z: _d[1], icon: q.id }; }
         return { x: mmRuntime.DOCK.x + 1.2, z: mmRuntime.DOCK.z, icon: 'till' };
       }
     }
     if (mmRuntime.player.carry) {
-      const i = slotOf(mmRuntime.g, mmRuntime.player.carry);
-      if (i >= 0 && mmRuntime.g.shelves[mmRuntime.player.carry].stock < mmRuntime.capOf(mmRuntime.g)) { const cp = bayP(i >> 1, (i & 1) ? 0.3 : -0.3, 0.85); return { x: cp[0], z: cp[1], icon: mmRuntime.player.carry }; }
+      // أقرب قسم ينفع فعلًا: نفس الصنف الناقص أو فاضي مناسب، وإلا خانة المخزن
+      let bi2 = -1, bd2 = 1e9;
+      for (let i = 0; i < mmRuntime.NS; i++) { if (!mmRuntime.canStock(mmRuntime.g, i, mmRuntime.player.carry)) continue; const cp = bayP(i >> 1, (i & 1) ? 0.3 : -0.3, 0.85), d2 = Math.hypot(cp[0] - mmRuntime.player.x, cp[1] - mmRuntime.player.z) - (slotItem(mmRuntime.g, i) ? 0.6 : 0); if (d2 < bd2) { bd2 = d2; bi2 = i; } }
+      if (bi2 >= 0) { const cp = bayP(bi2 >> 1, (bi2 & 1) ? 0.3 : -0.3, 0.85); return { x: cp[0], z: cp[1], icon: mmRuntime.player.carry, sec: bi2 }; }
+      const _q = pileP(mmRuntime.g, mmRuntime.player.carry); return { x: _q[0], z: _q[1], icon: mmRuntime.player.carry };
     }
     if (mmRuntime.actors.some((a) => a.state === 'queue' || a.state === 'atCounter') && !mmRuntime.playerAtTill) return { x: mmRuntime.TILL_SPOT[0], z: mmRuntime.TILL_SPOT[1], icon: 'till' };
     if (!mmRuntime.player.carry) {
       let bi = -1, bs = 2;
-      for (let i = 0; i < mmRuntime.NS; i++) { const q = slotItem(mmRuntime.g, i); if (!q) continue; const gid = q.id, st = mmRuntime.g.shelves[gid].stock; if (st < bs && (mmRuntime.g.store[gid] > 0 || mmRuntime.g.door[gid] > 0)) { bs = st; bi = i; } }
-      if (bi >= 0) { const gid = slotItem(mmRuntime.g, bi).id, _p = mmRuntime.g.store[gid] > 0 ? pileP(mmRuntime.g, bi) : doorP(mmRuntime.g, bi); return { x: _p[0], z: _p[1], icon: gid }; }
+      for (let i = 0; i < mmRuntime.NS; i++) { const q = slotItem(mmRuntime.g, i); if (!q) continue; const gid = q.id, st = mmRuntime.secOf(mmRuntime.g, i).stock; if (st < bs && (mmRuntime.g.store[gid] > 0 || mmRuntime.g.door[gid] > 0)) { bs = st; bi = i; } }
+      if (bi >= 0) { const gid = slotItem(mmRuntime.g, bi).id, _p = mmRuntime.g.store[gid] > 0 ? pileP(mmRuntime.g, gid) : doorP(mmRuntime.g, gid); return { x: _p[0], z: _p[1], icon: gid, sec: bi }; }
     }
     return null;
   }

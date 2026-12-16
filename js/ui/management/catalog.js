@@ -2,7 +2,9 @@
 // Phase 1: لوحة إدارة منفصلة؛ نفس المنطق والأرقام، والتسجيل في index.js بالترتيب الأصلي.
 export function catalogPanel(mmRuntime) {
 function whereIs(id) {
-    const { slotOf } = mmRuntime; const s2 = slotOf(mmRuntime.g, id); return s2 < 0 ? 'مش معروض (حطه من 🏪 تجهيز المحل)' : 'معروض على ' + mmRuntime.BAY_TYPES[mmRuntime.g.bays[s2 >> 1]].name; }
+    const ss = mmRuntime.sectionsOf(mmRuntime.g, id);
+    return !ss.length ? 'مش معروض · اطلبه وحط كرتونته بإيدك في أي قسم مناسب، أو من 🏪 تجهيز المحل'
+      : 'معروض في ' + ss.length + (ss.length === 1 ? ' قسم' : ' أقسام') + ' · على الرفوف ' + mmRuntime.shelfStock(mmRuntime.g, id); }
 
 function catalogHTML() {
     const { icoImg } = mmRuntime;
@@ -14,7 +16,7 @@ function catalogHTML() {
         (has ? '<div class="mm-step"><span style="font-size:20px">✓</span></div>' : '<div class="mm-step"><button class="mm-buy" data-list="' + it.id + '"' + (mmRuntime.g.coins >= it.list ? '' : ' disabled') + '>🪙 ' + it.list + '</button></div>') + '</div>';
     }).join('');
     const cnt = mmRuntime.ITEMS.filter((it) => mmRuntime.g.listed[it.id]).length;
-    return chips + '<div class="mm-tip">' + cnt + ' من ' + mmRuntime.ITEMS.length + ' منتج في كتالوجك · المنتج لازم يتضاف هنا الأول، وبعدين تحطه على رف أو تلاجة مناسبة من تجهيز المحل</div><div class="mm-grid">' + rows + '</div>';
+    return chips + '<div class="mm-tip">' + cnt + ' من ' + mmRuntime.ITEMS.length + ' منتج في كتالوجك · المنتج لازم يتضاف هنا الأول، وبعدين ينطلب على طول وتتحط كرتونته بإيدك في أي قسم مناسب فاضي، أو من تجهيز المحل</div><div class="mm-grid">' + rows + '</div>';
   }
 
   return { whereIs, catalogHTML };

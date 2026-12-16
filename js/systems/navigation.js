@@ -51,7 +51,7 @@ function outWalk(x, z) {
     if (x <= R0 - 0.55 && x >= R0 - 2.9 && z >= mmRuntime.Z0 - 8.25 && z <= mmRuntime.Z1) return true;
     if (z >= mmRuntime.FD0 + 0.32 && z <= mmRuntime.FD1 - 0.32 && x >= mmRuntime.LX0 - 0.7 && x < mmRuntime.LX0 + 0.55) return mmRuntime.DS.shop.o > 0.55 || x < mmRuntime.LX0 - 0.22 || x > mmRuntime.LX0 + 0.22;
     if (x >= R0 + 0.5 && x <= mmRuntime.LX0 - 0.35 && z >= SR.z0 + 0.5 && z <= SR.z1 - 0.5) {
-      for (let i = 0; i < mmRuntime.NS; i++) { if (!slotItem(mmRuntime.g, i)) continue; const q = pileP(mmRuntime.g, i); if (Math.abs(x - q[0]) < 0.42 && Math.abs(z - q[1]) < 0.48) return false; }
+      for (const it of mmRuntime.pileItems(mmRuntime.g)) { const q = pileP(mmRuntime.g, it.id); if (Math.abs(x - q[0]) < 0.42 && Math.abs(z - q[1]) < 0.48) return false; }   // صفوف الرفوف بس؛ الممرات والممر الشرقي للباب فاضيين
       return true;
     }
     return false;

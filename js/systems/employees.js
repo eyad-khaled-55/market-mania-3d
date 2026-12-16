@@ -64,13 +64,15 @@ function updateRestocker(dt0, w, idx) {
         if (!r.path.length && Math.hypot(r.x-r.home[0], r.z-r.home[1]) > 0.2) r.path = (r.x < mmRuntime.LX0 ? mmRuntime.ROUTE_IN() : []).concat([r.home.slice()]);
         walkPath(r, dt, 2.6); if (!r.path.length) r.yaw += mmRuntime.angd(Math.PI, r.yaw) * Math.min(1, dt*6); return;
       }
-      const claimed = mmRuntime.claimedStock(w.uid); let bi = -1, bs = 1e9;
-      for (let i=0;i<mmRuntime.NS;i++) { const sit=slotItem(mmRuntime.g,i); if(!sit||claimed.has(sit.id)) continue; const id=sit.id, st=mmRuntime.g.shelves[id].stock;
-        if (st < mmRuntime.capOf(mmRuntime.g)*0.6 && st < bs && (mmRuntime.g.store[id]>0||mmRuntime.g.door[id]>0) && mmRuntime.player.carry!==id) { bs=st; bi=i; } }
+      // حجز لكل قسم لوحده: مرصّفين يعبّوا قسمين لنفس الصنف مع بعض، ومحدش
+      // يعبّي نفس القسم مرتين. الفاضي من غير صنف ما بيتعيّنش تلقائيًا أبدًا.
+      const claimed = mmRuntime.claimedSections(w.uid); let bi = -1, bs = 1e9;
+      for (let i=0;i<mmRuntime.NS;i++) { const sit=slotItem(mmRuntime.g,i); if(!sit||claimed.has(i)) continue; const id=sit.id, st=mmRuntime.secOf(mmRuntime.g,i).stock;
+        if (st < mmRuntime.capOf(mmRuntime.g)*0.6 && st < bs && (mmRuntime.g.store[id]>0||mmRuntime.g.door[id]>0)) { bs=st; bi=i; } }
       if (bi<0) { r.t=1.2; return; }
       const id=slotItem(mmRuntime.g,bi).id, src=mmRuntime.g.store[id]>0?'store':'door'; r.id=id; r.si=bi; r.src=src; r.path=[];
-      if (src==='store') { const q=pileP(mmRuntime.g,bi); r.path=(r.x>=mmRuntime.LX0?mmRuntime.ROUTE_OUT():[]).concat([[q[0],q[1]+(q[1]>mmRuntime.ENTRY_Z?-0.85:0.85)]]); }
-      else r.path=(r.x<mmRuntime.LX0?mmRuntime.ROUTE_IN():[]).concat([[doorP(mmRuntime.g,bi)[0]+1.15,doorP(mmRuntime.g,bi)[1]]]);
+      if (src==='store') { const q=pileP(mmRuntime.g,id); r.path=(r.x>=mmRuntime.LX0?mmRuntime.ROUTE_OUT():[]).concat([[q[0],q[1]+(q[1]>mmRuntime.ENTRY_Z?-0.85:0.85)]]); }
+      else r.path=(r.x<mmRuntime.LX0?mmRuntime.ROUTE_IN():[]).concat([[doorP(mmRuntime.g,id)[0]+1.15,doorP(mmRuntime.g,id)[1]]]);
       r.st='toSrc'; return;
     }
     if (r.st==='toSrc') { if(walkPath(r,dt,3.8)){r.st='pick';r.t=.3;r.yaw=r.src==='store'?Math.PI:0;} return; }
@@ -83,8 +85,9 @@ function updateRestocker(dt0, w, idx) {
     if (r.st==='toShelf') { if(walkPath(r,dt,3.8)){r.st='place';r.t=.9;r.yaw=Math.PI;} return; }
     if (r.st==='place') {
       r.t-=dt; if(r.t>0)return;
-      const sh=mmRuntime.g.shelves[r.id], put=Math.max(0,Math.min(r.qty,mmRuntime.capOf(mmRuntime.g)-sh.stock));
-      sh.stock+=put; if(r.qty-put>0)mmRuntime.g.store[r.id]+=r.qty-put;
+      // القسم المحجوز نفسه لو لسه نفس الصنف، لحد سعته، والباقي للمخزن
+      const put=(mmRuntime.g.slots[r.si]===r.id && slotItem(mmRuntime.g,r.si)) ? mmRuntime.addSection(mmRuntime.g,r.si,r.qty,100) : 0;
+      if(r.qty-put>0)mmRuntime.g.store[r.id]=(mmRuntime.g.store[r.id]||0)+r.qty-put;
       addFloat(waitPt(r.si,0,-0.4)[0],2,waitPt(r.si,0,-0.4)[1],'+'+put+' 📦','#8be28b'); snd('shelf',.5);
       r.qty=0;r.st='idle';r.t=.7;r.path=[];r.id=null;
     }
@@ -97,10 +100,11 @@ function updateOrganizer(dt0, w, idx) {
     if(o.st==='idle'){
       o.id=null;o.t-=dt;
       if(o.t>0){walkPath(o,dt,2.6);if(!o.path.length)o.yaw+=mmRuntime.angd(Math.PI,o.yaw)*Math.min(1,dt*6);return;}
-      const claimed=mmRuntime.claimedStock(w.uid); let bi=-1,bn=0;
-      for(let i=0;i<mmRuntime.NS;i++){const sit=slotItem(mmRuntime.g,i);if(!sit||claimed.has(sit.id))continue;const id=sit.id;if((mmRuntime.g.door[id]||0)>bn){bn=mmRuntime.g.door[id];bi=i;}}
-      if(bi<0){o.t=1.4;return;}
-      o.id=slotItem(mmRuntime.g,bi).id;o.path=(o.x<mmRuntime.LX0?mmRuntime.ROUTE_IN():[]).concat([[doorP(mmRuntime.g,bi)[0]+1.15,doorP(mmRuntime.g,bi)[1]]]);o.st='toSrc';return;
+      // أي صنف واصل عند الباب، معروض أو لسه مالوش قسم؛ الحجز بالصنف بين المنظمين بس
+      const claimed=mmRuntime.claimedStock(w.uid); let bid=null,bn=0;
+      for(const sit of mmRuntime.ITEMS){if(claimed.has(sit.id))continue;if((mmRuntime.g.door[sit.id]||0)>bn){bn=mmRuntime.g.door[sit.id];bid=sit.id;}}
+      if(!bid){o.t=1.4;return;}
+      o.id=bid;o.path=(o.x<mmRuntime.LX0?mmRuntime.ROUTE_IN():[]).concat([[doorP(mmRuntime.g,bid)[0]+1.15,doorP(mmRuntime.g,bid)[1]]]);o.st='toSrc';return;
     }
     if(o.st==='toSrc'){if(walkPath(o,dt,3.6)){o.st='pick';o.t=.35;o.yaw=0;}return;}
     if(o.st==='pick'){
@@ -154,7 +158,8 @@ function updateWorkers(dt) {
 mmRuntime.ROUTE_OUT = () => [[mmRuntime.LX0 + 0.9, mmRuntime.ENTRY_Z], [mmRuntime.LX0 - 0.9, mmRuntime.ENTRY_Z], [mmRuntime.LX0 - 2.2, mmRuntime.ENTRY_Z]];
 mmRuntime.ROUTE_IN = () => [[mmRuntime.LX0 - 2.2, mmRuntime.ENTRY_Z], [mmRuntime.LX0 - 0.9, mmRuntime.ENTRY_Z], [mmRuntime.LX0 + 0.9, mmRuntime.ENTRY_Z]];
 mmRuntime.OPUT = () => [mmRuntime.LX0 - 3.3, mmRuntime.ENTRY_Z];
-mmRuntime.claimedStock = (uid) => new Set(Object.values(mmRuntime.g.agents || {}).filter((a) => a.uid !== uid && a.id && a.st !== 'idle').map((a) => a.id));
+mmRuntime.claimedStock = (uid) => new Set(Object.values(mmRuntime.g.agents || {}).filter((a) => a.uid !== uid && a.role === 'organizer' && a.id && a.st !== 'idle').map((a) => a.id));
+mmRuntime.claimedSections = (uid) => new Set(Object.values(mmRuntime.g.agents || {}).filter((a) => a.uid !== uid && a.role === 'restock' && a.id && a.st !== 'idle' && Number.isInteger(a.si)).map((a) => a.si));
     },
   };
 }

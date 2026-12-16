@@ -24,9 +24,9 @@ function fitHTML() {
       let inner = '';
       for (let sd = 0; sd < 2; sd++) {
         const s2 = b * 2 + sd, it = slotItem(mmRuntime.g, s2);
-        if (it) inner += '<div class="mm-fs">' + icoImg(it.id) + '<span>' + it.name + '</span><button data-fit="rm:' + s2 + '">✕</button></div>';
+        if (it) inner += '<div class="mm-fs">' + icoImg(it.id) + '<span>' + it.name + ' · ' + mmRuntime.secOf(mmRuntime.g, s2).stock + '/' + mmRuntime.capOf(mmRuntime.g) + (mmRuntime.secOf(mmRuntime.g, s2).stock ? ' · طازة ' + Math.round(mmRuntime.secOf(mmRuntime.g, s2).fresh) + '%' : '') + '</span><button data-fit="rm:' + s2 + '">✕</button></div>';
         else if (mmRuntime.ui.pick === s2) {
-          const cand = mmRuntime.ITEMS.filter((x) => mmRuntime.g.listed[x.id] && x.cat === T.cat && slotOf(mmRuntime.g, x.id) < 0);
+          const cand = mmRuntime.ITEMS.filter((x) => mmRuntime.g.listed[x.id] && x.cat === T.cat);   // أي صنف مناسب في الكتالوج، حتى لو معروض في أقسام تانية
           inner += '<div class="mm-fs pk">' + (cand.length ? cand.map((x) => '<button data-fit="put:' + s2 + ':' + x.id + '">' + x.emoji + ' ' + x.name + '</button>').join('') : '<small>مفيش منتج مناسب · أضف من كتالوج المورد</small>') + '<button data-fit="cancel:0">إلغاء</button></div>';
         } else inner += '<div class="mm-fs"><button data-fit="pick:' + s2 + '">＋ حط منتج</button></div>';
       }
@@ -40,7 +40,8 @@ function fitHTML() {
         '<small data-shelftotal="' + k + '" style="min-height:0">الإجمالي ' + tot + ' ج' + (tot > mmRuntime.g.coins ? ' · فلوسك مش كفاية' : '') + '</small>' +
         '<button class="mm-buy" data-fit="buy:' + k + '">🪙 اشتري الكمية وحطها ورا بعضها</button></div>';
     }).join('');
-    return '<div class="mm-tip">🪵 مفيش عدد رفوف محدود · اشتري أي كمية تقدر تدفعها، الأول ييجي في إيدك واللي بعده تلقائيًا بعد كل وضع · تقدر توقف وترجع تكمل من هنا من غير دفع تاني · الحدود الطبيعية بس: المساحة والتصادم وعدم سد باب أو طابور</div>' +
+    return '<div class="mm-tip">🗄️ مفيش مكان ثابت لأي صنف: كل وحدة قسمين مستقلين، وأي صنف مناسب لنوعها ينفع في أي قسم فاضي ويتكرر في أقسام ورفوف كتير، وكل قسم له مخزونه وصلاحيته · تقدر ترص بإيدك من الكرتونة على طول من غير ما تجهّز هنا، وهنا بديل للإدارة · شيل قسم بيرجّع بضاعة القسم ده بس للمخزن</div>' +
+      '<div class="mm-tip">🪵 مفيش عدد رفوف محدود · اشتري أي كمية تقدر تدفعها، الأول ييجي في إيدك واللي بعده تلقائيًا بعد كل وضع · تقدر توقف وترجع تكمل من هنا من غير دفع تاني · الحدود الطبيعية بس: المساحة والتصادم وعدم سد باب أو طابور</div>' +
       shelfQueueHTML() + '<div class="mm-ups">' + buyCards + '</div><div class="mm-sec">رفوفك الموضوعة (' + cards.length + ')' + (mmRuntime.g.unplaced.length ? ' · مستنية الوضع (' + mmRuntime.g.unplaced.length + ')' : '') + '</div><div class="mm-ups" style="flex-wrap:wrap">' + cards.join('') + '</div>';
   }
 

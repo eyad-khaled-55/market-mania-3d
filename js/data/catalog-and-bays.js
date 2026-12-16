@@ -14,6 +14,17 @@ export function install_catalog(mmRuntime) {
   mmRuntime.slotItem = slotItem;
   mmRuntime.waitPt = waitPt;
   mmRuntime.slotOf = slotOf;
+  mmRuntime.secOf = secOf;
+  mmRuntime.sectionsOf = sectionsOf;
+  mmRuntime.listedItems = listedItems;
+  mmRuntime.pileItems = pileItems;
+  mmRuntime.shelfStock = shelfStock;
+  mmRuntime.sectionProblem = sectionProblem;
+  mmRuntime.canStock = canStock;
+  mmRuntime.addSection = addSection;
+  mmRuntime.takeSection = takeSection;
+  mmRuntime.returnUnits = returnUnits;
+  mmRuntime.pickSection = pickSection;
 
 function syncBays(gg) {
   if (!gg) return;
@@ -22,9 +33,10 @@ function syncBays(gg) {
   if (!Array.isArray(gg.bplace)) gg.bplace = [];
   if (!Array.isArray(gg.bpos)) gg.bpos = [];
   if (!Array.isArray(gg.unplaced)) gg.unplaced = [];
+  if (!Array.isArray(gg.sec)) gg.sec = [];
   // مفيش سقف عددي: الطول من الحالة نفسها، والحفظ القديم بمواضعه وخاناته كما هو
   const n = Math.max(gg.bays.length, Math.ceil(gg.slots.length / 2), gg.bplace.length, gg.bpos.length,
-    gg.unplaced.reduce((m, b) => Number.isInteger(b) ? Math.max(m, b + 1) : m, 0));
+    Math.ceil(gg.sec.length / 2), gg.unplaced.reduce((m, b) => Number.isInteger(b) ? Math.max(m, b + 1) : m, 0));
   gg.bays = Array.from({ length: n }, (_, i) => mmRuntime.BAY_TYPES[gg.bays[i]] ? gg.bays[i] : null);
   gg.slots = Array.from({ length: n * 2 }, (_, i) => mmRuntime.IDX[gg.slots[i]] != null ? gg.slots[i] : null);
   gg.bplace = Array.from({ length: n }, (_, i) => {
@@ -34,6 +46,25 @@ function syncBays(gg) {
   });
   gg.unplaced = [...new Set(gg.unplaced.filter((b) => Number.isInteger(b) && gg.bays[b]))];
   gg.bpos = gg.bplace.map((q) => q.x); mmRuntime.BPLACE = gg.bplace; mmRuntime.BAYP = gg.bpos; mmRuntime.NB = n; mmRuntime.NS = n * 2;
+  // مخزون وصلاحية كل قسم لوحده، موازي لـ slots بنفس الرقم. بنعيد استعمال نفس
+  // الأجسام الصحيحة (syncBays بتتنادى كل تحديث) ومش بنقصّ على السعة هنا أبدًا:
+  // السعة بتتفرض وقت الرص بس، فمفيش بضاعة تختفي لو السعة اتغيرت.
+  const oldSec = gg.sec;
+  gg.sec = Array.from({ length: n * 2 }, (_, i) => {
+    const q = oldSec[i] && typeof oldSec[i] === 'object' ? oldSec[i] : {};
+    q.stock = Number.isFinite(+q.stock) ? Math.max(0, Math.floor(+q.stock)) : 0;
+    q.fresh = q.stock > 0 && Number.isFinite(+q.fresh) ? Math.max(0, Math.min(100, +q.fresh)) : 100;
+    return q;
+  });
+  // قسم مش صالح للعرض (رف مش موضوع/مش موجود، صنف مش مناسب لنوع الرف، أو
+  // خانة اتفضّت): بضاعته ترجع المخزن بدل ما تضيع أو تفضل معروضة بالغلط.
+  for (let s = 0; s < n * 2; s++) {
+    if (gg.sec[s].stock > 0 && !slotItem(gg, s)) {
+      const id = gg.slots[s];
+      if (id && mmRuntime.IDX[id] != null && gg.store && typeof gg.store === 'object') gg.store[id] = (gg.store[id] || 0) + gg.sec[s].stock;
+      gg.sec[s].stock = 0; gg.sec[s].fresh = 100;
+    }
+  }
 }
 
 // «مفتوح كله» بس؛ كل الحدود من stageRect
@@ -60,32 +91,120 @@ function tfp(x, z) {
 
 function tfa(yaw) { return mmRuntime.TF ? (yaw || 0) + mmRuntime.TF.a : yaw; }
 
-function doorP(gg, s) {   // منصة استلام جنب الحيطة الغربية جوه بداية ٣٤٢م²؛ الكراتين اللي وصلت بس، من غير تراكب
-  let k = 0, n = 0;
-  if (gg) for (let i = 0; i < mmRuntime.NS; i++) { const it = slotItem(gg, i); if (it && (gg.door[it.id] || 0) > 0) { if (i < s) k++; n++; } }
-  const cols = Math.max(1, Math.min(4, Math.ceil(Math.max(1, n) / 7)));
-  return [-19.35 + (k % cols) * 0.56, -4.25 + Math.floor(k / cols) * 0.56];
-}
-
-function pileP(gg, s) {   // أكوام المخزن من مستطيل مرحلته: ممر باب فاضي وممر شرقي، ومواضع مختلفة لكل صنف معروض
-  let k = 0; if (gg) { for (let i = 0; i < s; i++) if (slotItem(gg, i)) k++; }
-  const R = storRect(gg || {}), cols = Math.max(4, Math.floor((R.w - 1.9) / 0.47) + 1);
-  const rows = [];
-  for (let z = R.z0 + 0.68; z <= R.z1 - 0.55; z += 1.28) if (Math.abs(z - (-6.5)) > 1.05) rows.push(+z.toFixed(2));
-  if (!rows.length) rows.push(R.z0 + 0.8);
-  const per = cols * rows.length, kk = k % per, tier = Math.floor(k / per);
-  return [R.x0 + 0.58 + (kk % cols) * 0.47 + tier * 0.07, rows[Math.floor(kk / cols)] + tier * 0.09];
-}
-
+// ----- أقسام حرة: كل وحدة قسمين مستقلين، وأي صنف مناسب لنوعها في أي قسم -----
+// النوع هو القيد الوحيد: رف خشب = ناشف، تلاجة عصاير = مشروبات (اللبن منها)،
+// تلاجة لحوم وجبن = لحوم. نفس الصنف ينفع يتكرر في أقسام ورفوف كتير، وكل قسم
+// له مخزونه وصلاحيته وسعته لوحده في g.sec[s]؛ مفيش مخزون عام للصنف خلاص.
 function slotItem(g, s) { const id = g.slots[s]; if (!id || !mmRuntime.bayPlaced(g, s >> 1)) return null; const t = g.bays[s >> 1]; const it = mmRuntime.ITEMS[mmRuntime.IDX[id]]; return t && it && mmRuntime.BAY_TYPES[t].cat === it.cat ? it : null; }
 
+function secOf(g, s) { return (g && g.sec && g.sec[s]) || { stock: 0, fresh: 100 }; }
+
+function sectionsOf(g, id) { const r = []; for (let s = 0; s < (g.slots || []).length; s++) if (g.slots[s] === id && slotItem(g, s)) r.push(s); return r; }
+
+// اللي في الكتالوج (والمعروض فعلًا حتى لو حفظ قديم ناسي يعلم عليه): ده اللي
+// ينطلب ويتعاقد عليه ويتسعّر، سواء معروض أو لسه في كرتونة.
+function listedItems(g) { return mmRuntime.ITEMS.filter((it) => (g.listed && g.listed[it.id]) || sectionsOf(g, it.id).length); }
+
+// اللي له خانة رف مخزن فيزيائية: الكتالوج كله + أي صنف له بضاعة في المخزن
+function pileItems(g) { return mmRuntime.ITEMS.filter((it) => (g.listed && g.listed[it.id]) || sectionsOf(g, it.id).length || (g.store && g.store[it.id] > 0)); }
+
+function shelfStock(g, id) { return sectionsOf(g, id).reduce((a, s) => a + secOf(g, s).stock, 0); }
+
+// '' لو الصنف ينفع يترص في القسم ده دلوقتي، وإلا سبب الرفض بالعربي
+function sectionProblem(g, s, id) {
+  const it = mmRuntime.ITEMS[mmRuntime.IDX[id]], t = g.bays[s >> 1];
+  if (!it || !t || !mmRuntime.bayPlaced(g, s >> 1)) return 'مفيش رف موضوع هنا';
+  const T = mmRuntime.BAY_TYPES[t];
+  if (T.cat !== it.cat) return '🚫 ' + it.name + ' مكانه ' + ({ dry: 'رف عادي', drink: 'تلاجة عصاير', meat: 'تلاجة لحوم وجبن' }[it.cat]) + '، مش ' + T.name;
+  const cur = slotItem(g, s);
+  if (cur && cur.id !== id) return '🚫 القسم ده فيه ' + cur.name + ' · فضّيه من 🏪 تجهيز المحل الأول لو عايز تغيّره';
+  if (cur && secOf(g, s).stock >= mmRuntime.capOf(g)) return 'القسم ده مليان (' + mmRuntime.capOf(g) + ') · جرّب قسم تاني';
+  return '';
+}
+
+function canStock(g, s, id) { return !sectionProblem(g, s, id); }
+
+// رص في قسم معيّن لحد سعته؛ الصلاحية متوسط مرجّح بالكمية (كرتونة جديدة = ١٠٠)
+function addSection(g, s, n, fresh) {
+  const q = g.sec[s]; if (!q || !(n > 0)) return 0;
+  const put = Math.max(0, Math.min(Math.floor(n), mmRuntime.capOf(g) - q.stock));
+  if (!put) return 0;
+  const fr = Number.isFinite(+fresh) ? Math.max(0, Math.min(100, +fresh)) : 100;
+  q.fresh = Math.max(0, Math.min(100, (q.fresh * q.stock + fr * put) / (q.stock + put)));
+  q.stock += put; return put;
+}
+
+// أخد من قسم معيّن مع صلاحية اللي اتاخد، عشان أي رجوع يرجع بنفس الصلاحية
+function takeSection(g, s, n) {
+  const q = g.sec[s]; if (!q || !(n > 0)) return { qty: 0, fresh: 100 };
+  const qty = Math.max(0, Math.min(Math.floor(n), q.stock)), fresh = q.fresh;
+  q.stock -= qty; if (q.stock <= 0) { q.stock = 0; q.fresh = 100; }
+  return { qty: qty, fresh: fresh };
+}
+
+// رجوع بضاعة لقسمها الأصلي لو لسه نفس الصنف، والباقي (أو الكل لو القسم اتغيّر)
+// للمخزن: مفيش قطعة بتضيع ولا بتتنقل لقسم تاني من ورا اللاعب.
+function returnUnits(g, id, qty, s, fresh) {
+  qty = Math.max(0, Math.floor(qty || 0)); let put = 0;
+  const cur = Number.isInteger(s) ? slotItem(g, s) : null;
+  if (cur && cur.id === id) put = addSection(g, s, qty, fresh);
+  if (qty - put > 0) g.store[id] = (g.store[id] || 0) + qty - put;
+  return { shelf: put, store: qty - put };
+}
+
+// اختيار قسم معيّن لصنف: بيفضّل اللي فيه الكمية المطلوبة، بعده اللي فيه أي
+// بضاعة، بعده أي قسم معروض. الطلب نفسه على الصنف الفريد، مش مرجّح بالمخزون؛
+// random بيوزّع الزباين على الأقسام المكررة بالتساوي، ومن غيره اختيار ثابت
+// (أو الأقرب لنقطة) عشان علامات الأونلاين ما ترفّش.
+function pickSection(g, id, o) {
+  o = o || {};
+  const all = sectionsOf(g, id); if (!all.length) return -1;
+  const stocked = all.filter((s) => secOf(g, s).stock > 0);
+  const enough = o.qty ? stocked.filter((s) => secOf(g, s).stock >= o.qty) : [];
+  const pool = enough.length ? enough : stocked.length ? stocked : (o.stockedOnly ? [] : all);
+  if (!pool.length) return -1;
+  if (o.random) return pool[Math.floor(Math.random() * pool.length)];
+  if (Number.isFinite(o.x) && Number.isFinite(o.z)) return pool.slice().sort((a, b) => {
+    const pa = bayP(a >> 1, (a & 1) ? 0.3 : -0.3, 0.95), pb = bayP(b >> 1, (b & 1) ? 0.3 : -0.3, 0.95);
+    return Math.hypot(pa[0] - o.x, pa[1] - o.z) - Math.hypot(pb[0] - o.x, pb[1] - o.z);
+  })[0];
+  return pool[0];
+}
+
+function itemKey(k) { return typeof k === 'number' ? (mmRuntime.ITEMS[k] || {}).id : k; }   // رقم = ترتيب الكتالوج
+
+// كراتين الاستلام: رفوف استلام حقيقية على المنصة نفسها، خانة مميزة لكل صنف
+// واصل (معروض أو لأ): ٨ خانات على الطول × ٤ صفوف عمق × ٤ مستويات = ١٢٨،
+// تكفي الكتالوج كله واصل مع بعض. الأقرب للاعب (الصف الشرقي) بيتملي الأول،
+// و[2] ارتفاع الخانة عشان التصويب يميّز المستويات.
+function doorP(gg, k) {
+  const id = itemKey(k), list = gg ? mmRuntime.ITEMS.filter((it) => (gg.door[it.id] || 0) > 0) : [];
+  let i = list.findIndex((it) => it.id === id); if (i < 0) i = list.length;
+  const per = 32, level = Math.min(3, Math.floor(i / per)), j = i % per;
+  return [-17.85 - Math.floor(j / 8) * 0.55, -4.2 + (j % 8) * 0.5, 0.38 + level * 0.6];
+}
+
+// خانات رفوف المخزن: خانة مميزة لكل صنف في الكتالوج (معروض أو لأ)، صفوف رفوف
+// بينها ممرات وممر شرقي واسع لباب المخزن، ومستوى تاني فوق الأول لما الأصناف
+// تكتر (أصغر مخزن: ١٠×٦×٢ = ١٢٠ خانة). [2] ارتفاع الخانة للتصويب.
+function pileP(gg, k) {
+  const id = itemKey(k), list = gg ? pileItems(gg) : [];
+  let i = list.findIndex((it) => it.id === id); if (i < 0) i = list.length;
+  const R = storRect(gg || {}), cols = Math.max(4, Math.floor((R.w - 1.7) / 0.48));
+  const rows = [];
+  for (let z = R.z0 + 0.7; z <= R.z1 - 0.55; z += 1.45) rows.push(+z.toFixed(2));
+  if (!rows.length) rows.push(R.z0 + 0.8);
+  const per = cols * rows.length, level = Math.floor(i / per), j = i % per;
+  return [R.x0 + 0.55 + (j % cols) * 0.48, rows[Math.floor(j / cols)], 0.55 + level * 0.95];
+}
+
 function waitPt(slot, off, extra) {
-  if (slot < 0) return [0, mmRuntime.Z0 + 3];
+  if (slot == null || slot < 0) return [0, mmRuntime.Z0 + 3];
   const b = slot >> 1, dx = ((slot & 1) ? 0.3 : -0.3) + (off || 0);
   return bayP(b, dx, (mmRuntime.WAIT_Z - 0.55) + (extra || 0));
 }
 
-function slotOf(g, id) { for (let s = 0; s < mmRuntime.NS; s++) if (g.slots[s] === id && slotItem(g, s)) return s; return -1; }
+function slotOf(g, id) { const r = sectionsOf(g, id); return r.length ? r[0] : -1; }
 
   return {
     init() {

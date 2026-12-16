@@ -21,7 +21,7 @@ function maintTick(dt) {
     const { ensureV2 } = mmRuntime;
     const m = ensureMaint();
     if (!mmRuntime.g.shopOpen || mmRuntime.g.phase !== 'playing' || mmRuntime.g.tut || mmRuntime.g.closing) return;   // صفر أعطال ومؤقّت واقف والمحل مقفول
-    if (m.fridge) { const v = ensureV2(mmRuntime.g); mmRuntime.COLD.forEach((id) => { if (v.freshness[id] != null) v.freshness[id] = Math.max(5, v.freshness[id] - dt * 0.12); }); }
+    if (m.fridge) mmRuntime.COLD.forEach((id) => mmRuntime.sectionsOf(mmRuntime.g, id).forEach((s) => { const q = mmRuntime.g.sec[s]; if (q.stock > 0) q.fresh = Math.max(5, q.fresh - dt * 0.12); }));
     m.t -= dt; if (m.t > 0) return;
     m.t = 85 + Math.random() * 70;
     if (Math.random() < 0.42) return;

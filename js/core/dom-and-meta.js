@@ -1,0 +1,80 @@
+// DOM والإعدادات المحفوظة والتنبيهات.
+// نُقل ميكانيكيًا من v2-8: نفس المنطق والأرقام وترتيب التهيئة؛ الحالة المشتركة عبر mmRuntime.
+export function install_dom(mmRuntime) {
+  mmRuntime.saveMeta = saveMeta;
+  mmRuntime.toast = toast;
+
+function saveMeta() { try { localStorage.setItem(mmRuntime.CONFIG.metaKey, JSON.stringify(mmRuntime.meta)); } catch (e) {} }
+
+function toast(txt, ms) {
+    mmRuntime.toastEl.textContent = txt; mmRuntime.toastEl.style.display = 'block';
+    clearTimeout(mmRuntime.toastT); mmRuntime.toastT = setTimeout(() => { mmRuntime.toastEl.style.display = 'none'; }, ms || 3200);
+  }
+
+  return {
+    init() {
+mmRuntime.opts = mmRuntime.opts || {};
+mmRuntime.store = mmRuntime.opts.storage || { get: function () { return 0; }, set: function () {} };
+mmRuntime.style = document.getElementById('mm-game-css');
+mmRuntime.box = document.createElement('div');
+mmRuntime.box.className = 'mm';
+mmRuntime.box.innerHTML =
+    '<canvas></canvas>' +
+    '<div class="mm-hud"><div class="mm-pill" id="mm-angry">😡 0/5</div>' +
+    '<div class="mm-mid"><b id="mm-day">اليوم 1</b><canvas id="mm-clk" width="64" height="64"></canvas><b id="mm-clock">12:00 ظ</b></div>' +
+    '<div class="mm-pill" id="mm-coins">🪙 0</div></div>' +
+    '<div class="mm-hint" id="mm-hint"></div>' +
+    '<div class="mm-mousehint" id="mm-mousehint">🖱️ دوس مرة واحدة على اللعبة تمسك الماوس · بعدين حرّكه لوحده للنظر · Esc لتحريره</div>' +
+    '<div class="mm-tut" id="mm-tut"><span class="n" id="mm-tutn"></span><span id="mm-tutt"></span><button id="mm-tuts">تخطّي التعليم</button></div>' +
+    '<div class="mm-goal" id="mm-goal"></div>' +
+    '<button class="mm-gear" id="mm-gear" aria-label="القايمة">⚙️</button>' +
+    '<button class="mm-photoexit" id="mm-photo">📸 اخرج من وضع التصوير</button>' +
+    '<div class="mm-toast" id="mm-toast"></div>' +
+    '<div class="mm-evb" id="mm-evb"></div><div class="mm-evc" id="mm-evc"></div>' +
+    '<div class="mm-panel on" id="mm-panel"></div>' +
+    '<button class="mm-phonebtn" id="mm-pb"></button>' +
+    '<button class="mm-phonebtn mm-actbtn" id="mm-act"></button>' +
+    '<button class="mm-phonebtn" id="mm-rotb" style="top:auto;bottom:128px;right:50%;transform:translateX(110%);font-size:15px;padding:8px 16px">⟳ لف الرف (R)</button>' +
+    '<button class="mm-phonebtn" id="mm-canb" style="top:auto;bottom:128px;right:50%;transform:translateX(-10%);font-size:15px;padding:8px 16px">↩ رجّعه</button>' +
+    '<div class="mm-panel mm-sp" id="mm-sp"></div>' +
+    '<button class="mm-phonebtn" id="mm-tillexit" style="top:auto;bottom:10px;right:10px">✕ اخرج من الكاشير</button>';
+mmRuntime.root.appendChild(mmRuntime.box);
+mmRuntime.canvas = mmRuntime.box.querySelector('canvas');
+mmRuntime.ctx = mmRuntime.canvas.getContext('2d');
+mmRuntime.glc = document.createElement('canvas');
+mmRuntime.glc.className = 'mm-gl';
+mmRuntime.box.insertBefore(mmRuntime.glc, mmRuntime.canvas);
+mmRuntime.GLR.init(mmRuntime.glc);
+mmRuntime.$ = (id) => mmRuntime.box.querySelector('#' + id);
+mmRuntime.panel = mmRuntime.$('mm-panel');
+mmRuntime.hintEl = mmRuntime.$('mm-hint');
+mmRuntime.mouseHintEl = mmRuntime.$('mm-mousehint');
+mmRuntime.tutEl = mmRuntime.$('mm-tut');
+mmRuntime.goalEl = mmRuntime.$('mm-goal');
+mmRuntime.gearEl = mmRuntime.$('mm-gear');
+mmRuntime.toastEl = mmRuntime.$('mm-toast');
+// ---------- إعدادات اللاعب (بتتحفظ لوحدها) ----------
+mmRuntime.meta = { tutDone: false, sens: 1, sound: true, ach: {}, earned: 0, daily: {}, dailyBest: null };
+mmRuntime.runMode = 'story';
+// story | sandbox | daily
+mmRuntime.unlockSnd = () => { mmRuntime.sndSetOn(mmRuntime.meta.sound); mmRuntime.sndInit(); };
+mmRuntime.unlockEvents = ['pointerdown', 'touchstart', 'keydown', 'mousedown'];
+mmRuntime.unlockEvents.forEach((ev) => window.addEventListener(ev, mmRuntime.unlockSnd, { capture: true, passive: true }));
+mmRuntime.box.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b && b.id !== 's-snd') mmRuntime.snd('click'); }, true);
+try {
+    const mr = localStorage.getItem(mmRuntime.CONFIG.metaKey), mp = mr ? JSON.parse(mr) : null;
+    if (mp && typeof mp === 'object' && !Array.isArray(mp)) Object.assign(mmRuntime.meta, mp);
+  } catch (e) {}
+mmRuntime.meta.tutDone = !!mmRuntime.meta.tutDone;
+mmRuntime.meta.sound = mmRuntime.meta.sound !== false;
+mmRuntime.meta.sens = Number.isFinite(+mmRuntime.meta.sens) ? mmRuntime.clamp(+mmRuntime.meta.sens, 0.4, 2) : 1;
+mmRuntime.meta.earned = Number.isFinite(+mmRuntime.meta.earned) ? Math.max(0, +mmRuntime.meta.earned) : 0;
+if (!mmRuntime.meta.ach || typeof mmRuntime.meta.ach !== 'object' || Array.isArray(mmRuntime.meta.ach)) mmRuntime.meta.ach = {};
+if (!mmRuntime.meta.daily || typeof mmRuntime.meta.daily !== 'object' || Array.isArray(mmRuntime.meta.daily)) mmRuntime.meta.daily = {};
+Object.keys(mmRuntime.meta.daily).forEach((k) => { if (!Number.isFinite(+mmRuntime.meta.daily[k])) delete mmRuntime.meta.daily[k]; else mmRuntime.meta.daily[k] = +mmRuntime.meta.daily[k]; });
+mmRuntime.meta.dailyBest = Number.isFinite(+mmRuntime.meta.dailyBest) && mmRuntime.meta.dailyBest != null ? +mmRuntime.meta.dailyBest : null;
+mmRuntime.paused = false;
+mmRuntime.toastT = 0;
+    },
+  };
+}

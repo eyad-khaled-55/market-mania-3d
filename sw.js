@@ -1,14 +1,74 @@
 // ماركت مانيا — service worker. All paths are relative to this file,
 // so the game works at a domain root OR any subpath (e.g. /market-mania/).
 // Bump CACHE on every release that changes index.html or the icons.
-const CACHE = 'market-mania-v2-8';
+const CACHE = 'market-mania-v2-9-modules';
 const PRECACHE = [
   './index.html',
   './manifest.webmanifest',
+  './css/game.css',
+  './js/audio/audio.js',
+  './js/controls/display.js',
+  './js/controls/input.js',
+  './js/core/dom-and-meta.js',
+  './js/core/game-state.js',
+  './js/core/loop-and-hooks.js',
+  './js/core/math.js',
+  './js/core/runtime.js',
+  './js/core/save.js',
+  './js/data/catalog-and-bays.js',
+  './js/data/config.js',
+  './js/data/store-layout.js',
+  './js/engine/camera.js',
+  './js/engine/canvas-fallback.js',
+  './js/engine/geometry.js',
+  './js/engine/lighting.js',
+  './js/engine/renderer.js',
+  './js/engine/shaders.js',
+  './js/engine/webgl-buffers.js',
+  './js/engine/webgl-camera.js',
+  './js/engine/webgl-init.js',
+  './js/engine/webgl-state.js',
+  './js/engine/webgl-textures.js',
+  './js/main.js',
+  './js/scene/checkout-scene.js',
+  './js/scene/environment.js',
+  './js/scene/first-person.js',
+  './js/scene/people.js',
+  './js/scene/products.js',
+  './js/scene/render-and-hud.js',
+  './js/scene/street-and-doors.js',
+  './js/scene/text-and-icons.js',
+  './js/scene/town-scene.js',
+  './js/systems/checkout-input.js',
+  './js/systems/checkout.js',
+  './js/systems/cleanliness-and-town-tick.js',
+  './js/systems/customers.js',
+  './js/systems/economy-and-inventory.js',
+  './js/systems/employees-roster.js',
+  './js/systems/employees.js',
+  './js/systems/events-and-courier.js',
+  './js/systems/goals-and-tutorial.js',
+  './js/systems/maintenance.js',
+  './js/systems/modes.js',
+  './js/systems/navigation.js',
+  './js/systems/online-orders.js',
+  './js/systems/progression.js',
+  './js/systems/reputation-and-weather.js',
+  './js/systems/shelves-and-aim.js',
+  './js/systems/simulation.js',
+  './js/systems/store-actions.js',
+  './js/systems/suppliers.js',
+  './js/systems/town-data.js',
+  './js/systems/upgrades-and-days.js',
+  './js/ui/management-panels.js',
+  './js/ui/menus.js',
+  './js/ui/shop-ui.js',
+  './js/ui/town-ui.js',
+  './js/ui/ui-state.js',
+  './icons/apple-touch-icon.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon.png'
+  './icons/icon-maskable-512.png'
 ];
 
 self.addEventListener('install', (e) => {
@@ -42,7 +102,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Cache-first for manifest/icons (versioned by CACHE name).
+  // Cache-first for CSS/ES modules/manifest/icons (versioned by CACHE name).
   e.respondWith(
     caches.match(req, { ignoreSearch: true }).then((hit) =>
       hit || fetch(req).then((res) => {

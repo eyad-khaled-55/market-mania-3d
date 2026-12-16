@@ -1,0 +1,156 @@
+// حركة المرصفين والمنظمين والحراس.
+// نُقل ميكانيكيًا من v2-8: نفس المنطق والأرقام وترتيب التهيئة؛ الحالة المشتركة عبر mmRuntime.
+export function install_employees(mmRuntime) {
+  mmRuntime.detour = detour;
+  mmRuntime.walkPath = walkPath;
+  mmRuntime.workerAgent = workerAgent;
+  mmRuntime.updateRestocker = updateRestocker;
+  mmRuntime.updateOrganizer = updateOrganizer;
+  mmRuntime.updateGuard = updateGuard;
+  mmRuntime.updateWorkers = updateWorkers;
+
+// ---------- الموظفين ----------
+  function detour(x, z, t) {
+    if (!mmRuntime.lvl(mmRuntime.g, 'island')) return t;
+    const m = 0.5, x0 = mmRuntime.ISLAND.x - mmRuntime.ISLAND.hw - m, x1 = mmRuntime.ISLAND.x + mmRuntime.ISLAND.hw + m, z0 = mmRuntime.ISLAND.z - mmRuntime.ISLAND.hd - m, z1 = mmRuntime.ISLAND.z + mmRuntime.ISLAND.hd + m;
+    const hit = (ax, az, bx, bz) => {
+      let t0 = 0, t1 = 1; const dx = bx - ax, dz = bz - az;
+      for (const [p0, d, lo, hi] of [[ax, dx, x0, x1], [az, dz, z0, z1]]) {
+        if (Math.abs(d) < 1e-9) { if (p0 <= lo || p0 >= hi) return false; }
+        else { let u0 = (lo - p0) / d, u1 = (hi - p0) / d; if (u0 > u1) { const q = u0; u0 = u1; u1 = q; } t0 = Math.max(t0, u0); t1 = Math.min(t1, u1); if (t0 >= t1) return false; }
+      }
+      return true;
+    };
+    if (x > x0 && x < x1 && z > z0 && z < z1) return t;
+    if (!hit(x, z, t[0], t[1])) return t;
+    const e = 0.08, cs = [[x0 - e, z0 - e], [x1 + e, z0 - e], [x0 - e, z1 + e], [x1 + e, z1 + e]];
+    let best = null, bl = 1e9;
+    for (const c of cs) { if (Math.hypot(c[0] - x, c[1] - z) < 0.2 || hit(x, z, c[0], c[1]) || hit(c[0], c[1], t[0], t[1])) continue; const l = Math.hypot(c[0] - x, c[1] - z) + Math.hypot(t[0] - c[0], t[1] - c[1]); if (l < bl) { bl = l; best = c; } }
+    return best || t;
+  }
+
+function walkPath(o, dt, spd) {
+    while (o.path.length) {
+      const t0 = o.path[0]; let dd0 = Math.hypot(t0[0] - o.x, t0[1] - o.z);
+      if (dd0 < 0.1) { o.path.shift(); continue; }
+      const t = detour(o.x, o.z, t0), dx = t[0] - o.x, dz = t[1] - o.z, d = Math.hypot(dx, dz);
+      const st = Math.min(d, spd * dt);
+      o.x += dx / d * st; o.z += dz / d * st;
+      o.yaw += mmRuntime.angd(Math.atan2(dx, dz), o.yaw) * Math.min(1, dt * 11); o.moving = true; o.phase += st * 3.88;
+      return false;
+    }
+    o.moving = false; return true;
+  }
+
+function workerAgent(w, idx) {
+    if (!mmRuntime.g.agents) mmRuntime.g.agents = {};
+    if (!mmRuntime.g.agents[w.uid]) {
+      const spots = { restock:[mmRuntime.HELPER_SPOT[0]+(idx%4)*0.75, mmRuntime.HELPER_SPOT[1]+Math.floor(idx/4)*0.8],
+        organizer:[-16.5+(idx%4)*0.75, -3.0+Math.floor(idx/4)*0.8],
+        door:[mmRuntime.GUARD_SPOT[0]+(idx%4)*0.8, mmRuntime.GUARD_SPOT[1]+Math.floor(idx/4)*0.8] };
+      const q = spots[w.role] || mmRuntime.HELPER_SPOT;
+      mmRuntime.g.agents[w.uid] = { uid:w.uid, role:w.role, home:q.slice(), x:q[0], z:q[1], yaw:w.role==='door'?-1:Math.PI, phase:w.uid, moving:false, st:'idle', t:0.25+idx*0.13, path:[], id:null, src:null, si:-1, qty:0, targetId:null, wave:0, w:{mv:0,car:0,wave:0} };
+    }
+    return mmRuntime.g.agents[w.uid];
+  }
+
+function updateRestocker(dt0, w, idx) {
+    const dt = dt0 * mmRuntime.workerCand(w).sk, r = workerAgent(w, idx);
+    mmRuntime.smoothTo(r.w, 'mv', r.moving ? 1 : 0, dt, 9); mmRuntime.smoothTo(r.w, 'car', r.qty > 0 ? 1 : 0, dt, 6);
+    if (r.st === 'idle') {
+      r.id = null; r.t -= dt;
+      if (r.t > 0) {
+        if (!r.path.length && Math.hypot(r.x-r.home[0], r.z-r.home[1]) > 0.2) r.path = (r.x < mmRuntime.LX0 ? mmRuntime.ROUTE_IN() : []).concat([r.home.slice()]);
+        walkPath(r, dt, 2.6); if (!r.path.length) r.yaw += mmRuntime.angd(Math.PI, r.yaw) * Math.min(1, dt*6); return;
+      }
+      const claimed = mmRuntime.claimedStock(w.uid); let bi = -1, bs = 1e9;
+      for (let i=0;i<mmRuntime.NS;i++) { const sit=mmRuntime.slotItem(mmRuntime.g,i); if(!sit||claimed.has(sit.id)) continue; const id=sit.id, st=mmRuntime.g.shelves[id].stock;
+        if (st < mmRuntime.capOf(mmRuntime.g)*0.6 && st < bs && (mmRuntime.g.store[id]>0||mmRuntime.g.door[id]>0) && mmRuntime.player.carry!==id) { bs=st; bi=i; } }
+      if (bi<0) { r.t=1.2; return; }
+      const id=mmRuntime.slotItem(mmRuntime.g,bi).id, src=mmRuntime.g.store[id]>0?'store':'door'; r.id=id; r.si=bi; r.src=src; r.path=[];
+      if (src==='store') { const q=mmRuntime.pileP(mmRuntime.g,bi); r.path=(r.x>=mmRuntime.LX0?mmRuntime.ROUTE_OUT():[]).concat([[q[0],q[1]+(q[1]>mmRuntime.ENTRY_Z?-0.85:0.85)]]); }
+      else r.path=(r.x<mmRuntime.LX0?mmRuntime.ROUTE_IN():[]).concat([[mmRuntime.doorP(mmRuntime.g,bi)[0]+1.15,mmRuntime.doorP(mmRuntime.g,bi)[1]]]);
+      r.st='toSrc'; return;
+    }
+    if (r.st==='toSrc') { if(walkPath(r,dt,3.8)){r.st='pick';r.t=.3;r.yaw=r.src==='store'?Math.PI:0;} return; }
+    if (r.st==='pick') {
+      r.t-=dt; if(r.t>0)return;
+      const src=r.src==='store'?mmRuntime.g.store:mmRuntime.g.door, q=Math.min(mmRuntime.carton,src[r.id]||0);
+      if(q<=0){r.st='idle';r.t=1;r.id=null;return;}
+      src[r.id]-=q; r.qty=q; mmRuntime.snd('pick',.4); r.path=(r.x<mmRuntime.LX0?mmRuntime.ROUTE_IN():[]).concat([mmRuntime.waitPt(r.si,0,-0.4)]); r.st='toShelf'; return;
+    }
+    if (r.st==='toShelf') { if(walkPath(r,dt,3.8)){r.st='place';r.t=.9;r.yaw=Math.PI;} return; }
+    if (r.st==='place') {
+      r.t-=dt; if(r.t>0)return;
+      const sh=mmRuntime.g.shelves[r.id], put=Math.max(0,Math.min(r.qty,mmRuntime.capOf(mmRuntime.g)-sh.stock));
+      sh.stock+=put; if(r.qty-put>0)mmRuntime.g.store[r.id]+=r.qty-put;
+      mmRuntime.addFloat(mmRuntime.waitPt(r.si,0,-0.4)[0],2,mmRuntime.waitPt(r.si,0,-0.4)[1],'+'+put+' 📦','#8be28b'); mmRuntime.snd('shelf',.5);
+      r.qty=0;r.st='idle';r.t=.7;r.path=[];r.id=null;
+    }
+  }
+
+function updateOrganizer(dt0, w, idx) {
+    const dt=dt0*mmRuntime.workerCand(w).sk, o=workerAgent(w,idx);
+    mmRuntime.smoothTo(o.w,'mv',o.moving?1:0,dt,9); mmRuntime.smoothTo(o.w,'car',o.qty>0?1:0,dt,6);
+    if(o.st==='idle'){
+      o.id=null;o.t-=dt;
+      if(o.t>0){walkPath(o,dt,2.6);if(!o.path.length)o.yaw+=mmRuntime.angd(Math.PI,o.yaw)*Math.min(1,dt*6);return;}
+      const claimed=mmRuntime.claimedStock(w.uid); let bi=-1,bn=0;
+      for(let i=0;i<mmRuntime.NS;i++){const sit=mmRuntime.slotItem(mmRuntime.g,i);if(!sit||claimed.has(sit.id))continue;const id=sit.id;if((mmRuntime.g.door[id]||0)>bn){bn=mmRuntime.g.door[id];bi=i;}}
+      if(bi<0){o.t=1.4;return;}
+      o.id=mmRuntime.slotItem(mmRuntime.g,bi).id;o.path=(o.x<mmRuntime.LX0?mmRuntime.ROUTE_IN():[]).concat([[mmRuntime.doorP(mmRuntime.g,bi)[0]+1.15,mmRuntime.doorP(mmRuntime.g,bi)[1]]]);o.st='toSrc';return;
+    }
+    if(o.st==='toSrc'){if(walkPath(o,dt,3.6)){o.st='pick';o.t=.35;o.yaw=0;}return;}
+    if(o.st==='pick'){
+      o.t-=dt;if(o.t>0)return; const q=Math.min(mmRuntime.carton,mmRuntime.g.door[o.id]||0);
+      if(q<=0){o.st='idle';o.t=1;o.id=null;return;}
+      mmRuntime.g.door[o.id]-=q;o.qty=q;mmRuntime.snd('pick',.4);o.path=(o.x>=mmRuntime.LX0?mmRuntime.ROUTE_OUT():[]).concat([mmRuntime.OPUT()]);o.st='toStore';return;
+    }
+    if(o.st==='toStore'){if(walkPath(o,dt,3.6)){o.st='put';o.t=.6;o.yaw=Math.PI;}return;}
+    if(o.st==='put'){
+      o.t-=dt;if(o.t>0)return; mmRuntime.g.store[o.id]=(mmRuntime.g.store[o.id]||0)+o.qty;
+      mmRuntime.addFloat(mmRuntime.OPUT()[0],2,mmRuntime.OPUT()[1],'+'+o.qty+' 📦','#8be28b');mmRuntime.snd('shelf',.45);
+      o.qty=0;o.st='idle';o.t=.7;o.path=[];o.id=null;
+    }
+  }
+
+function updateGuard(dt, w, idx) {
+    const gd=workerAgent(w,idx);
+    mmRuntime.smoothTo(gd.w,'mv',gd.moving?1:0,dt,9); gd.wave=Math.max(0,gd.wave-dt); mmRuntime.smoothTo(gd.w,'wave',gd.wave>0?1:0,dt,7);
+    let th=mmRuntime.actors.find((a)=>a.id===gd.targetId && a.state==='flee');
+    if(!th){
+      gd.targetId=null;
+      const claimed=new Set(Object.values(mmRuntime.g.agents||{}).filter((a)=>a.uid!==w.uid&&a.targetId!=null).map((a)=>a.targetId));
+      th=mmRuntime.actors.filter((a)=>a.state==='flee'&&!claimed.has(a.id)).sort((a,b)=>Math.hypot(a.x-gd.x,a.z-gd.z)-Math.hypot(b.x-gd.x,b.z-gd.z))[0];
+      if(th)gd.targetId=th.id;
+    }
+    if(th){
+      const dx=th.x-gd.x,dz=th.z-gd.z,d=Math.hypot(dx,dz);
+      if(d<0.75){gd.targetId=null;mmRuntime.caught(th,'guard');return;}
+      const st=Math.min(d,(4.1+0.35*mmRuntime.workerCand(w).sk)*dt); gd.x+=dx/d*st;gd.z+=dz/d*st;
+      gd.yaw+=mmRuntime.angd(Math.atan2(dx,dz),gd.yaw)*Math.min(1,dt*11);gd.moving=true;gd.phase+=st*3.4;
+    } else {
+      gd.path=[gd.home.slice()];
+      if(Math.hypot(gd.x-gd.home[0],gd.z-gd.home[1])>0.08)walkPath(gd,dt,3.2);
+      else{gd.moving=false;gd.yaw+=mmRuntime.angd(-1,gd.yaw)*Math.min(1,dt*5);}
+    }
+  }
+
+function updateWorkers(dt) {
+    mmRuntime.syncRoster();
+    mmRuntime.workers('restock').forEach((w,i)=>updateRestocker(dt,w,i));
+    mmRuntime.workers('organizer').forEach((w,i)=>updateOrganizer(dt,w,i));
+    mmRuntime.workers('door').forEach((w,i)=>updateGuard(dt,w,i));
+    const first=(role)=>{const w=mmRuntime.workers(role)[0];return w?mmRuntime.g.agents[w.uid]:null;};
+    mmRuntime.g.rs=first('restock'); mmRuntime.g.os=first('organizer'); mmRuntime.g.gd=first('door');
+  }
+
+  return {
+    init() {
+mmRuntime.ROUTE_OUT = () => [[mmRuntime.LX0 + 0.9, mmRuntime.ENTRY_Z], [mmRuntime.LX0 - 0.9, mmRuntime.ENTRY_Z], [mmRuntime.LX0 - 2.2, mmRuntime.ENTRY_Z]];
+mmRuntime.ROUTE_IN = () => [[mmRuntime.LX0 - 2.2, mmRuntime.ENTRY_Z], [mmRuntime.LX0 - 0.9, mmRuntime.ENTRY_Z], [mmRuntime.LX0 + 0.9, mmRuntime.ENTRY_Z]];
+mmRuntime.OPUT = () => [mmRuntime.LX0 - 3.3, mmRuntime.ENTRY_Z];
+mmRuntime.claimedStock = (uid) => new Set(Object.values(mmRuntime.g.agents || {}).filter((a) => a.uid !== uid && a.id && a.st !== 'idle').map((a) => a.id));
+    },
+  };
+}

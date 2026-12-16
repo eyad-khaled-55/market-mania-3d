@@ -1,0 +1,227 @@
+// تحديث المحاكاة الرئيسي.
+// نُقل ميكانيكيًا من v2-8: نفس المنطق والأرقام وترتيب التهيئة؛ الحالة المشتركة عبر mmRuntime.
+export function install_simulation(mmRuntime) {
+  mmRuntime.update = update;
+
+// هدف التصويب الحالي (شيل/حط)
+  function update(dt) {
+    mmRuntime.syncRoom();
+    mmRuntime.stepDoors(dt, mmRuntime.g, mmRuntime.actors, mmRuntime.player);
+    mmRuntime.clock += dt;
+    const iv = (mmRuntime.ui.open || mmRuntime.tillMode || mmRuntime.cleanJob) ? [0, 0] : mmRuntime.inputVec();
+    const play = mmRuntime.g.phase === 'playing';
+    const spdMax = mmRuntime.CONFIG.playerSpeed * mmRuntime.CONFIG.speedMul[mmRuntime.lvl(mmRuntime.g, 'restock')];
+    const kv = 1 - Math.exp(-dt * (play && (iv[0] || iv[1]) ? 13 : 16));
+    const fwd = play ? -iv[1] : 0, str = play ? iv[0] : 0, fx = Math.sin(mmRuntime.player.yaw), fz = Math.cos(mmRuntime.player.yaw);
+    mmRuntime.vel.x += ((fx * fwd - fz * str) * spdMax - mmRuntime.vel.x) * kv;
+    mmRuntime.vel.z += ((fz * fwd + fx * str) * spdMax - mmRuntime.vel.z) * kv;
+    const vl = Math.hypot(mmRuntime.vel.x, mmRuntime.vel.z);
+    mmRuntime.player.moving = vl > 0.35 && play;
+    mmRuntime.player.still = mmRuntime.player.moving ? 0 : mmRuntime.player.still + dt;
+    const _ox = mmRuntime.player.x, _oz = mmRuntime.player.z;
+    if (vl > 0.02) {
+      // خطوات صغيرة عشان نمنع اختراق الحيطان لو الفريم تقل
+      const steps = Math.max(1, Math.ceil(vl * dt / 0.12));
+      for (let k = 0; k < steps; k++) {
+        const nx = mmRuntime.player.x + mmRuntime.vel.x * dt / steps, nz = mmRuntime.player.z + mmRuntime.vel.z * dt / steps;
+        if (mmRuntime.walkable(nx, mmRuntime.player.z)) mmRuntime.player.x = nx; else mmRuntime.vel.x *= 0.4;
+        if (mmRuntime.walkable(mmRuntime.player.x, nz)) mmRuntime.player.z = nz; else mmRuntime.vel.z *= 0.4;
+      }
+      if (mmRuntime.player.moving) { const pp = Math.floor(mmRuntime.player.phase / Math.PI); mmRuntime.player.phase += dt * 9.5 * mmRuntime.clamp(vl / spdMax, 0.4, 1.2); if (Math.floor(mmRuntime.player.phase / Math.PI) !== pp && true) mmRuntime.snd('step', mmRuntime.player.carry ? 0.8 : 1); }
+    }
+    if (play && iv[1] < -0.3 && Math.hypot(mmRuntime.player.x - _ox, mmRuntime.player.z - _oz) < 0.003 && Math.hypot(mmRuntime.player.x - mmRuntime.TILL_SPOT[0], mmRuntime.player.z - mmRuntime.TILL_SPOT[1]) < 1.2) { mmRuntime.stuckT += dt; if (mmRuntime.stuckT > 0.6) { mmRuntime.stuckT = -25; mmRuntime.toast('الكاشير قدامك · إمشي يمين أو شمال الأول عشان تخرج من وراه', 3800); } } else if (mmRuntime.stuckT > 0) mmRuntime.stuckT = 0;
+    // ماتدخلش في الزباين
+    for (let i = 0; i < mmRuntime.actors.length; i++) {
+      const a = mmRuntime.actors[i], dx = mmRuntime.player.x - a.x, dz = mmRuntime.player.z - a.z, d = Math.hypot(dx, dz), R = 0.68;
+      if (d < R && d > 0.001) {
+        const nx = mmRuntime.player.x + dx / d * (R - d), nz = mmRuntime.player.z + dz / d * (R - d);
+        if (mmRuntime.walkable(nx, mmRuntime.player.z)) mmRuntime.player.x = nx;
+        if (mmRuntime.walkable(mmRuntime.player.x, nz)) mmRuntime.player.z = nz;
+      }
+    }
+    Object.values(mmRuntime.g.agents || {}).forEach((cr) => {
+      if (!cr) return; const dx = mmRuntime.player.x - cr.x, dz = mmRuntime.player.z - cr.z, d = Math.hypot(dx, dz);
+      if (d < 0.6 && d > 0.001) { const nx = mmRuntime.player.x + dx / d * (0.6 - d), nz = mmRuntime.player.z + dz / d * (0.6 - d); if (mmRuntime.walkable(nx, mmRuntime.player.z)) mmRuntime.player.x = nx; if (mmRuntime.walkable(mmRuntime.player.x, nz)) mmRuntime.player.z = nz; }
+    });
+    // النظر بنعومة
+    if (mmRuntime.pend.x || mmRuntime.pend.y) {
+      const take = 1 - Math.exp(-dt * 30);
+      const ax = mmRuntime.pend.x * take, ay = mmRuntime.pend.y * take;
+      mmRuntime.pend.x -= ax; mmRuntime.pend.y -= ay;
+      if (Math.abs(mmRuntime.pend.x) < 0.02) mmRuntime.pend.x = 0;
+      if (Math.abs(mmRuntime.pend.y) < 0.02) mmRuntime.pend.y = 0;
+      if (mmRuntime.freeRoam() && mmRuntime.camMix < 0.5) { mmRuntime.player.yaw -= ax * 0.0062 * mmRuntime.meta.sens; mmRuntime.look.pitch = mmRuntime.clamp(mmRuntime.look.pitch - ay * 0.0055 * mmRuntime.meta.sens, -0.95, 0.95); }
+    }
+    if (mmRuntime.freeRoam() && mmRuntime.camMix < 0.5) {
+      if (mmRuntime.keys['arrowleft']) mmRuntime.player.yaw += 2.2 * dt;
+      if (mmRuntime.keys['arrowright']) mmRuntime.player.yaw -= 2.2 * dt;
+    }
+    mmRuntime.handTap = Math.max(0, mmRuntime.handTap - dt);
+    mmRuntime.ovMix += ((mmRuntime.g.phase === 'playing' ? 0 : 1) - mmRuntime.ovMix) * Math.min(1, dt * 3);
+    if (Math.abs(mmRuntime.ovMix - (mmRuntime.g.phase === 'playing' ? 0 : 1)) < 0.003) mmRuntime.ovMix = mmRuntime.g.phase === 'playing' ? 0 : 1;
+    mmRuntime.playerAtTill = mmRuntime.tillMode || Math.hypot(mmRuntime.player.x - mmRuntime.TILL_SPOT[0], mmRuntime.player.z - mmRuntime.TILL_SPOT[1]) < mmRuntime.TILL_R;
+    if (mmRuntime.tillMode && mmRuntime.g.phase === 'playing') { mmRuntime.player.yaw += mmRuntime.angd(mmRuntime.TILL_FACE, mmRuntime.player.yaw) * Math.min(1, dt * 6); mmRuntime.look.pitch *= Math.max(0, 1 - dt * 6); }   // القرب لوحده ما يسرقش الكاميرا من الماوس
+    mmRuntime.tillMix = mmRuntime.clamp(mmRuntime.tillMix + (mmRuntime.tillMode ? dt / 0.45 : -dt / 0.35), 0, 1); mmRuntime.camMix = mmRuntime.tillMix;
+    if (mmRuntime.cleanJob) {
+      const d = mmRuntime.ensureV2(mmRuntime.g).dirt.find((x) => x.id === mmRuntime.cleanJob.id);
+      if (!d || !mmRuntime.g.broomHeld) mmRuntime.cleanJob = null;
+      else { mmRuntime.cleanJob.t += dt; if (Math.floor(mmRuntime.cleanJob.t * 3) !== Math.floor((mmRuntime.cleanJob.t - dt) * 3)) mmRuntime.snd('shelf', 0.35); if (mmRuntime.cleanJob.t >= 1.3) { mmRuntime.cleanJob = null; mmRuntime.v2Clean(d); } }
+    }
+    for (let i = mmRuntime.floats.length - 1; i >= 0; i--) { mmRuntime.floats[i].t += dt; if (mmRuntime.floats[i].t > 1.1) mmRuntime.floats.splice(i, 1); }
+    mmRuntime.v2Tick(dt);
+
+    if (mmRuntime.g.phase === 'playing') {   // الكاشير الفيزيائي مش بيوقف العالم: نفس التحديث الواحد للوقت والزباين والعمال والطلبيات
+      const frozen = mmRuntime.g.tut && mmRuntime.g.tut.step < 5;
+      if (!frozen) { mmRuntime.g.timeLeft -= dt; mmRuntime.g.spawnIn -= dt; } else mmRuntime.g.spawnIn = 1.0;
+      mmRuntime.player.cool -= dt; mmRuntime.tutTick(); mmRuntime.checkGoal(); mmRuntime.achTick();
+      { const _cr = mmRuntime.customerRate();
+        if (mmRuntime.g.shopOpen && mmRuntime.g.spawnIn <= 0 && !mmRuntime.g.closing && mmRuntime.actors.filter((a) => a.state !== 'leave').length < Math.min(17, _cr.max + (mmRuntime.cashierAssignments().second ? 1 : 0) + (mmRuntime.g.ev && mmRuntime.g.ev.type === 'promo' && !mmRuntime.g.ev.done ? 1 : 0))) {
+          mmRuntime.newCustomer();
+          mmRuntime.g.spawnIn = mmRuntime.CONFIG.spawnEverySeconds(mmRuntime.g.day) * Math.max(0.78, 1 - mmRuntime.CONFIG.crowdPerLevel * mmRuntime.levelsTotal(mmRuntime.g)) / _cr.rate * (mmRuntime.lvl(mmRuntime.g, 'island') ? mmRuntime.CONFIG.islandCrowd : 1) * (mmRuntime.g.staff.door ? mmRuntime.guardCrowdV() : 1) * (mmRuntime.g.ev && mmRuntime.g.ev.type === 'promo' && !mmRuntime.g.ev.done ? mmRuntime.CONFIG.events.promoMul : 1) * mmRuntime.v2SpawnMul();
+        } }
+      // الاستلام والتسليم بقى بالتصويب وزرار (نقطة نص الشاشة)
+      mmRuntime.g.blink = Math.floor(mmRuntime.clock * 3) % 2;
+      if (!mmRuntime.g.tut) { mmRuntime.evTick(dt); mmRuntime.maintTick(dt); }
+      mmRuntime.updateWorkers(dt);
+      // الطلبيات والمندوب
+      for (const o of mmRuntime.g.orders) o.eta -= dt;
+      if (!mmRuntime.g.courier) {
+        const di = mmRuntime.g.orders.findIndex((o) => o.eta <= 0);
+        if (di >= 0) { const o = mmRuntime.g.orders.splice(di, 1)[0]; mmRuntime.g.courier = { st: 'in', x: mmRuntime.ENTRY_OUT[0], z: mmRuntime.ENTRY_OUT[1], yaw: 0, phase: 0, moving: true, t: 0, items: o.items, supplier:o.supplier, contractId:o.contractId, invoice:o.invoice }; mmRuntime.snd('door'); }
+      }
+      if (mmRuntime.g.courier) mmRuntime.updateCourier(dt);
+      if (mmRuntime.runMode === 'sandbox') mmRuntime.sbTick();
+      else if (mmRuntime.g.timeLeft <= 0) { mmRuntime.g.timeLeft = 0; mmRuntime.g.closing = true; }
+      if (mmRuntime.g.closing && !mmRuntime.actors.length) mmRuntime.endDay();
+    }
+
+    const qc = mmRuntime.actors.filter((a) => a.state === 'toQueue' || a.state === 'queue' || a.state === 'atCounter' || a.state === 'atCounter2');
+    qc.sort((x, y) => x.qid - y.qid);
+    const hired = !!mmRuntime.cashierAssignments().second, occ1 = qc.some((a) => a.state === 'atCounter'), occ2 = qc.some((a) => a.state === 'atCounter2');
+    const slots = [];
+    if (!occ1) slots.push({ p: mmRuntime.SERVICE_SPOT, face: mmRuntime.TILL_SPOT, key: 'service1' });
+    if (hired && !occ2) slots.push({ p: mmRuntime.SERVICE2, face: mmRuntime.TILL2_SPOT, key: 'service2' });
+    for (let k = 1; k < mmRuntime.QUEUE_SPOTS.length; k++) slots.push({ p: mmRuntime.QUEUE_SPOTS[k], face: mmRuntime.QUEUE_SPOTS[k - 1], key: 'queue' + k });
+    qc.filter((a) => a.state === 'toQueue' || a.state === 'queue').forEach((a, i) => {
+      // أماكن كفاية لأقصى زحمة، ولو حصل أكتر بنمد الطابور شرقًا بدل ما نشارك آخر مكان
+      const sl = slots[i] || { p: [mmRuntime.QUEUE_SPOTS[mmRuntime.QUEUE_SPOTS.length - 1][0] + (i - slots.length + 1), mmRuntime.QUEUE_SPOTS[mmRuntime.QUEUE_SPOTS.length - 1][1]], face: i ? (slots[i - 1] || {}).p || mmRuntime.QUEUE_SPOTS[mmRuntime.QUEUE_SPOTS.length - 1] : mmRuntime.SERVICE_SPOT, key: 'extra' + i };
+      if (a.slotKey !== sl.key && a.state === 'toQueue') a.queuePath = null;
+      a.slot = sl.p; a.facePt = sl.face; a.slotKey = sl.key;
+    });
+
+    for (let i = mmRuntime.actors.length - 1; i >= 0; i--) {
+      const a = mmRuntime.actors[i];
+      let t, speed = a.spd || 2.2;
+      if (a.state === 'leave') {
+        if (!a.exitPath) a.exitPath = mmRuntime.navPath(a.x, a.z, mmRuntime.ENTRY_OUT[0], mmRuntime.ENTRY_OUT[1]);
+        if (!a.exitPath.length) a.exitPath = null;
+        t = a.exitPath ? a.exitPath[0] : mmRuntime.ENTRY_OUT; speed = (a.happy ? 2.6 : 3.4) * (a.kind === 'elder' ? 0.62 : 1);
+      }
+      else if (a.state === 'flee') { t = mmRuntime.ENTRY_OUT; speed = a.spd; }
+      else if (a.state === 'atCounter') t = mmRuntime.SERVICE_SPOT;
+      else if (a.state === 'atCounter2') t = mmRuntime.SERVICE2;
+      else if (a.state === 'toQueue' || a.state === 'queue') {
+        if (a.state === 'toQueue' && !a.queuePath) a.queuePath = mmRuntime.navPath(a.x, a.z, (a.slot || mmRuntime.SERVICE_SPOT)[0], (a.slot || mmRuntime.SERVICE_SPOT)[1]);
+        t = (a.state === 'toQueue' && a.queuePath && a.queuePath.length) ? a.queuePath[0] : (a.slot || mmRuntime.SERVICE_SPOT);
+      }
+      else if (a.route.length) t = a.route[0];
+      else t = mmRuntime.waitPt(mmRuntime.slotOf(mmRuntime.g, a.itemId), a.shelfOff, 0);
+      t = mmRuntime.detour(a.x, a.z, t);
+      const dx = t[0] - a.x, dz = t[1] - a.z, d = Math.hypot(dx, dz);
+      if (a.hop > 0) a.hop = Math.max(0, a.hop - dt * 2.6);
+      mmRuntime.animTick(a, dt);
+      if (mmRuntime.g.phase === 'playing' || a.state === 'leave') {
+        if (d > 0.09) {
+          const st = Math.min(d, speed * dt);
+          a.x += dx / d * st; a.z += dz / d * st;
+          a.yaw += mmRuntime.angd(Math.atan2(dx, dz), a.yaw) * Math.min(1, dt * 11); a.moving = true; { const pp = Math.floor(a.phase / Math.PI); a.phase += st * 3.88 / a.scale * (a.state === 'leave' && !a.happy ? 0.8 : 1); if (Math.floor(a.phase / Math.PI) !== pp) { const dd = Math.hypot(a.x - mmRuntime.player.x, a.z - mmRuntime.player.z); if (dd < 7) mmRuntime.snd('stepc', 1 - dd / 7.5); } }
+        } else {
+          a.moving = false;
+          if (a.state === 'flee' && a.stolen) {
+            const v = Math.round(a.stolen.qty * mmRuntime.costOf(a.stolen.id) * (mmRuntime.lvl(mmRuntime.g, 'sdoor') ? 0.5 : 1)); mmRuntime.g.loss += v; mmRuntime.g.thefts++;
+            mmRuntime.addFloat(a.x + 0.4, 2.0, a.z, 'سرق! -' + v, '#ff6b5b'); mmRuntime.snd('angry', 0.7); mmRuntime.toast('😠 الحرامي هرب بـ ' + a.stolen.qty + ' ' + mmRuntime.ITEMS[mmRuntime.IDX[a.stolen.id]].name, 2800);
+            mmRuntime.actors.splice(i, 1); continue;
+          }
+          if (a.state === 'leave' && a.exitPath && a.exitPath.length) {
+            a.exitPath.shift();
+            if (!a.exitPath.length) { mmRuntime.actors.splice(i, 1); mmRuntime.snd('door', 0.5); continue; }
+          } else if (a.state === 'leave') { mmRuntime.actors.splice(i, 1); mmRuntime.snd('door', 0.5); continue; }
+          else if (a.state === 'toQueue' && a.queuePath && a.queuePath.length) {
+            a.queuePath.shift();
+            if (!a.queuePath.length) a.state = 'queue';
+          }
+          else if (a.route.length) a.route.shift();
+          else if (a.state === 'toQueue') a.state = 'queue';
+        }
+      }
+      { // الوجه والسلة/العربية على نفس yaw: الكاشير الصح، أو اللي قدامه، أو الرف
+        let face = null;
+        if (a.state === 'atCounter') face = mmRuntime.TILL_SPOT;
+        else if (a.state === 'atCounter2') face = mmRuntime.TILL2_SPOT;
+        else if (a.state === 'queue' && a.slot && Math.hypot(a.x - a.slot[0], a.z - a.slot[1]) < 0.24) face = a.facePt || mmRuntime.SERVICE_SPOT;
+        else if (a.state === 'shelfWait' && !a.route.length) { const sl2 = mmRuntime.slotOf(mmRuntime.g, a.itemId); if (sl2 >= 0) face = mmRuntime.bayP(sl2 >> 1, (sl2 & 1) ? 0.3 : -0.3, 0.5); }
+        if (face && Math.hypot(face[0] - a.x, face[1] - a.z) > 0.05) a.yaw += mmRuntime.angd(Math.atan2(face[0] - a.x, face[1] - a.z), a.yaw) * Math.min(1, dt * 9);
+      }
+      if (a.state === 'toShelf' || a.state === 'shelfWait') {
+        if (!a.route.length) {
+          a.state = 'shelfWait';
+          if (mmRuntime.g.phase === 'playing') {
+            if (mmRuntime.g.shelves[a.itemId].stock > 0) {
+              a.lookT += dt;
+              if (a.lookT >= mmRuntime.E.decideSeconds) {
+                if (mmRuntime.priceOf(a.itemId) / mmRuntime.refOf(a.itemId) > a.tol) mmRuntime.refuse(a); else mmRuntime.takeItems(a);
+              }
+            } else {
+              a.lookT = 0;
+              a.patience -= (100 / mmRuntime.CONFIG.patienceSeconds(mmRuntime.g.day)) * dt * a.pk * (mmRuntime.g.staff.door ? mmRuntime.guardCalmV() : 1);
+              a.mood = a.patience < 32 ? 'angry' : a.patience < 62 ? 'ok' : 'happy';
+              if (a.patience <= 0) mmRuntime.giveUp(a);
+            }
+          }
+        }
+      } else if (a.state === 'queue' || a.state === 'atCounter') {
+        // الحماية الوحيدة: اللي بيتحاسب فعليًا على كاشير اللاعب أثناء وقوفه عليه
+        if (mmRuntime.g.phase === 'playing' && !((mmRuntime.tillMode && a.state === 'atCounter' && mmRuntime.g.till.cust === a) || (a.state === 'atCounter' && mmRuntime.g.c1 && mmRuntime.g.c1.cust === a))) {
+          a.patience -= (100 / mmRuntime.CONFIG.queuePatienceSeconds(mmRuntime.g.day)) * dt * a.pk * (mmRuntime.g.staff.door ? mmRuntime.guardCalmV() : 1);
+          a.mood = a.patience < 32 ? 'angry' : a.patience < 62 ? 'ok' : 'happy';
+          if (a.patience <= 0) mmRuntime.giveUp(a);
+        }
+      }
+    }
+    for (const a of mmRuntime.actors) if (a.state === 'flee' && Math.hypot(a.x - mmRuntime.player.x, a.z - mmRuntime.player.z) < 0.95) mmRuntime.caught(a, 'player');
+    // الزباين مايدخلوش في بعض ولا في اللاعب
+    for (let i = 0; i < mmRuntime.actors.length; i++) {
+      const a = mmRuntime.actors[i], aFixed = a.state === 'atCounter' || a.state === 'atCounter2';
+      for (let j = i + 1; j < mmRuntime.actors.length; j++) {
+        const b = mmRuntime.actors[j], bFixed = b.state === 'atCounter' || b.state === 'atCounter2';
+        if (aFixed && bFixed) continue;
+        const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz);
+        if (d < 0.62 && d > 0.001) {
+          const k = (0.62 - d) * Math.min(1, dt * 6);
+          if (!aFixed && !bFixed) { a.x += dx / d * k * 0.5; a.z += dz / d * k * 0.5; b.x -= dx / d * k * 0.5; b.z -= dz / d * k * 0.5; }
+          else if (aFixed) { b.x -= dx / d * k; b.z -= dz / d * k; }
+          else { a.x += dx / d * k; a.z += dz / d * k; }
+        }
+      }
+      if (aFixed) continue;
+      const px = a.x - mmRuntime.player.x, pz = a.z - mmRuntime.player.z, pd = Math.hypot(px, pz);
+      if (pd < 0.78 && pd > 0.001) { const k = (0.78 - pd) * Math.min(1, dt * 5); a.x += px / pd * k; a.z += pz / pd * k; }
+    }
+    mmRuntime.updateTill(dt);
+    mmRuntime.updateC1(dt);
+    mmRuntime.updateC2(dt);
+  }
+
+  return {
+    init() {
+// ---------- تحديث ----------
+mmRuntime.playerAtTill = false;
+mmRuntime.nearPC = false;
+mmRuntime.nearPOS = false;
+mmRuntime.nearMgmt = false;
+mmRuntime.stuckT = 0;
+mmRuntime.lastPosSig = '';
+mmRuntime.aim = null;
+    },
+  };
+}

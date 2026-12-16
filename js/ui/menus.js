@@ -1,0 +1,202 @@
+// القوائم والبدء والاستمرار والإعدادات.
+// نُقل ميكانيكيًا من v2-8: نفس المنطق والأرقام وترتيب التهيئة؛ الحالة المشتركة عبر mmRuntime.
+export function install_menus(mmRuntime) {
+  mmRuntime.howTo = howTo;
+  mmRuntime.showStart = showStart;
+  mmRuntime.confirmPanel = confirmPanel;
+  mmRuntime.showSettings = showSettings;
+  mmRuntime.resetAll = resetAll;
+  mmRuntime.toMenu = toMenu;
+  mmRuntime.showPause = showPause;
+  mmRuntime.startRun = startRun;
+  mmRuntime.continueRun = continueRun;
+
+function howTo() {
+    mmRuntime.setPanel('<h2>❓ طريقة اللعب</h2>' +
+      '<div class="mm-list">' +
+      '<span>🔴 كل يوم يبدأ مغلق · رص ورتّب وبعدين اقلب يافطة «مفتوح» عند الباب</span>' +
+      '<span>💻 اللاب: W قدام · S ورا · A شمال · D يمين (على حسب نظر الكاميرا وبأي لغة كيبورد) · الأسهم فوق/تحت حركة ويمين/شمال لف</span>' +
+      '<span>🖱️ دوس مرة واحدة على اللعبة تمسك الماوس، وبعدين حرّكه لوحده من غير أي كليك للنظر يمين وشمال وفوق وتحت · Esc يحرره · E تفاعل · F كاشير/إدارة · R/Q لف الرف</span>' +
+      '<span>👥 التوظيف والترقيات مفتوحين في أي وقت من كمبيوتر الإدارة · اللي تشتريه يفضل «هيوصل بكرة» ويتفعل أول اليوم الجديد</span>' +
+      '<span>👆 الموبايل: اسحب بصباعك الشمال تتحرك</span>' +
+      '<span>👀 اسحب بصباعك اليمين تبص حواليك</span>' +
+      '<span>🛠️ كمبيوتر الإدارة شمال غرب المحل · المورد والأسعار والأونلاين والتوسعة</span>' +
+      '<span>🪵 الرفوف خشب وبوضع حر · اشتري أو شيل رف وحطه في أي مكان ولفّه</span>' +
+      '<span>📦 المخزن أوضة ملحقة بباب داخلي في الحيطة الغربية</span>' +
+      '<span>📦 رف فضي؟ هات كرتونة من المخزن أو من الباب</span>' +
+      '<span>🧾 كاشير فيزيائي غرب البوابة · F عنده، دوس المنتجات على السير وأزرار شاشته بنفسك · Esc للخروج</span>' +
+      '<span>💸 غالي = زباين تمشي · رخيص = ربح أقل</span>' +
+      '<span>🎯 كل يوم له هدف · لو حققته بتاخد مكافأة</span>' +
+      '<span>🧮 آخر اليوم: إيجار وكهربا ومرتبات وصافي ربحك</span>' +
+      '<span>🕛 اليوم من ١٢ لـ ٩ · وبيخلص لما آخر زبون يمشي</span>' +
+      '<span>🛵 طلبات أونلاين من كمبيوتر الإدارة · اجمعها من الرفوف وسلّمها للمندوب</span>' +
+      '<span>⭐ سمعتك و🌦️ الطقس والمواسم والمنافس بيغيّروا الزباين والطلب</span>' +
+      '<span>🧹 خد المقشة من جنب باب المخزن ونضّف البقع · وصلّح اللمبات والسير والتلاجة لو عطلوا</span>' +
+      '<span>😡 كل زبون زعلان بيأثر على السمعة، وكل ٥ في نفس اليوم خصم ١٠٠ جنيه مرة واحدة · المحل ما بيقفلش ومفيش إعادة من الأول</span>' +
+      '<span>🧾 وانت على الكاشير العالم بيكمل: الوقت والزباين والعمال والطلبيات شغالين، والزبون اللي بتحاسبه بس صبره محمي لحد ما تخرج</span>' +
+      '<span>💾 تقدم القصة بيتحفظ تلقائيًا بعد كل يوم مكتمل في نفس المتصفح والموقع</span>' +
+      '<span>🚚 البضاعة بلا حد كراتين أو سعة مخزن: ابحث وفلتر واكتب الكمية أو استخدم +٥/+١٠، والفلوس بس هي الحد</span>' +
+      '<span>🪵 الرفوف بلا عدد محدود: اشتري كمية مرة واحدة وحطها ورا بعضها، والمساحة والتصادم والفلوس بس الحدود</span>' +
+      '<span>👥 تقدر تشغّل كذا عامل من نفس النوع داخل سعة المحل · الكاشيرين على محطتين حقيقيتين بس، وانت ليك أولوية الكاشير الرئيسي</span>' +
+      '<span>🚚 قارن ٣ موردين، فاوض مرة في اليوم، وخد خصم كمية · العقود توصل كل يوم آجل، والتأخير عن الاستحقاق يوقف عقود المورد ده لحد السداد</span>' +
+      '</div><button class="mm-btn" id="mm-back">رجوع</button>');
+    mmRuntime.box.querySelector('#mm-back').onclick = () => (mmRuntime.g.phase === 'start' ? showStart() : showPause());
+  }
+
+function showStart() {
+    mmRuntime.paused = false;
+    const sd = mmRuntime.loadSave();
+    const shopNm = sd && sd.v2 && sd.v2.custom && sd.v2.custom.name ? sd.v2.custom.name : '';
+    const baysN = sd && sd.bays ? sd.bays.filter(Boolean).length : 0;
+    mmRuntime.setPanel('<div class="mm-home"><section class="mm-hero"><div class="awn">' + '<i></i>'.repeat(10) + '</div>' +
+      '<h1>🛒 ' + mmRuntime.CONFIG.title + '</h1><div class="tag">محل صغير يكبر بجد · رصّ، رتّب، اقلب اليافطة، وبِع</div>' +
+      '<div class="goods">🍞 🍎 🥛 🧀 🧃 🍫</div></section>' +
+      '<section class="mm-side">' +
+      (sd ? '<div class="mm-savecard"><b>🏪 ' + mmRuntime.v2Esc(shopNm || 'محلك المحفوظ') + '</b><small>اليوم ' + sd.day + ' · 🪙 ' + sd.coins + ' جنيه · ' + baysN + ' رفوف' + (sd.r4 === 1 ? ' · مساحة ' + mmRuntime.stageRect({ up: sd.up || {} }).area + ' م²' : sd.up && sd.up.floor ? ' · المحل الكامل محفوظ' : '') + (mmRuntime.best ? ' · 🏆 أعلى نتيجة ' + mmRuntime.best : '') + '</small><small>اليوم هيبدأ مغلق لحد ما تقلب اليافطة</small></div>'
+          : '<div class="mm-savecard"><b>🏪 محل جديد من الصفر</b><small>بداية ٣٤٢ م² و١٠ توسعات لحد ١٢٠٠، ومخزن ملحق، وكاشير فيزيائي' + (mmRuntime.best ? ' · 🏆 أعلى نتيجة ' + mmRuntime.best : '') + '</small></div>') +
+      (sd ? '<button class="mm-btn" id="mm-cont">▶ متابعة · اليوم ' + sd.day + '</button><button class="mm-btn2" id="mm-go">🏪 لعبة جديدة</button>'
+          : '<button class="mm-btn" id="mm-go">▶ ابدأ محل جديد</button>') +
+      '<div class="mm-row2"><button class="mm-btn2" id="mm-how">❓ طريقة اللعب</button><button class="mm-btn2" id="mm-set">⚙️ الإعدادات</button></div>' +
+      '<div class="mm-row2"><button class="mm-btn2" id="mm-ach">🏆 الإنجازات ' + mmRuntime.achCount() + '/' + mmRuntime.CONFIG.achievements.length + '</button><button class="mm-btn2" id="mm-daily">📅 التحدي اليومي' + (mmRuntime.dailyBestToday() != null ? ' · ' + mmRuntime.dailyBestToday() : '') + '</button><button class="mm-btn2" id="mm-sb">🧪 التجربة</button></div>' +
+      '<div class="mm-keys">💻 <b>W</b> قدام · <b>S</b> ورا · <b>A</b> شمال · <b>D</b> يمين · نقرة واحدة تمسك الماوس وبعدها النظر بحركته لوحده · <b>Esc</b> تحرير · <b>E</b> تفاعل · <b>F</b> كاشير/إدارة &nbsp;|&nbsp; 👆 أو باللمس</div>' +
+      '</section></div>');
+    mmRuntime.panel.classList.add('menu');
+    const b = mmRuntime.box.querySelector('#mm-go');
+    b.onclick = () => { if (sd) confirmPanel('تبدأ محل جديد؟', 'المحل المحفوظ (اليوم ' + sd.day + ') هيتمسح.', 'ابدأ محل جديد', startRun, showStart); else startRun(); };
+    const c = mmRuntime.box.querySelector('#mm-cont');
+    if (c) c.onclick = () => continueRun(sd);
+    mmRuntime.box.querySelector('#mm-set').onclick = () => showSettings(showStart);
+    mmRuntime.box.querySelector('#mm-how').onclick = howTo;
+    mmRuntime.box.querySelector('#mm-ach').onclick = () => mmRuntime.showAch(showStart);
+    mmRuntime.box.querySelector('#mm-daily').onclick = mmRuntime.dailyIntro;
+    mmRuntime.box.querySelector('#mm-sb').onclick = mmRuntime.sandboxIntro;
+    { const f = mmRuntime.box.querySelector('#mm-cont') || b; if (f) f.focus(); }
+  }
+
+function confirmPanel(title, msg, yesTxt, yes, no) {
+    mmRuntime.setPanel('<h2>' + title + '</h2><p>' + msg + '</p><div class="mm-row2" style="max-width:340px"><button class="mm-btn2" id="mm-no">لأ، رجوع</button><button class="mm-btn2" id="mm-yes" style="border-color:#ff9a86;color:#ffb3a3">' + yesTxt + '</button></div>');
+    mmRuntime.box.querySelector('#mm-no').onclick = no; mmRuntime.box.querySelector('#mm-yes').onclick = yes;
+  }
+
+function showSettings(back) {
+    mmRuntime.setPanel('<h2>⚙️ الإعدادات</h2>' +
+      '<div class="mm-set"><span>🔊 الصوت</span><button class="mm-btn2" id="s-snd">' + (mmRuntime.meta.sound ? 'شغال' : 'مقفول') + '</button></div>' +
+      '<div class="mm-note">خطوات، كاشير، باب، كراتين، وموسيقى هادية · كلها متولّدة جوه اللعبة</div>' +
+      '<div class="mm-set"><span>👀 حساسية النظر</span><input type="range" id="s-sens" min="40" max="200" value="' + Math.round(mmRuntime.meta.sens * 100) + '"><b id="s-sv">' + mmRuntime.meta.sens.toFixed(1) + '×</b></div>' +
+      '<div class="mm-set"><span>🎓 التعليم في المحل الجديد</span><button class="mm-btn2" id="s-tut">' + (mmRuntime.meta.tutDone ? 'متخطّي' : 'هيشتغل') + '</button></div>' +
+      '<div class="mm-row2" style="max-width:420px"><button class="mm-btn2" id="s-reset" style="border-color:#ff9a86;color:#ffb3a3">🗑️ مسح التقدم</button><button class="mm-btn" id="s-back" style="font-size:15px;padding:8px 20px">رجوع</button></div>');
+    mmRuntime.panel.classList.add('menu');
+    mmRuntime.box.querySelector('#s-snd').onclick = (e) => { mmRuntime.meta.sound = !mmRuntime.meta.sound; mmRuntime.saveMeta(); mmRuntime.sndSetOn(mmRuntime.meta.sound); mmRuntime.sndInit(); if (mmRuntime.meta.sound) mmRuntime.snd('ding'); e.target.textContent = mmRuntime.meta.sound ? 'شغال' : 'مقفول'; };
+    mmRuntime.box.querySelector('#s-sens').oninput = (e) => { mmRuntime.meta.sens = +e.target.value / 100; mmRuntime.box.querySelector('#s-sv').textContent = mmRuntime.meta.sens.toFixed(1) + '×'; mmRuntime.saveMeta(); };
+    mmRuntime.box.querySelector('#s-tut').onclick = (e) => { mmRuntime.meta.tutDone = !mmRuntime.meta.tutDone; mmRuntime.saveMeta(); e.target.textContent = mmRuntime.meta.tutDone ? 'متخطّي' : 'هيشتغل'; };
+    mmRuntime.box.querySelector('#s-back').onclick = back;
+    mmRuntime.box.querySelector('#s-reset').onclick = () => confirmPanel('تمسح كل التقدم؟', 'المحل المحفوظ وأعلى نتيجة والإنجازات ونتايج التحدي والتعليم هيرجعوا من الأول. مش هينفع تتراجع.', 'امسح كله', resetAll, () => showSettings(back));
+  }
+
+function resetAll() {
+    mmRuntime.runMode = 'story'; mmRuntime.clearSave(); mmRuntime.best = 0; try { mmRuntime.store.set(0); } catch (e) {}
+    mmRuntime.meta.tutDone = false; mmRuntime.meta.ach = {}; mmRuntime.meta.earned = 0; mmRuntime.meta.daily = {}; mmRuntime.meta.dailyBest = null; mmRuntime.saveMeta();
+    toMenu(true);
+  }
+
+function toMenu(quiet) {
+    mmRuntime.runMode = 'story'; mmRuntime.closeShop(); mmRuntime.actors = []; mmRuntime.floats = []; mmRuntime.paused = false;
+    mmRuntime.g = mmRuntime.fresh(1, 0, {}); mmRuntime.g.phase = 'start';
+    showStart();
+    if (quiet) mmRuntime.toast('اتمسح · رجعت من الأول', 2500);
+  }
+
+function showPause() {
+    mmRuntime.paused = true;
+    mmRuntime.setPanel('<h2>⏸️ استراحة</h2><div class="mm-menu-b">' +
+      '<button class="mm-btn" id="p-res">▶ كمّل اللعب</button>' +
+      (mmRuntime.runMode === 'sandbox' ? '<button class="mm-btn2" id="p-tools" style="border-color:#7ee0c0;color:#9af0d2">🧪 أدوات التجربة</button>' : '') +
+      '<div class="mm-row2"><button class="mm-btn2" id="p-ach">🏆 الإنجازات</button><button class="mm-btn2" id="p-set">⚙️ الإعدادات</button></div>' +
+      '<button class="mm-btn2" id="p-photo">📸 وضع التصوير</button>' +
+      '<button class="mm-btn2" id="p-how">❓ إزاي ألعب</button>' +
+      '<button class="mm-btn2" id="p-menu">🏠 القايمة الرئيسية</button></div>');
+    mmRuntime.panel.classList.add('menu');
+    mmRuntime.box.querySelector('#p-res').onclick = () => { mmRuntime.paused = false; mmRuntime.hidePanel(); };
+    mmRuntime.box.querySelector('#p-set').onclick = () => showSettings(showPause);
+    mmRuntime.box.querySelector('#p-ach').onclick = () => mmRuntime.showAch(showPause);
+    { const tb = mmRuntime.box.querySelector('#p-tools'); if (tb) tb.onclick = mmRuntime.sbTools; }
+    mmRuntime.box.querySelector('#p-photo').onclick = () => { mmRuntime.paused = false; mmRuntime.hidePanel(); mmRuntime.togglePhoto(true); };
+    mmRuntime.box.querySelector('#p-how').onclick = howTo;
+    mmRuntime.box.querySelector('#p-menu').onclick = () => confirmPanel('ترجع للقايمة؟', mmRuntime.runMode === 'sandbox' ? 'وضع التجربة مش بيتحفظ · محلك الأصلي سليم زي ما هو.' : mmRuntime.runMode === 'daily' ? 'التحدي هيضيع · تقدر تجرّبه تاني.' : 'اليوم الحالي هيضيع · الحفظ بيتعمل آخر كل يوم.', 'ارجع للقايمة', () => toMenu(false), showPause);
+  }
+
+function startRun() {
+    mmRuntime.runMode = 'story';
+    mmRuntime.goFullscreen();
+    mmRuntime.clearSave();
+    mmRuntime.actors = []; mmRuntime.floats = []; mmRuntime.queueSeq = 0; mmRuntime.player.x = mmRuntime.MGMT_SPOT[0]; mmRuntime.player.z = mmRuntime.MGMT_SPOT[1]; mmRuntime.player.yaw = Math.PI; mmRuntime.look.pitch = 0; mmRuntime.player.carry = null;
+    mmRuntime.g = mmRuntime.fresh(1, mmRuntime.E.startCash, {}); mmRuntime.g.evPlan = null; mmRuntime.hidePanel(); mmRuntime.panel.classList.remove('menu'); mmRuntime.closeShop(); mmRuntime.paused = false;
+    if (!mmRuntime.meta.tutDone) { mmRuntime.g.tut = { step: 0, ordered: false, placed: false, priced: false, sold: false }; }
+  }
+
+function continueRun(sd) {
+    mmRuntime.runMode = 'story';
+    mmRuntime.goFullscreen();
+    mmRuntime.actors = []; mmRuntime.floats = []; mmRuntime.queueSeq = 0; mmRuntime.player.x = mmRuntime.MGMT_SPOT[0]; mmRuntime.player.z = mmRuntime.MGMT_SPOT[1]; mmRuntime.player.yaw = Math.PI; mmRuntime.look.pitch = 0; mmRuntime.player.carry = null;
+    mmRuntime.g = mmRuntime.fresh(sd.day, sd.coins, sd.up);
+    if (sd.v2) { mmRuntime.g.v2 = sd.v2; mmRuntime.ensureV2(mmRuntime.g); }
+    if (sd.sl) Object.assign(mmRuntime.g.staffLv, sd.sl);
+    if (sd.bays) mmRuntime.g.bays = sd.bays; if (sd.slots) mmRuntime.g.slots = sd.slots; if (sd.listed) mmRuntime.g.listed = sd.listed; if (sd.bpos) mmRuntime.g.bpos = sd.bpos; if (sd.bplace) mmRuntime.g.bplace = sd.bplace; mmRuntime.g.unplaced = Array.isArray(sd.unplaced) ? sd.unplaced.slice() : []; if (Number.isInteger(sd.pendingHold) && !mmRuntime.g.unplaced.includes(sd.pendingHold)) mmRuntime.g.unplaced.push(sd.pendingHold); mmRuntime.g.placementPaused = !!sd.placementPaused; if (sd.room) mmRuntime.g.room = sd.room; if (sd.hist) mmRuntime.g.hist = sd.hist; if (sd.soldAll) mmRuntime.g.soldAll = sd.soldAll;
+    mmRuntime.syncBays(mmRuntime.g);
+    if (sd.maint) mmRuntime.g.maint = { lamp: Number.isInteger(sd.maint.lamp) ? sd.maint.lamp : -1, belt: !!sd.maint.belt, fridge: !!sd.maint.fridge, t: Number.isFinite(+sd.maint.t) ? +sd.maint.t : 110 };
+    mmRuntime.g.broomHeld = !!sd.broomHeld; if (sd.payStat) mmRuntime.g.payStat = sd.payStat; if (Array.isArray(sd.salesLog)) mmRuntime.g.salesLog = sd.salesLog;
+    if (sd.r4 !== 1) {
+      // ترحيل جولة٤ مرة واحدة بعلامة r4: floor=1 القديم كان ١٢٠٠ كاملة؛ غيره أصغر مرحلة تحتوي أركان كل رف مملوك والأساسيات
+      if (mmRuntime.lvl(mmRuntime.g, 'floor') >= 1) mmRuntime.g.up.floor = 10;
+      else {
+        const pts = [[mmRuntime.TILL_X, mmRuntime.TILL_Z], [mmRuntime.MGMT_X, mmRuntime.MGMT_Z], [mmRuntime.LX0, mmRuntime.ENTRY_Z], [mmRuntime.DOCK.x + mmRuntime.DOCK.hw, mmRuntime.DOCK.z + mmRuntime.DOCK.hd]];
+        if (mmRuntime.lvl(mmRuntime.g, 'island')) pts.push([mmRuntime.ISLAND.x + mmRuntime.ISLAND.hw, mmRuntime.ISLAND.z + mmRuntime.ISLAND.hd]);
+        if (mmRuntime.lvl(mmRuntime.g, 'till2')) pts.push([mmRuntime.TILL2_X + mmRuntime.TILL_W / 2, mmRuntime.TILL2_Z + mmRuntime.TILL_D / 2]);
+        mmRuntime.g.bays.forEach((t, i) => { if (mmRuntime.bayPlaced(mmRuntime.g, i)) mmRuntime.rectCorners(mmRuntime.g.bplace[i].x, mmRuntime.g.bplace[i].z, 0.68, 0.46, mmRuntime.g.bplace[i].a).forEach((c) => pts.push(c)); });
+        let st = 10; for (let k = 0; k <= 10; k++) if (pts.every((c) => c[0] <= mmRuntime.STAGES[k].x1 + 0.001 && c[1] <= mmRuntime.STAGES[k].z1 + 0.001)) { st = k; break; }
+        mmRuntime.g.up.floor = st;
+      }
+      mmRuntime.g.migratedStage = mmRuntime.g.up.floor;
+      const _v = mmRuntime.ensureV2(mmRuntime.g), _ref = (_v.custom.owned || []).reduce((a, k) => a + (mmRuntime.V2_DECOR[k] ? mmRuntime.V2_DECOR[k].cost : 0), 0);
+      if (_ref) { mmRuntime.g.coins += _ref; mmRuntime.g.decorRefund = _ref; }
+      _v.custom.decor = 'none'; _v.custom.owned = ['none'];
+      { const _R = mmRuntime.stageRect(mmRuntime.g); _v.dirt = _v.dirt.filter((d) => d.x <= _R.x1 && d.z <= _R.z1); }   // وسخ قديم في جزء لسه مقفول ما يعاقبش اللاعب
+    } else mmRuntime.g.up.floor = mmRuntime.stageOf(mmRuntime.g);
+    mmRuntime.g.r4 = 1; mmRuntime.CURG = mmRuntime.g;
+    mmRuntime.g.shopOpen = false; mmRuntime.g.pendingHold = null; mmRuntime.dayEndSave = null;   // كل يوم/استكمال يبدأ مغلق لحد قلب اليافطة
+    if (sd.pos && sd.pos.accept) Object.assign(mmRuntime.g.pos.accept, sd.pos.accept);
+    if (sd.staff) Object.assign(mmRuntime.g.staff, sd.staff);
+    else { if (mmRuntime.lvl(mmRuntime.g, 'till2')) mmRuntime.g.staff.cashier = true; if (mmRuntime.lvl(mmRuntime.g, 'restock') >= 2) mmRuntime.g.staff.restock = true; }
+    mmRuntime.g.staffSeq = Math.max(1, Math.floor(+sd.staffSeq) || 1);
+    if (Array.isArray(sd.roster)) mmRuntime.g.roster = mmRuntime.sanitizeRoster(sd.roster);
+    else mmRuntime.g.roster = Object.keys(mmRuntime.CONFIG.staff).filter((k) => mmRuntime.g.staff[k]).map((k) => ({ uid: mmRuntime.g.staffSeq++, role: k, level: Math.max(1, Math.min(3, (mmRuntime.g.staffLv && mmRuntime.g.staffLv[k]) || 1)) }));
+    mmRuntime.g.staffSeq = Math.max(mmRuntime.g.staffSeq, mmRuntime.g.roster.reduce((m, w) => Math.max(m, w.uid + 1), 1)); mmRuntime.syncRoster();
+    mmRuntime.g.supply = sd.supply || mmRuntime.supplyFresh(); mmRuntime.ensureSupply();
+    mmRuntime.g.loss = sd.loss || 0; mmRuntime.g.extra = sd.extra || 0; mmRuntime.g.thefts = sd.thefts || 0; mmRuntime.g.caught = sd.caught || 0; mmRuntime.g.tips = sd.tips || 0; mmRuntime.g.evLog = sd.evLog || [];
+    mmRuntime.ITEMS.forEach((it) => { if (sd.stock && sd.stock[it.id] != null) mmRuntime.g.shelves[it.id].stock = sd.stock[it.id]; });
+    mmRuntime.g.dayCoins = sd.dayCoins || 0; mmRuntime.g.served = sd.served || 0; mmRuntime.g.walkouts = sd.walkouts || 0; mmRuntime.g.walkoutFineGroups = sd.walkoutFineGroups || 0; mmRuntime.g.walkoutFines = sd.walkoutFines || 0; mmRuntime.g.failing = false;
+    mmRuntime.ITEMS.forEach((it) => {
+      if (sd.prices && sd.prices[it.id] != null) mmRuntime.g.prices[it.id] = sd.prices[it.id];
+      if (sd.store && sd.store[it.id] != null) mmRuntime.g.store[it.id] = sd.store[it.id];
+      if (sd.door && sd.door[it.id] != null) mmRuntime.g.door[it.id] = sd.door[it.id];
+    });
+    if (sd.orders) mmRuntime.g.orders = sd.orders.slice();
+    if (sd.courier && Object.keys(sd.courier.items).length) mmRuntime.g.orders.unshift(Object.assign({}, sd.courier, { eta: 0 }));
+    if (sd.ds) { mmRuntime.g.cogs = sd.ds.cogs || 0; mmRuntime.g.refused = sd.ds.refused || 0; mmRuntime.g.stockouts = sd.ds.stockouts || 0; mmRuntime.g.fixed = sd.ds.fixed || null; mmRuntime.g.net = sd.ds.net || 0; mmRuntime.g.rescued = sd.ds.rescued || 0; mmRuntime.g.sold = sd.ds.sold || {}; }
+    if (!mmRuntime.g.fixed) mmRuntime.g.fixed = mmRuntime.fixedCosts();
+    if (sd.ds && sd.ds.goal) mmRuntime.g.goal = sd.ds.goal;
+    mmRuntime.g.pending = mmRuntime.convertOldPending(mmRuntime.sanitizePending(sd.pending));
+    mmRuntime.panel.classList.remove('menu'); mmRuntime.paused = false;
+    if (sd.phase === 'playing') {   // حفظ وسط اليوم (شراء معلق مثلًا): نفس اليوم، مقفول لحد اليافطة، والمعلقات لسه لبكرة
+      mmRuntime.g.phase = 'playing'; mmRuntime.g.timeLeft = sd.timeLeft; mmRuntime.g.closing = !!sd.closing; mmRuntime.g.failing = false; mmRuntime.g.shopOpen = false;
+      mmRuntime.hidePanel(); mmRuntime.closeShop();
+      if (mmRuntime.g.pending.length) mmRuntime.toast('⏳ عندك حاجات هتوصل بكرة: ' + mmRuntime.g.pending.map(mmRuntime.pendingLabel).join(' · '), 4600);
+    } else mmRuntime.endDay(true);
+  }
+
+  return {
+    init() {
+mmRuntime.gearEl.addEventListener('click', () => { if (mmRuntime.g.phase === 'playing' && !mmRuntime.ui.open && !mmRuntime.paused) showPause(); });
+    },
+  };
+}

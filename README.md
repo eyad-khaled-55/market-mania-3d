@@ -1,0 +1,82 @@
+# Market Mania 3D
+
+لعبة إدارة سوبر ماركت بـVanilla JavaScript ES Modules، من غير build step أو مكتبات أو محرك بديل.
+المحرك WebGL2 مخصص، ومعه Canvas fallback وWeb Audio وPWA تعمل offline.
+
+## التشغيل
+الموديولات تحتاج HTTP: شغّل أي خادم ثابت من جذر المشروع وافتح `index.html`.
+كل المسارات نسبية، فتعمل من جذر دومين أو subpath مثل GitHub Pages.
+
+## العقد المعماري
+- `js/main.js` للربط والتشغيل فقط.
+- كل وحدة تصدّر `install_*` تسجّل دوالها أولًا ثم ترجع `init()`؛ ده يحافظ على رفع الدوال وترتيب تهيئة v2-8.
+- `mmRuntime` حالة اللعبة المشتركة الصريحة، و`glRuntime` حالة WebGL الخاصة. ملف runtime لا يحتوي منطق لعبة.
+- مفاتيح الحفظ لم تتغير: `market-mania-3d-save` و`market-mania-3d-best`، إضافة لمفتاح الإعدادات داخل CONFIG.
+- خطافات الاختبار `window.__mm` و`window.__mmt` محفوظة.
+
+## الوحدات
+| الملف | المسؤولية |
+|---|---|
+| `css/game.css` | كل CSS |
+| `js/core/runtime.js` | عقد الحالة المشتركة فقط |
+| `js/data/config.js` | CONFIG والاقتصاد الأساسي وبيانات الموردين |
+| `js/data/catalog-and-bays.js` | المنتجات والرفوف والخانات والمراحل المساعدة |
+| `js/data/store-layout.js` | أبعاد المحل والمخزن والكاشير والإدارة |
+| `js/core/math.js` | حسابات ومتجهات وألوان |
+| `js/systems/town-data.js` | طقس ومواسم ومنافس وسمعة وتخصيص: بيانات وتهيئة |
+| `js/engine/lighting.js` | إضاءة المشهد المشتركة |
+| `js/engine/camera.js` | الكاميرا ومنظورها |
+| `js/engine/geometry.js` | الأوجه والمواد والمصابيح والأشكال الهندسية |
+| `js/scene/people.js` | رسم الأشخاص وحركاتهم البصرية |
+| `js/audio/audio.js` | Web Audio والمؤثرات والأجواء |
+| `js/scene/products.js` | رسم المنتجات ثلاثية الأبعاد |
+| `js/scene/text-and-icons.js` | النصوص ثلاثية الأبعاد والأيقونات |
+| `js/scene/checkout-scene.js` | الكاشير الفيزيائي والإدارة والشاشات في المشهد |
+| `js/scene/street-and-doors.js` | الشارع والأبواب والزجاج والمناطق |
+| `js/scene/environment.js` | بيئة المحل والمخزن والرفوف |
+| `js/engine/webgl-state.js` | حالة WebGL2 الخاصة والبافرز والظلال والانعكاس |
+| `js/engine/shaders.js` | الشيدرز وبناء البرامج واليونيفورمز |
+| `js/engine/webgl-init.js` | تهيئة WebGL2 والانعكاس والحجم |
+| `js/engine/webgl-buffers.js` | تجميع الرؤوس والفهارس والأوجه |
+| `js/engine/webgl-textures.js` | خامات الملصقات والشاشات |
+| `js/engine/webgl-camera.js` | ربط كاميرا WebGL ورسم النطاقات |
+| `js/engine/renderer.js` | الرندرر والظلال والانعكاس والملصقات |
+| `js/core/dom-and-meta.js` | DOM والإعدادات المحفوظة والتنبيهات |
+| `js/systems/goals-and-tutorial.js` | هدف اليوم والتعليم |
+| `js/core/game-state.js` | حالة اللعبة واللاعب وإنشاء يوم جديد |
+| `js/core/save.js` | تحميل وحفظ ومسح حفظ القصة |
+| `js/systems/progression.js` | الإنجازات |
+| `js/systems/modes.js` | التحدي اليومي ووضع التجربة |
+| `js/ui/menus.js` | القوائم والبدء والاستمرار والإعدادات |
+| `js/systems/employees-roster.js` | قائمة العمال المتعددين ومحطات الكاشير |
+| `js/systems/suppliers.js` | الموردون والتفاوض والعقود والفواتير والديون |
+| `js/systems/upgrades-and-days.js` | التغييرات المؤجلة والترقيات وبدء اليوم |
+| `js/ui/ui-state.js` | حالة واجهة الإدارة والأيقونات |
+| `js/systems/economy-and-inventory.js` | الأسعار والمخزون والسلة والطلب الفوري |
+| `js/systems/reputation-and-weather.js` | السمعة والطلب والطقس ومعدل العملاء |
+| `js/systems/maintenance.js` | أعطال المصابيح والسير والثلاجة |
+| `js/systems/online-orders.js` | طلبات الأونلاين والتوصيل |
+| `js/systems/cleanliness-and-town-tick.js` | النظافة والصلاحية وحركة الحي |
+| `js/ui/town-ui.js` | واجهات الأونلاين والحي والتخصيص |
+| `js/scene/town-scene.js` | رسم الحي والمطر والعربات والوسخ |
+| `js/ui/management-panels.js` | الحسابات والعمال والموردون والطلب والكتالوج |
+| `js/ui/shop-ui.js` | تجهيز الرفوف والإحصاءات والأسعار وربط واجهة الإدارة |
+| `js/systems/store-actions.js` | الأبواب واللافتة والأفعال ونهاية اليوم |
+| `js/systems/checkout-input.js` | شعاع لمس الكاشير الفيزيائي |
+| `js/controls/display.js` | ملء الشاشة والحجم والجودة والاتجاه |
+| `js/controls/input.js` | WASD وPointer Lock واللمس والتصوير |
+| `js/systems/navigation.js` | التصادم والمشي والملاحة |
+| `js/systems/customers.js` | أنواع العملاء وإنشاؤهم وحركتهم |
+| `js/systems/checkout.js` | المسح والدفع والباقي والكاشيران |
+| `js/systems/employees.js` | حركة المرصفين والمنظمين والحراس |
+| `js/systems/events-and-courier.js` | الأحداث العشوائية والكوريير |
+| `js/systems/simulation.js` | تحديث المحاكاة الرئيسي |
+| `js/engine/canvas-fallback.js` | رسم Canvas fallback والشاشات الفيزيائية |
+| `js/scene/first-person.js` | المنظور الأول والإيدين والدليل والساعة |
+| `js/systems/shelves-and-aim.js` | وضع الرفوف الحر والتصويب للأفعال |
+| `js/scene/render-and-hud.js` | تجميع المشهد وHUD |
+| `js/core/loop-and-hooks.js` | حلقة اللعبة وخطافات الاختبار والإيقاف |
+
+## النشر
+`sw.js` يخزن HTML وCSS وكل ES modules والمانيفست والأيقونات بمسارات نسبية.
+عند أي إصدار جديد ارفع اسم `CACHE` وحدّث `PRECACHE` من ملفات المشروع الفعلية.

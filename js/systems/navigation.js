@@ -1,0 +1,184 @@
+// التصادم والمشي والملاحة.
+// نُقل ميكانيكيًا من v2-8: نفس المنطق والأرقام وترتيب التهيئة؛ الحالة المشتركة عبر mmRuntime.
+export function install_navigation(mmRuntime) {
+  mmRuntime.inRect = inRect;
+  mmRuntime.rectCorners = rectCorners;
+  mmRuntime.rectHit = rectHit;
+  mmRuntime.fixedRects = fixedRects;
+  mmRuntime.bayBlock = bayBlock;
+  mmRuntime.syncRoom = syncRoom;
+  mmRuntime.outWalk = outWalk;
+  mmRuntime.walkable = walkable;
+  mmRuntime.nearest = nearest;
+  mmRuntime.addFloat = addFloat;
+  mmRuntime.navBuild = navBuild;
+  mmRuntime.navFree = navFree;
+  mmRuntime.navNearest = navNearest;
+  mmRuntime.navPath = navPath;
+  mmRuntime.navClear = navClear;
+
+function inRect(x, z, cx, cz, hw, hd, a) { const c = Math.cos(a || 0), sn = Math.sin(a || 0), dx = x - cx, dz = z - cz; return Math.abs(dx * c - dz * sn) < hw && Math.abs(dx * sn + dz * c) < hd; }
+
+function rectCorners(cx, cz, hw, hd, a) { const c = Math.cos(a || 0), sn = Math.sin(a || 0); return [[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]].map((q) => [cx + q[0] * c + q[1] * sn, cz - q[0] * sn + q[1] * c]); }
+
+function rectHit(A, B) {   // SAT لمستطيلين بأي اتجاه [x,z,hw,hd,a]
+    const ca = rectCorners(A[0], A[1], A[2], A[3], A[4]), cb = rectCorners(B[0], B[1], B[2], B[3], B[4]);
+    for (const a of [A[4] || 0, B[4] || 0]) for (const ax of [[Math.cos(a), -Math.sin(a)], [Math.sin(a), Math.cos(a)]]) {
+      const pa = ca.map((q) => q[0] * ax[0] + q[1] * ax[1]), pb = cb.map((q) => q[0] * ax[0] + q[1] * ax[1]);
+      if (Math.max.apply(null, pa) <= Math.min.apply(null, pb) || Math.max.apply(null, pb) <= Math.min.apply(null, pa)) return false;
+    } return true;
+  }
+
+function fixedRects() {
+    const r = [[mmRuntime.TILL_X, mmRuntime.TILL_Z, mmRuntime.TILL_W / 2 + 0.08, mmRuntime.TILL_D / 2 + 0.08, 0, 'الكاشير'], [mmRuntime.MGMT_X, mmRuntime.MGMT_Z, mmRuntime.MGMT_W / 2 + 0.08, mmRuntime.MGMT_D / 2 + 0.08, 0, 'كمبيوتر الإدارة'], [mmRuntime.FRIDGE.x, mmRuntime.FRIDGE.z, 0.4, 0.5, 0, 'التلاجة'], [mmRuntime.DOCK.x, mmRuntime.DOCK.z, mmRuntime.DOCK.hw, mmRuntime.DOCK.hd, 0, 'منصة الاستلام']];
+    if (mmRuntime.lvl(mmRuntime.g, 'till2')) r.push([mmRuntime.TILL2_X, mmRuntime.TILL2_Z, mmRuntime.TILL_W / 2 + 0.08, mmRuntime.TILL_D / 2 + 0.08, 0, 'الكاشير التاني']);
+    if (mmRuntime.lvl(mmRuntime.g, 'island')) r.push([mmRuntime.ISLAND.x, mmRuntime.ISLAND.z, mmRuntime.ISLAND.hw + 0.08, mmRuntime.ISLAND.hd + 0.08, 0, 'قسم العروض']);
+    if (mmRuntime.lvl(mmRuntime.g, 'carts')) r.push([mmRuntime.CARTS_SPOT[0], mmRuntime.CARTS_SPOT[1], 0.42, 1.45, 0, 'عربات التسوق']);
+    return r;
+  }
+
+function bayBlock(x, z) {
+    for (let b = 0; b < mmRuntime.NB; b++) { if (!mmRuntime.bayPlaced(mmRuntime.g, b) || mmRuntime.g.hold === b) continue; if (inRect(x, z, mmRuntime.bayX(b), mmRuntime.bayZ(b), mmRuntime.BAY_HW + mmRuntime.PR, mmRuntime.BAY_HD + mmRuntime.PR, mmRuntime.bayA(b))) return true; }
+    return false;
+  }
+
+function syncRoom() { mmRuntime.LX0 = mmRuntime.X0; mmRuntime.CURG = mmRuntime.g; mmRuntime.FRIDGE.x = mmRuntime.LX0 + 0.25; mmRuntime.FRIDGE.fix[0] = mmRuntime.LX0 + 1.0; mmRuntime.syncBays(mmRuntime.g); }
+
+function outWalk(x, z) {
+    const SR = mmRuntime.storRect(mmRuntime.g), R0 = SR.x0;
+    if (x <= R0 - 0.55 && x >= R0 - 2.9 && z >= mmRuntime.Z0 - 8.25 && z <= mmRuntime.Z1) return true;
+    if (z >= mmRuntime.FD0 + 0.32 && z <= mmRuntime.FD1 - 0.32 && x >= mmRuntime.LX0 - 0.7 && x < mmRuntime.LX0 + 0.55) return mmRuntime.DS.shop.o > 0.55 || x < mmRuntime.LX0 - 0.22 || x > mmRuntime.LX0 + 0.22;
+    if (x >= R0 + 0.5 && x <= mmRuntime.LX0 - 0.35 && z >= SR.z0 + 0.5 && z <= SR.z1 - 0.5) {
+      for (let i = 0; i < mmRuntime.NS; i++) { if (!mmRuntime.slotItem(mmRuntime.g, i)) continue; const q = mmRuntime.pileP(mmRuntime.g, i); if (Math.abs(x - q[0]) < 0.42 && Math.abs(z - q[1]) < 0.48) return false; }
+      return true;
+    }
+    return false;
+  }
+
+function walkable(x, z) {
+    const _SR = mmRuntime.storRect(mmRuntime.g), _R = mmRuntime.stageRect(mmRuntime.g);
+    if (x <= _SR.x0 - 0.55 && x >= _SR.x0 - 2.9 && z >= mmRuntime.Z0 - 8.25 && z <= mmRuntime.Z1) return true;
+    if (z < mmRuntime.Z0 + 0.6) {
+      if (z <= mmRuntime.Z0 - 0.45) return x >= _SR.x0 - 2.9 && x <= mmRuntime.X1 - 0.45 && z >= mmRuntime.Z0 - 8.25;
+      return Math.abs(x - mmRuntime.GATE.x) < 1.12;
+    }
+    if (x < mmRuntime.LX0 + 0.55) return outWalk(x, z);
+    if (x > _R.x1 - (_R.x1 < mmRuntime.X1 ? 0.38 : 0.55) || z > _R.z1 - (_R.z1 < mmRuntime.Z1 ? 0.38 : 0.55)) return false;
+    if (Math.abs(x - mmRuntime.MGMT_X) < mmRuntime.MGMT_W / 2 + 0.06 + mmRuntime.PR && Math.abs(z - mmRuntime.MGMT_Z) < mmRuntime.MGMT_D / 2 + 0.06 + mmRuntime.PR) return false;
+    if (bayBlock(x, z)) return false;
+    if (Math.abs(x - mmRuntime.TILL_X) < mmRuntime.TILL_W / 2 + 0.06 + mmRuntime.PR && Math.abs(z - mmRuntime.TILL_Z) < mmRuntime.TILL_D / 2 + 0.06 + mmRuntime.PR) return false;
+    if (mmRuntime.lvl(mmRuntime.g, 'till2') && Math.abs(x - mmRuntime.TILL2_X) < mmRuntime.TILL_W / 2 + 0.06 + mmRuntime.PR && Math.abs(z - mmRuntime.TILL2_Z) < mmRuntime.TILL_D / 2 + 0.06 + mmRuntime.PR) return false;
+    if (mmRuntime.lvl(mmRuntime.g, 'till2') && mmRuntime.g.staff.cashier && Math.hypot(x - mmRuntime.TILL2_SPOT[0], z - mmRuntime.TILL2_SPOT[1]) < 0.62) return false;
+    if (mmRuntime.g.staff.door && Math.hypot(x - mmRuntime.GUARD_SPOT[0], z - mmRuntime.GUARD_SPOT[1]) < 0.55) return false;
+    if (mmRuntime.lvl(mmRuntime.g, 'island') && Math.abs(x - mmRuntime.ISLAND.x) < mmRuntime.ISLAND.hw + 0.05 + mmRuntime.PR && Math.abs(z - mmRuntime.ISLAND.z) < mmRuntime.ISLAND.hd + 0.05 + mmRuntime.PR) return false;
+    if (mmRuntime.lvl(mmRuntime.g, 'carts') && Math.abs(x - mmRuntime.CARTS_SPOT[0]) < 0.42 + mmRuntime.PR && Math.abs(z - mmRuntime.CARTS_SPOT[1]) < 1.45 + mmRuntime.PR) return false;
+    if (Math.abs(x - mmRuntime.DOCK.x) < mmRuntime.DOCK.hw + mmRuntime.PR && Math.abs(z - mmRuntime.DOCK.z) < mmRuntime.DOCK.hd + mmRuntime.PR) return false;
+    for (let i = 0; i < mmRuntime.RECTS.length; i++) { const r = mmRuntime.RECTS[i]; if (Math.abs(x - r[0]) < r[2] + mmRuntime.PR && Math.abs(z - r[1]) < r[3] + mmRuntime.PR) return false; }
+    return true;
+  }
+
+function nearest(list, xf, px, range) {
+    let bi = -1, bd = range;
+    list.forEach((_, i) => { const d = Math.abs(px - xf(i)); if (d < bd) { bd = d; bi = i; } });
+    return bi;
+  }
+
+function addFloat(x, y, z, text, color) { mmRuntime.floats.push({ x: x, y: y, z: z, text: text, t: 0, color: color || '#ffd166' }); }
+
+function navBuild() {
+    const c = mmRuntime.NAV.c;
+    mmRuntime.NAV.nx = Math.floor((mmRuntime.X1 - 0.7 - mmRuntime.NAV.x0) / c) + 1; mmRuntime.NAV.nz = Math.floor((mmRuntime.Z1 - 0.7 - mmRuntime.NAV.z0) / c) + 1;
+    const blk = new Uint8Array(mmRuntime.NAV.nx * mmRuntime.NAV.nz);
+    const mark = (cx, cz, hw, hd) => {
+      const i0 = Math.max(0, Math.floor((cx - hw - mmRuntime.NAV.x0) / c)), i1 = Math.min(mmRuntime.NAV.nx - 1, Math.floor((cx + hw - mmRuntime.NAV.x0) / c));
+      const j0 = Math.max(0, Math.floor((cz - hd - mmRuntime.NAV.z0) / c)), j1 = Math.min(mmRuntime.NAV.nz - 1, Math.floor((cz + hd - mmRuntime.NAV.z0) / c));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) blk[j * mmRuntime.NAV.nx + i] = 1;
+    };
+    for (let b = 0; b < mmRuntime.NB; b++) {
+      if (!mmRuntime.bayPlaced(mmRuntime.g, b) || mmRuntime.g.hold === b) continue;
+      const cx = mmRuntime.bayX(b), cz = mmRuntime.bayZ(b);
+      for (let j = 0; j < mmRuntime.NAV.nz; j++) for (let i = 0; i < mmRuntime.NAV.nx; i++) { const x = mmRuntime.NAV.x0 + i * c, z = mmRuntime.NAV.z0 + j * c; if (Math.abs(x - cx) < 1.4 && Math.abs(z - cz) < 1.4 && inRect(x, z, cx, cz, mmRuntime.BAY_HW + 0.16, mmRuntime.BAY_HD + 0.16, mmRuntime.bayA(b))) blk[j * mmRuntime.NAV.nx + i] = 1; }
+    }
+    { const R = mmRuntime.stageRect(mmRuntime.g); for (let j = 0; j < mmRuntime.NAV.nz; j++) for (let i = 0; i < mmRuntime.NAV.nx; i++) if (mmRuntime.NAV.x0 + i * c > R.x1 - 0.35 || mmRuntime.NAV.z0 + j * c > R.z1 - 0.35) blk[j * mmRuntime.NAV.nx + i] = 1; }
+    mark(mmRuntime.TILL_X, mmRuntime.TILL_Z, mmRuntime.TILL_W / 2, mmRuntime.TILL_D / 2); mark(mmRuntime.MGMT_X, mmRuntime.MGMT_Z, mmRuntime.MGMT_W / 2, mmRuntime.MGMT_D / 2);
+    mark(mmRuntime.DOCK.x, mmRuntime.DOCK.z, mmRuntime.DOCK.hw, mmRuntime.DOCK.hd); if (mmRuntime.lvl(mmRuntime.g, 'till2')) mark(mmRuntime.TILL2_X, mmRuntime.TILL2_Z, mmRuntime.TILL_W / 2, mmRuntime.TILL_D / 2); if (mmRuntime.lvl(mmRuntime.g, 'carts')) mark(mmRuntime.CARTS_SPOT[0], mmRuntime.CARTS_SPOT[1], 0.42, 1.45);
+    mark(mmRuntime.FRIDGE.fix[0], mmRuntime.FRIDGE.fix[1], 0.9, 0.55);
+    if (mmRuntime.lvl(mmRuntime.g, 'island')) mark(mmRuntime.ISLAND.x, mmRuntime.ISLAND.z, mmRuntime.ISLAND.hw, mmRuntime.ISLAND.hd);
+    mmRuntime.NAV.blk = blk; mmRuntime.NAV.ready = true;
+  }
+
+function navFree(i, j) { return i >= 0 && j >= 0 && i < mmRuntime.NAV.nx && j < mmRuntime.NAV.nz && !mmRuntime.NAV.blk[j * mmRuntime.NAV.nx + i]; }
+
+function navNearest(i, j) {
+    if (navFree(i, j)) return [i, j];
+    for (let r = 1; r < 8; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+      if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
+      if (navFree(i + di, j + dj)) return [i + di, j + dj];
+    }
+    return null;
+  }
+
+function navPath(sx, sz, tx, tz) {
+    if (tz >= mmRuntime.Z0) { const R = mmRuntime.stageRect(mmRuntime.g); tx = mmRuntime.clamp(tx, mmRuntime.X0 + 0.7, R.x1 - 0.55); tz = mmRuntime.clamp(tz, mmRuntime.Z0 + 0.7, R.z1 - 0.55); }   // مفيش مسار احتياطي يعدّي فاصل
+    const sg = mmRuntime.navSig();
+    if (!mmRuntime.NAV.ready || mmRuntime.NAV.sig !== sg) { navBuild(); mmRuntime.NAV.sig = sg; }
+    const a0 = navNearest(mmRuntime.navI(sx), mmRuntime.navJ(sz)), b0 = navNearest(mmRuntime.navI(tx), mmRuntime.navJ(tz));
+    if (!a0 || !b0) return [[tx, tz]];
+    const W = mmRuntime.NAV.nx, H = mmRuntime.NAV.nz, from = a0[1] * W + a0[0], to = b0[1] * W + b0[0];
+    if (from === to) return [[tx, tz]];
+    if (!mmRuntime.NAV.prev || mmRuntime.NAV.prev.length !== W * H) mmRuntime.NAV.prev = new Int32Array(W * H);
+    const prev = mmRuntime.NAV.prev; prev.fill(-1);
+    prev[from] = from;
+    const q = [from]; let qi = 0;
+    while (qi < q.length) {
+      const cur = q[qi++];
+      if (cur === to) break;
+      const ci = cur % W, cj = (cur - ci) / W;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ni = ci + di, nj = cj + dj;
+        if (!navFree(ni, nj)) continue;
+        const nx2 = nj * W + ni;
+        if (prev[nx2] !== -1) continue;
+        prev[nx2] = cur; q.push(nx2);
+      }
+    }
+    if (prev[to] === -1) return [[mmRuntime.NAV.x0 + a0[0] * mmRuntime.NAV.c, mmRuntime.NAV.z0 + a0[1] * mmRuntime.NAV.c]];   // يقف مكانه بدل المشي عبر حيطان
+    const cells = [];
+    for (let c = to; c !== from; c = prev[c]) cells.push(c);
+    cells.reverse();
+    // اختصار المسار: نشيل النقط اللي مش محتاجة
+    const pts = cells.map((c) => { const i = c % W, j = (c - i) / W; return [mmRuntime.NAV.x0 + i * mmRuntime.NAV.c, mmRuntime.NAV.z0 + j * mmRuntime.NAV.c]; });
+    if (!pts.length) return [[tx, tz]];
+    const out = []; let ci = 0;
+    while (ci < pts.length - 1) {
+      let k = pts.length - 1;
+      for (; k > ci; k--) { if (navClear(pts[ci][0], pts[ci][1], pts[k][0], pts[k][1])) break; }
+      if (k <= ci) k = ci + 1;
+      out.push(pts[k]); ci = k;
+    }
+    out.push([tx, tz]);
+    return out;
+  }
+
+function navClear(ax, az, bx, bz) {
+    const d = Math.hypot(bx - ax, bz - az), st = Math.max(1, Math.ceil(d / 0.35));
+    for (let k = 1; k <= st; k++) { const t = k / st; if (!navFree(mmRuntime.navI(ax + (bx - ax) * t), mmRuntime.navJ(az + (bz - az) * t))) return false; }
+    return true;
+  }
+
+  return {
+    init() {
+// مستطيلات الأغراض اللي مينفعش تمشي جواها: [مركز x, مركز z, نص العرض, نص العمق]
+mmRuntime.RECTS = [];
+mmRuntime.PR = 0.28;
+// نص قطر اللاعب
+mmRuntime.BAY_HW = 0.68;
+mmRuntime.BAY_HD = 0.46;
+// ===== شبكة مسارات للزباين على مقاس 80×60 =====
+mmRuntime.NAV = { c: 0.5, x0: mmRuntime.X0 + 0.7, z0: mmRuntime.Z0 + 0.7, nx: 0, nz: 0, blk: null, ready: false };
+mmRuntime.navI = (x) => Math.max(0, Math.min(mmRuntime.NAV.nx - 1, Math.round((x - mmRuntime.NAV.x0) / mmRuntime.NAV.c)));
+mmRuntime.navJ = (z) => Math.max(0, Math.min(mmRuntime.NAV.nz - 1, Math.round((z - mmRuntime.NAV.z0) / mmRuntime.NAV.c)));
+mmRuntime.navSig = () => mmRuntime.stageOf(mmRuntime.g) + '|' + mmRuntime.lvl(mmRuntime.g,'island') + mmRuntime.lvl(mmRuntime.g,'till2') + mmRuntime.lvl(mmRuntime.g,'carts') + '|' + mmRuntime.g.hold + '|' + mmRuntime.g.bays.map((x, i) => mmRuntime.bayPlaced(mmRuntime.g, i) ? mmRuntime.bayX(i).toFixed(2) + ',' + mmRuntime.bayZ(i).toFixed(2) + ',' + mmRuntime.bayA(i).toFixed(2) : '').join(';');
+    },
+  };
+}

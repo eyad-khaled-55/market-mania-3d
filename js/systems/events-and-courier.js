@@ -1,0 +1,112 @@
+// الأحداث العشوائية والكوريير.
+// نُقل ميكانيكيًا من v2-8: نفس المنطق والأرقام وترتيب التهيئة؛ الحالة المشتركة عبر mmRuntime.
+export function install_events(mmRuntime) {
+  mmRuntime.banner = banner;
+  mmRuntime.startEvent = startEvent;
+  mmRuntime.endEvent = endEvent;
+  mmRuntime.fixFridge = fixFridge;
+  mmRuntime.callTech = callTech;
+  mmRuntime.spoilCold = spoilCold;
+  mmRuntime.evTick = evTick;
+  mmRuntime.demandMul = demandMul;
+  mmRuntime.updateCourier = updateCourier;
+
+function banner(title, sub, cls) {
+    mmRuntime.evbEl.className = 'mm-evb ' + (cls || ''); mmRuntime.evbEl.innerHTML = title + (sub ? '<small>' + sub + '</small>' : ''); mmRuntime.evbEl.style.display = 'block';
+    clearTimeout(mmRuntime.evbT); mmRuntime.evbT = setTimeout(() => { mmRuntime.evbEl.style.display = 'none'; }, 5200);
+  }
+
+function startEvent(type) {
+    const C = mmRuntime.CONFIG.events;
+    if (type === 'fridge') {
+      mmRuntime.g.ev = { type: type, left: C.fridgeSeconds, fix: 0, tech: 0, done: false, fixing: false };
+      banner('🧊 التلاجة باظت!', 'الألبان والجبنة والبيض هيبوظوا · وقف جنب التلاجة (الحيطة الشمال ورا) ' + C.fridgeFix + ' ثواني، أو كلّم فني من الزرار', 'bad'); mmRuntime.snd('angry', 0.9);
+    } else if (type === 'hike') {
+      mmRuntime.g.costMul = C.hikeMul; mmRuntime.g.ev = { type: type, done: false };
+      banner('📈 المورد غلّى الأسعار!', 'كل البضاعة أغلى ٥٠٪ النهاردة · اطلب بس اللي لازم، أو غلّي أسعارك', 'bad'); mmRuntime.snd('order');
+      mmRuntime.g.evLog.push('📈 المورد غلّى الأسعار النهاردة' + (mmRuntime.g.extra ? ' · دفعت ' + mmRuntime.g.extra + ' ج زيادة' : ''));
+    } else {
+      mmRuntime.g.ev = { type: type, left: C.promoSeconds, done: false };
+      banner('🎉 يوم عروض في الحي!', 'زباين أكتر لمدة ' + C.promoSeconds + ' ثانية · جهّز الرفوف والكاشير', 'good'); mmRuntime.snd('ding');
+      mmRuntime.g.evLog.push('🎉 كان فيه يوم عروض وجالك زباين زيادة');
+    }
+  }
+
+function endEvent(msg, cls) { if (mmRuntime.g.ev) mmRuntime.g.ev.done = true; if (msg) mmRuntime.toast(msg, 2800); }
+
+function fixFridge(how) {
+    const ev = mmRuntime.g.ev; if (!ev || ev.done) return;
+    ev.done = true; ev.ok = true; ev.fixing = false;
+    banner('✅ التلاجة اشتغلت', how === 'tech' ? 'الفني صلّحها' : 'صلّحتها بإيدك', 'good'); mmRuntime.snd('goal', 0.8);
+    mmRuntime.g.evLog.push('🧊 التلاجة باظت وصلّحتها قبل ما البضاعة تبوظ');
+  }
+
+function callTech() {
+    const ev = mmRuntime.g.ev, C = mmRuntime.CONFIG.events;
+    if (!ev || ev.type !== 'fridge' || ev.done || ev.tech > 0 || mmRuntime.g.coins < C.techCost) return;
+    mmRuntime.g.coins -= C.techCost; mmRuntime.g.extra += C.techCost; ev.tech = C.techSeconds; mmRuntime.snd('coin', 0.8);
+    mmRuntime.toast('🔧 الفني جاي · ' + C.techSeconds + ' ثواني', 2400);
+  }
+
+function spoilCold() {
+    const ev = mmRuntime.g.ev; ev.done = true; ev.ok = false; ev.fixing = false;
+    let lost = 0, val = 0;
+    mmRuntime.COLD.forEach((id) => { if (mmRuntime.IDX[id] >= mmRuntime.nItems(mmRuntime.g)) return; const sh = mmRuntime.g.shelves[id], n = Math.ceil(sh.stock * mmRuntime.CONFIG.events.spoil); if (n > 0) { sh.stock -= n; lost += n; val += n * mmRuntime.costOf(id); } });
+    mmRuntime.g.loss += val; mmRuntime.g.spoiled += lost;
+    banner('🤢 البضاعة باظت', lost ? 'رميت ' + lost + ' قطعة من التلاجة (-' + val + ' ج) · الفني صلّحها' : 'التلاجة اتصلحت بس مكنش فيها حاجة', 'bad'); mmRuntime.snd('angry', 0.8);
+    mmRuntime.g.evLog.push('🧊 التلاجة باظت ورميت ' + lost + ' قطعة (-' + val + ' ج)');
+  }
+
+function evTick(dt) {
+    const P = mmRuntime.g.evPlan;
+    if (P && !P.fired && mmRuntime.g.timeLeft <= P.at && !mmRuntime.g.closing) { P.fired = true; startEvent(P.type); }
+    const ev = mmRuntime.g.ev; if (!ev || ev.done) return;
+    if (ev.type === 'promo') { ev.left -= dt; if (ev.left <= 0) { ev.done = true; mmRuntime.toast('انتهى يوم العروض', 2400); } }
+    if (ev.type === 'fridge') {
+      const near = Math.hypot(mmRuntime.player.x - mmRuntime.FRIDGE.fix[0], mmRuntime.player.z - mmRuntime.FRIDGE.fix[1]) < 0.9;
+      ev.fixing = near;
+      if (near) { ev.fix += dt; if (Math.floor(ev.fix * 4) !== Math.floor((ev.fix - dt) * 4)) mmRuntime.snd('click', 0.35); if (ev.fix >= mmRuntime.CONFIG.events.fridgeFix) { fixFridge('self'); return; } }
+      if (ev.tech > 0) { ev.tech -= dt; if (ev.tech <= 0) { fixFridge('tech'); return; } }
+      ev.left -= dt; if (ev.left <= 0) spoilCold();
+    }
+  }
+
+function demandMul() { return 1 / mmRuntime.customerRate().fP; }
+
+function updateCourier(dt) {
+    const c = mmRuntime.g.courier;
+    if (c.st === 'drop') {
+      c.t += dt; c.moving = false;
+      if (c.t > 0.9) {
+        mmRuntime.deliverSupplyOrder(c); if (c.invoice) mmRuntime.toast('🧾 فاتورة ' + mmRuntime.supplierById(c.invoice.supplier).short + ' ' + c.invoice.total + ' ج · الاستحقاق يوم ' + c.invoice.dueDay, 4200);
+        mmRuntime.addFloat(mmRuntime.DROP_SPOT[0], 2.0, mmRuntime.DROP_SPOT[1], 'وصلت الطلبية 🚚', '#9be7ff'); mmRuntime.snd('crate');
+        c.st = 'out'; c.path = mmRuntime.navPath(c.x, c.z, mmRuntime.ENTRY_IN[0], mmRuntime.ENTRY_IN[1]).concat([mmRuntime.ENTRY_OUT.slice()]);
+      }
+      return;
+    }
+    if (!c.path) c.path = [mmRuntime.ENTRY_IN.slice()].concat(mmRuntime.navPath(mmRuntime.ENTRY_IN[0], mmRuntime.ENTRY_IN[1], mmRuntime.DROP_SPOT[0], mmRuntime.DROP_SPOT[1]));
+    const t = c.path[0] || mmRuntime.DROP_SPOT;
+    const dx = t[0] - c.x, dz = t[1] - c.z, d = Math.hypot(dx, dz);
+    if (d > 0.09) {
+      const st = Math.min(d, 2.4 * dt);
+      c.x += dx / d * st; c.z += dz / d * st;
+      c.yaw += mmRuntime.angd(Math.atan2(dx, dz), c.yaw) * Math.min(1, dt * 11); c.moving = true; { const pp = Math.floor(c.phase / Math.PI); c.phase += st * 3.88; if (Math.floor(c.phase / Math.PI) !== pp) { const dd = Math.hypot(c.x - mmRuntime.player.x, c.z - mmRuntime.player.z); if (dd < 8) mmRuntime.snd('stepc', 1.2 * (1 - dd / 8.5)); } }
+    } else {
+      c.moving = false;
+      c.path.shift(); if (!c.path.length) { if (c.st === 'in') { c.st = 'drop'; c.t = 0; c.yaw = 0; } else mmRuntime.g.courier = null; }
+    }
+  }
+
+  return {
+    init() {
+// ---------- أحداث عشوائية ----------
+mmRuntime.evbEl = mmRuntime.$('mm-evb');
+mmRuntime.evcEl = mmRuntime.$('mm-evc');
+mmRuntime.evbT = 0;
+mmRuntime.evcEl.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) callTech(); });
+// توافق فقط؛ الظهور بيستخدم customerRate
+  // ---------- المندوب ----------
+mmRuntime.DROP_SPOT = [-17.1, mmRuntime.DOCK.z];
+    },
+  };
+}

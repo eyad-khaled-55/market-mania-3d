@@ -13,8 +13,9 @@ function toast(txt, ms) {
 
   return {
     init() {
-mmRuntime.opts = mmRuntime.opts || {};
-mmRuntime.store = mmRuntime.opts.storage || { get: function () { return 0; }, set: function () {} };
+    const { opts, root, sndSetOn, sndInit, snd } = mmRuntime;
+mmRuntime.opts = opts || {};
+mmRuntime.store = opts.storage || { get: function () { return 0; }, set: function () {} };
 mmRuntime.style = document.getElementById('mm-game-css');
 mmRuntime.box = document.createElement('div');
 mmRuntime.box.className = 'mm';
@@ -38,7 +39,7 @@ mmRuntime.box.innerHTML =
     '<button class="mm-phonebtn" id="mm-canb" style="top:auto;bottom:128px;right:50%;transform:translateX(-10%);font-size:15px;padding:8px 16px">↩ رجّعه</button>' +
     '<div class="mm-panel mm-sp" id="mm-sp"></div>' +
     '<button class="mm-phonebtn" id="mm-tillexit" style="top:auto;bottom:10px;right:10px">✕ اخرج من الكاشير</button>';
-mmRuntime.root.appendChild(mmRuntime.box);
+root.appendChild(mmRuntime.box);
 mmRuntime.canvas = mmRuntime.box.querySelector('canvas');
 mmRuntime.ctx = mmRuntime.canvas.getContext('2d');
 mmRuntime.glc = document.createElement('canvas');
@@ -57,10 +58,10 @@ mmRuntime.toastEl = mmRuntime.$('mm-toast');
 mmRuntime.meta = { tutDone: false, sens: 1, sound: true, ach: {}, earned: 0, daily: {}, dailyBest: null };
 mmRuntime.runMode = 'story';
 // story | sandbox | daily
-mmRuntime.unlockSnd = () => { mmRuntime.sndSetOn(mmRuntime.meta.sound); mmRuntime.sndInit(); };
+mmRuntime.unlockSnd = () => { sndSetOn(mmRuntime.meta.sound); sndInit(); };
 mmRuntime.unlockEvents = ['pointerdown', 'touchstart', 'keydown', 'mousedown'];
 mmRuntime.unlockEvents.forEach((ev) => window.addEventListener(ev, mmRuntime.unlockSnd, { capture: true, passive: true }));
-mmRuntime.box.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b && b.id !== 's-snd') mmRuntime.snd('click'); }, true);
+mmRuntime.box.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b && b.id !== 's-snd') snd('click'); }, true);
 try {
     const mr = localStorage.getItem(mmRuntime.CONFIG.metaKey), mp = mr ? JSON.parse(mr) : null;
     if (mp && typeof mp === 'object' && !Array.isArray(mp)) Object.assign(mmRuntime.meta, mp);

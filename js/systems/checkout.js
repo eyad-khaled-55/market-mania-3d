@@ -25,12 +25,13 @@ export function install_checkout(mmRuntime) {
   }
 
 function takeItems(a) {
+    const { addFloat, snd, toast, waitPt, slotOf, navPath } = mmRuntime;
     const cur = a.wants ? a.wants[a.wi] : { id: a.itemId, qty: a.qty };
     const sh = mmRuntime.g.shelves[cur.id];
     const ratio = mmRuntime.priceOf(cur.id) / mmRuntime.refOf(cur.id);
     let q = cur.qty;
     if (a.kind !== 'thief') {
-      if (ratio <= 0.85 && Math.random() < 0.55) { q += 1; mmRuntime.addFloat(a.x, 2.1, a.z, 'رخيص! +1', '#8be28b'); }
+      if (ratio <= 0.85 && Math.random() < 0.55) { q += 1; addFloat(a.x, 2.1, a.z, 'رخيص! +1', '#8be28b'); }
       else if (ratio >= 1.3 && q > 1 && Math.random() < 0.6) q -= 1;
     }
     const n = Math.min(q, sh.stock);
@@ -38,16 +39,16 @@ function takeItems(a) {
     sh.stock -= n;
     if (a.kind === 'thief') {
       a.stolen = { id: cur.id, qty: n }; a.state = 'flee'; a.mood = 'ok'; a.spd = 2.4; a.basket = []; a.hasBasket = false; a.hop = 0.3;
-      mmRuntime.addFloat(a.x, 2.0, a.z, 'حرامي! 🚨', '#ff6b5b'); mmRuntime.snd('angry', 0.9);
-      mmRuntime.toast('🚨 حرامي بيهرب بالبضاعة! امسكه قبل الباب', 3000);
+      addFloat(a.x, 2.0, a.z, 'حرامي! 🚨', '#ff6b5b'); snd('angry', 0.9);
+      toast('🚨 حرامي بيهرب بالبضاعة! امسكه قبل الباب', 3000);
       return true;
     }
     a.basket.push({ id: cur.id, qty: n });
-    mmRuntime.addFloat(a.x, 1.7, a.z, '+' + n, '#9be7ff'); mmRuntime.snd('shelf', 0.45);
+    addFloat(a.x, 1.7, a.z, '+' + n, '#9be7ff'); snd('shelf', 0.45);
     if (a.wants && a.wi < a.wants.length - 1) {
       a.wi++; a.itemId = a.wants[a.wi].id; a.lookT = 0; a.hop = 0.35;
-      const wp2 = mmRuntime.waitPt(mmRuntime.slotOf(mmRuntime.g, a.itemId), a.shelfOff, mmRuntime.rand(0, 0.3));
-      a.route = mmRuntime.navPath(a.x, a.z, wp2[0], wp2[1]);
+      const wp2 = waitPt(slotOf(mmRuntime.g, a.itemId), a.shelfOff, mmRuntime.rand(0, 0.3));
+      a.route = navPath(a.x, a.z, wp2[0], wp2[1]);
       return true;
     }
     a.state = 'toQueue'; a.qid = ++mmRuntime.queueSeq; a.patience = 100; a.hop = 0.5; a.mood = 'happy';
@@ -55,13 +56,15 @@ function takeItems(a) {
   }
 
 function refuse(a) {
+    const { v2Review, addFloat, snd } = mmRuntime;
     if (a.basket) a.basket.forEach((b) => { const sh = mmRuntime.g.shelves[b.id], put = Math.min(b.qty, Math.max(0, mmRuntime.capOf(mmRuntime.g) - sh.stock)); sh.stock += put; if (put < b.qty) mmRuntime.g.store[b.id] = (mmRuntime.g.store[b.id] || 0) + b.qty - put; });
     a.state = 'leave'; a.happy = false; a.mood = 'angry'; a.basket = [];
-    mmRuntime.g.refused++; mmRuntime.v2Review(-0.07, 'فيه أسعار غالية');
-    mmRuntime.addFloat(a.x, 1.9, a.z, 'غالي! 💸', '#ffb3a3'); mmRuntime.snd('angry', 0.8);
+    mmRuntime.g.refused++; v2Review(-0.07, 'فيه أسعار غالية');
+    addFloat(a.x, 1.9, a.z, 'غالي! 💸', '#ffb3a3'); snd('angry', 0.8);
   }
 
 function giveUp(a) {
+    const { v2Review, addFloat, snd, toast, writeSave } = mmRuntime;
     (mmRuntime.g.wk || (mmRuntime.g.wk = [])).push(a.kind + ':' + a.state + ':' + a.itemId);
     if (a.state === 'toShelf' || a.state === 'shelfWait') mmRuntime.g.stockouts++;
     if (a.basket && a.basket.length) a.basket.forEach((b) => { const sh = mmRuntime.g.shelves[b.id]; sh.stock = Math.min(mmRuntime.capOf(mmRuntime.g), sh.stock + b.qty); });
@@ -69,17 +72,17 @@ function giveUp(a) {
     if (mmRuntime.g.c2.cust === a) mmRuntime.g.c2.cust = null;
     if (mmRuntime.g.c1 && mmRuntime.g.c1.cust === a) mmRuntime.g.c1.cust = null;
     a.state = 'leave'; a.happy = false; a.mood = 'angry'; a.basket = [];
-    mmRuntime.g.missed++; mmRuntime.g.walkouts++; if (mmRuntime.runMode !== 'sandbox') mmRuntime.v2Review((a.state === 'leave' && mmRuntime.g.stockouts) ? -0.08 : -0.10, mmRuntime.g.shelves[a.itemId] && mmRuntime.g.shelves[a.itemId].stock <= 0 ? 'البضاعة خلصت والزبون مشي' : 'الانتظار كان طويل');
-    mmRuntime.addFloat(a.x, 1.8, a.z, 'زعلان', '#ff9a86'); mmRuntime.snd('angry');
+    mmRuntime.g.missed++; mmRuntime.g.walkouts++; if (mmRuntime.runMode !== 'sandbox') v2Review((a.state === 'leave' && mmRuntime.g.stockouts) ? -0.08 : -0.10, mmRuntime.g.shelves[a.itemId] && mmRuntime.g.shelves[a.itemId].stock <= 0 ? 'البضاعة خلصت والزبون مشي' : 'الانتظار كان طويل');
+    addFloat(a.x, 1.8, a.z, 'زعلان', '#ff9a86'); snd('angry');
     mmRuntime.g.failing = false;
     if (mmRuntime.runMode !== 'sandbox' && mmRuntime.g.walkouts % mmRuntime.CONFIG.walkoutGroup === 0) {
       const group = mmRuntime.g.walkouts / mmRuntime.CONFIG.walkoutGroup;
       if ((mmRuntime.g.walkoutFineGroups || 0) < group) {
         mmRuntime.g.walkoutFineGroups = group; mmRuntime.g.walkoutFines = (mmRuntime.g.walkoutFines || 0) + mmRuntime.CONFIG.walkoutFine;
         mmRuntime.g.coins -= mmRuntime.CONFIG.walkoutFine; mmRuntime.g.extra += mmRuntime.CONFIG.walkoutFine;   // كاملة حتى لو الخزنة بقت سالبة؛ مفيش قيد عام يمنع السالب
-        mmRuntime.snd('lose', 0.75);
-        mmRuntime.toast('😡 ' + mmRuntime.g.walkouts + ' زباين زعلانين النهاردة · اتخصم ' + mmRuntime.CONFIG.walkoutFine + ' ج عن المجموعة دي · المحل مكمل ومفيش إعادة', 4600);
-        if (mmRuntime.runMode === 'story') mmRuntime.writeSave();   // إعادة التحميل ما تكررش الغرامة
+        snd('lose', 0.75);
+        toast('😡 ' + mmRuntime.g.walkouts + ' زباين زعلانين النهاردة · اتخصم ' + mmRuntime.CONFIG.walkoutFine + ' ج عن المجموعة دي · المحل مكمل ومفيش إعادة', 4600);
+        if (mmRuntime.runMode === 'story') writeSave();   // إعادة التحميل ما تكررش الغرامة
       }
     }
   }
@@ -95,43 +98,47 @@ function pickPay(c) {
   }
 
 function payWith(method) {
+    const { snd, toast } = mmRuntime;
     const T = mmRuntime.g.till;
     if (!T.cust || T.state !== 'pay' || !mmRuntime.playerAtTill || !T.units || T.units.some((u) => !u.scanned)) return;
-    if (T.want && method !== T.want) { T.err = 0.7; mmRuntime.snd('angry', 0.35); mmRuntime.toast('الزبون اختار ' + mmRuntime.PAYN[T.want][0] + ' ' + mmRuntime.PAYN[T.want][1], 1500); return; }
-    if (method === 'cash' && T.change > 0) { T.state = 'change'; T.method = 'cash'; T.given = 0; T.t = 0; T.drawer = 1; mmRuntime.handTap = 0.45; mmRuntime.snd('click'); mmRuntime.snd('cash'); T.led = 'green'; return; }
-    T.state = 'paying'; T.method = method; T.t = 0; mmRuntime.handTap = 0.45; mmRuntime.snd('click'); mmRuntime.snd(method === 'cash' ? 'cash' : method === 'card' ? 'card' : 'wallet'); mmRuntime.snd('beep', 0.6);
+    if (T.want && method !== T.want) { T.err = 0.7; snd('angry', 0.35); toast('الزبون اختار ' + mmRuntime.PAYN[T.want][0] + ' ' + mmRuntime.PAYN[T.want][1], 1500); return; }
+    if (method === 'cash' && T.change > 0) { T.state = 'change'; T.method = 'cash'; T.given = 0; T.t = 0; T.drawer = 1; mmRuntime.handTap = 0.45; snd('click'); snd('cash'); T.led = 'green'; return; }
+    T.state = 'paying'; T.method = method; T.t = 0; mmRuntime.handTap = 0.45; snd('click'); snd(method === 'cash' ? 'cash' : method === 'card' ? 'card' : 'wallet'); snd('beep', 0.6);
     T.led = method === 'cash' ? 'green' : 'amber';
   }
 
 function changeAct(a) {
+    const { snd, toast } = mmRuntime;
     const T = mmRuntime.g.till;
     if (!T.cust || T.state !== 'change' || !mmRuntime.playerAtTill) return;
-    if (a === 'clr') { T.given = 0; mmRuntime.snd('click', 0.4); return; }
-    if (a === 'all') { T.given = T.change; mmRuntime.snd('click', 0.4); return; }
+    if (a === 'clr') { T.given = 0; snd('click', 0.4); return; }
+    if (a === 'all') { T.given = T.change; snd('click', 0.4); return; }
     if (a === 'ok') {
-      if (T.given === T.change) { T.state = 'paying'; T.t = 0; mmRuntime.handTap = 0.45; mmRuntime.snd('coin'); T.led = 'green'; }
-      else { T.err = 0.9; mmRuntime.snd('angry', 0.35); mmRuntime.toast(T.given < T.change ? 'الباقي ناقص! الزبون مستني ' + T.change + ' ج' : 'الباقي زيادة! الزبون ليه ' + T.change + ' ج بس', 1800); }
+      if (T.given === T.change) { T.state = 'paying'; T.t = 0; mmRuntime.handTap = 0.45; snd('coin'); T.led = 'green'; }
+      else { T.err = 0.9; snd('angry', 0.35); toast(T.given < T.change ? 'الباقي ناقص! الزبون مستني ' + T.change + ' ج' : 'الباقي زيادة! الزبون ليه ' + T.change + ' ج بس', 1800); }
       return;
     }
-    const v = +a; if (v > 0) { T.given += v; mmRuntime.snd('click', 0.4); }
+    const v = +a; if (v > 0) { T.given += v; snd('click', 0.4); }
   }
 
 function finishSale() {
+    const { earnAdd, v2SaleRep, tipFor, addFloat, snd } = mmRuntime;
     const T = mmRuntime.g.till, c = T.cust;
     if (!c) return;
     const total = T.total;
     T.lines.forEach((l) => { mmRuntime.g.cogs += l.q * mmRuntime.costOf(l.id); mmRuntime.g.sold[l.id] = (mmRuntime.g.sold[l.id] || 0) + l.q; });
-    mmRuntime.g.coins += total; mmRuntime.g.dayCoins += total; mmRuntime.g.served++; mmRuntime.earnAdd(total);
+    mmRuntime.g.coins += total; mmRuntime.g.dayCoins += total; mmRuntime.g.served++; earnAdd(total);
     if (T.method && mmRuntime.g.payStat[T.method]) { mmRuntime.g.payStat[T.method].n++; mmRuntime.g.payStat[T.method].s += total; mmRuntime.g.salesLog.push({ m: T.method, t: total, n: T.lines.reduce((x, l) => x + l.q, 0) }); if (mmRuntime.g.salesLog.length > 12) mmRuntime.g.salesLog.shift(); }
-    mmRuntime.v2SaleRep(c, T.lines); mmRuntime.tipFor(c);
+    v2SaleRep(c, T.lines); tipFor(c);
     c.state = 'leave'; c.happy = true; c.mood = 'happy'; c.basket = []; c.hop = 0.8; c.waveT = 1.3;
-    mmRuntime.addFloat(c.x, 1.85, c.z, '+' + total, '#ffd166'); mmRuntime.snd('coin');
+    addFloat(c.x, 1.85, c.z, '+' + total, '#ffd166'); snd('coin');
     T.cust = null; T.state = 'done'; T.doneT = 1.3; T.receipt = 1; T.led = 'green';
     T.lastTotal = total;
     if (mmRuntime.g.tut && mmRuntime.g.tut.step === 5) mmRuntime.g.tut.sold = true;
   }
 
 function preparePayment() {
+    const { addFloat, snd } = mmRuntime;
     const T = mmRuntime.g.till, c = T.cust; if (!c) return;
     T.tender = T.total; T.change = 0; T.given = 0;
     if (T.want === 'cash' && !mmRuntime.g.tut && Math.random() < 0.7) {
@@ -140,15 +147,16 @@ function preparePayment() {
       if (tn === T.total) { const o = dn.find((d) => d > T.total); if (o && o - T.total <= 150) tn = o; }
       if (tn > T.total) { T.tender = tn; T.change = tn - T.total; }
     }
-    T.state = 'pay'; mmRuntime.addFloat(c.x, 2.05, c.z, mmRuntime.PAYN[T.want][1] + ' ' + mmRuntime.PAYN[T.want][0], '#ffffff'); mmRuntime.snd('beep', 0.55);
+    T.state = 'pay'; addFloat(c.x, 2.05, c.z, mmRuntime.PAYN[T.want][1] + ' ' + mmRuntime.PAYN[T.want][0], '#ffffff'); snd('beep', 0.55);
   }
 
 function scanUnit(i) {
+    const { snd } = mmRuntime;
     const T = mmRuntime.g.till, u = T.units && T.units[i];
     if (!T.cust || T.state !== 'scan' || !mmRuntime.playerAtTill || !u || u.scanned || (T.scanCool || 0) > 0) return false;
     T.scanCool = mmRuntime.g.maint && mmRuntime.g.maint.belt ? 0.7 : 0.05;
     u.scanned = true; T.scanI = T.units.filter((x) => x.scanned).length; T.lastScan = i;
-    T.flash = 0.38; T.beam = 0.55; mmRuntime.handTap = 0.35; mmRuntime.snd('beep');
+    T.flash = 0.38; T.beam = 0.55; mmRuntime.handTap = 0.35; snd('beep');
     const line = T.lines.find((l) => l.id === u.id);
     if (line) line.q++; else T.lines.push({ id: u.id, q: 1, p: mmRuntime.priceOf(u.id) });
     T.total = T.lines.reduce((sum, l) => sum + l.q * l.p, 0);
@@ -187,10 +195,11 @@ function updateTill(dt) {
   }
 
 function finishAutoSale(c, total) {
+    const { earnAdd, v2SaleRep, tipFor, addFloat, snd } = mmRuntime;
     c.basket.forEach((b) => { mmRuntime.g.cogs += b.qty * mmRuntime.costOf(b.id); mmRuntime.g.sold[b.id] = (mmRuntime.g.sold[b.id] || 0) + b.qty; });
-    mmRuntime.g.coins += total; mmRuntime.g.dayCoins += total; mmRuntime.g.served++; mmRuntime.earnAdd(total); mmRuntime.v2SaleRep(c, c.basket); mmRuntime.tipFor(c);
+    mmRuntime.g.coins += total; mmRuntime.g.dayCoins += total; mmRuntime.g.served++; earnAdd(total); v2SaleRep(c, c.basket); tipFor(c);
     c.state = 'leave'; c.happy = true; c.mood = 'happy'; c.basket = []; c.hop = 0.8; c.waveT = 1.3;
-    mmRuntime.addFloat(c.x, 1.85, c.z, '+' + total, '#ffd166'); mmRuntime.snd('coin');
+    addFloat(c.x, 1.85, c.z, '+' + total, '#ffd166'); snd('coin');
   }
 
 function updateAutoCashier(dt, box, worker, spot, service, state) {
@@ -209,12 +218,14 @@ function updateAutoCashier(dt, box, worker, spot, service, state) {
   }
 
 function updateC1(dt) {
+    const { cashierAssignments } = mmRuntime;
     if (mmRuntime.tillMode || mmRuntime.playerAtTill) return;
-    updateAutoCashier(dt, mmRuntime.g.c1, mmRuntime.cashierAssignments().main, mmRuntime.TILL_SPOT, mmRuntime.SERVICE_SPOT, 'atCounter');
+    updateAutoCashier(dt, mmRuntime.g.c1, cashierAssignments().main, mmRuntime.TILL_SPOT, mmRuntime.SERVICE_SPOT, 'atCounter');
   }
 
 function updateC2(dt) {
-    updateAutoCashier(dt, mmRuntime.g.c2, mmRuntime.cashierAssignments().second, mmRuntime.TILL2_SPOT, mmRuntime.SERVICE2, 'atCounter2');
+    const { cashierAssignments } = mmRuntime;
+    updateAutoCashier(dt, mmRuntime.g.c2, cashierAssignments().second, mmRuntime.TILL2_SPOT, mmRuntime.SERVICE2, 'atCounter2');
   }
 
   return {

@@ -1,0 +1,31 @@
+// بدء اليوم الجديد.
+// Phase 1: نُقل من الملف الأصلي من غير تغيير منطق أو أرقام؛ الحالة المشتركة عبر mmRuntime.
+export function install_days(mmRuntime) {
+  mmRuntime.nextDay = nextDay;
+
+function nextDay() {
+    const { fresh, supplyFresh, ensureSupply, syncRoster, syncBays, planEvent, applyPending, processSupplyDay, ensureV2, v2SetupDay, unlockAch, hidePanel, closeShop, v2Announce, startShelfQueue, writeSave, toast, debtSummary } = mmRuntime;
+    mmRuntime.actors = []; mmRuntime.queueSeq = 0; mmRuntime.player.carry = null; mmRuntime.player.x = mmRuntime.MGMT_SPOT[0]; mmRuntime.player.z = mmRuntime.MGMT_SPOT[1]; mmRuntime.player.yaw = Math.PI; mmRuntime.look.pitch = 0;
+    const old = mmRuntime.g;
+    mmRuntime.g = fresh(old.day + 1, old.coins, old.up);
+    mmRuntime.g.shelves = old.shelves; mmRuntime.g.prices = old.prices; mmRuntime.g.store = old.store; mmRuntime.g.door = old.door; mmRuntime.g.staff = old.staff; mmRuntime.g.staffLv = old.staffLv; mmRuntime.g.roster = old.roster || []; mmRuntime.g.staffSeq = old.staffSeq || 1; mmRuntime.g.supply = old.supply || supplyFresh(); ensureSupply(); syncRoster(); mmRuntime.g.bays = old.bays; mmRuntime.g.slots = old.slots; mmRuntime.g.unplaced = (old.unplaced || []).slice(); mmRuntime.g.placementPaused = !!old.placementPaused; mmRuntime.g.listed = old.listed; mmRuntime.g.bpos = old.bpos; mmRuntime.g.bplace = old.bplace; mmRuntime.g.room = old.room; mmRuntime.g.shopOpen = false; syncBays(mmRuntime.g); mmRuntime.g.pos = old.pos; mmRuntime.g.evPlan = planEvent(mmRuntime.g.day);
+    const arrived = applyPending(old.pending);   // وصلت قبل فتح اليافطة؛ اليوم نفسه لسه بيبدأ مقفول
+    mmRuntime.g.orders = old.orders; mmRuntime.g.orders.forEach((o) => { if (!o.invoice) o.eta = Math.min(o.eta, mmRuntime.E.nightDelay); });
+    const supplyNotes = processSupplyDay();
+    mmRuntime.g.hist = (old.hist || []).concat([{ d: old.day, rev: old.dayCoins || 0, srv: old.served || 0, net: old.net || 0, lost: old.walkouts || 0 }]).slice(-14);
+    mmRuntime.g.soldAll = Object.assign({}, old.soldAll || {});
+    Object.keys(old.sold || {}).forEach((k) => { mmRuntime.g.soldAll[k] = (mmRuntime.g.soldAll[k] || 0) + old.sold[k]; });
+    mmRuntime.g.v2 = old.v2; ensureV2(mmRuntime.g); v2SetupDay(mmRuntime.g);
+    if (mmRuntime.g.day >= 5) unlockAch('day5');
+    mmRuntime.g.r4 = 1; mmRuntime.g.maint = old.maint || { lamp: -1, belt: false, fridge: false, t: 110 }; mmRuntime.g.broomHeld = !!old.broomHeld; mmRuntime.g.payStat = old.payStat; mmRuntime.g.salesLog = old.salesLog; mmRuntime.g.pendingHold = null; mmRuntime.dayEndSave = null; hidePanel(); closeShop(); v2Announce(); if (!mmRuntime.g.placementPaused) startShelfQueue();
+    writeSave();   // القايمة الفاضية والتفعيل بيتحفظوا، فإعادة التحميل ما تكررش حاجة
+    if (arrived.length) toast('✅ وصل النهاردة: ' + arrived.join(' · ') + ' · المحل لسه مقفول لحد اليافطة', 5600);
+    else if (supplyNotes.length) toast('🚚 ' + supplyNotes.join(' · '), 5600);
+    if (debtSummary().overdue) setTimeout(() => toast('⚠️ فيه فواتير متأخرة بـ ' + debtSummary().overdue + ' ج · عقود المورد المتأخر واقفة لحد السداد', 6200), arrived.length ? 900 : 0);
+  }
+
+  return {
+    init() {
+    },
+  };
+}

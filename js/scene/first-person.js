@@ -104,6 +104,7 @@ function handE(k, bx, by, wx, wy, s, side, curl, rate) {
   }
 
 function drawBox(cx, cy, w, s, id, open, tilt) {
+    const { drawIcon } = mmRuntime;
     const it = mmRuntime.ITEMS[mmRuntime.IDX[id]];
     mmRuntime.ctx.save();
     if (tilt) { mmRuntime.ctx.translate(cx, cy); mmRuntime.ctx.rotate(tilt); mmRuntime.ctx.translate(-cx, -cy); }
@@ -119,7 +120,7 @@ function drawBox(cx, cy, w, s, id, open, tilt) {
     mmRuntime.ctx.fillStyle = '#e8cfa3'; mmRuntime.ctx.fillRect(cx - 14 * s, cy - 40 * s, 28 * s, 40 * s + (mmRuntime.H - cy));
     mmRuntime.ctx.fillStyle = '#f7f1e3'; mmRuntime.ctx.strokeStyle = '#8f6339';
     mmRuntime.ctx.beginPath(); mmRuntime.ctx.rect(cx - 62 * s, cy + 26 * s, 124 * s, 70 * s); mmRuntime.ctx.fill(); mmRuntime.ctx.stroke();
-    mmRuntime.drawIcon(mmRuntime.ctx, it.id, cx - 28 * s, cy + 61 * s, 24 * s);
+    drawIcon(mmRuntime.ctx, it.id, cx - 28 * s, cy + 61 * s, 24 * s);
     mmRuntime.ctx.fillStyle = '#3a2a1c'; mmRuntime.ctx.font = '800 ' + Math.round(22 * s) + 'px ' + mmRuntime.EMOJI_FONT; mmRuntime.ctx.textAlign = 'center'; mmRuntime.ctx.textBaseline = 'middle'; mmRuntime.ctx.direction = 'rtl';
     mmRuntime.ctx.fillText(it.name, cx + 28 * s, cy + 62 * s);
     mmRuntime.ctx.restore();
@@ -139,11 +140,12 @@ function drawHeldShelf(cx, cy, w, h, s) {
   }
 
 function drawHands() {
+    const { snd, drawIcon } = mmRuntime;
     if (mmRuntime.g.phase !== 'playing' || mmRuntime.ovMix > 0.45) { mmRuntime.prevCarry = mmRuntime.player.carry; return; }
     const s = mmRuntime.H / 340, mv = mmRuntime.player.moving ? 1 : 0;
     // انتقالات: شيل الكرتونة (بتطلع من تحت) وفك الكرتونة على الرف
-    if (mmRuntime.player.carry && !mmRuntime.prevCarry) { mmRuntime.boxRise = 1; mmRuntime.snd('pick'); }
-    if (!mmRuntime.player.carry && mmRuntime.prevCarry && mmRuntime.camMix < 0.5) { mmRuntime.rel = { t: 0, id: mmRuntime.prevCarry, k: 0 }; mmRuntime.snd('putbox'); }
+    if (mmRuntime.player.carry && !mmRuntime.prevCarry) { mmRuntime.boxRise = 1; snd('pick'); }
+    if (!mmRuntime.player.carry && mmRuntime.prevCarry && mmRuntime.camMix < 0.5) { mmRuntime.rel = { t: 0, id: mmRuntime.prevCarry, k: 0 }; snd('putbox'); }
     mmRuntime.prevCarry = mmRuntime.player.carry;
     mmRuntime.boxRise = Math.max(0, mmRuntime.boxRise - mmRuntime.fdt * 2.4);
     if (mmRuntime.rel) { mmRuntime.rel.t += mmRuntime.fdt; if (mmRuntime.rel.t > 1.15) mmRuntime.rel = null; }
@@ -201,10 +203,10 @@ function drawHands() {
       for (let k = 0; k < 3; k++) {
         const tk = (t - 0.3 - k * 0.2) / 0.32;
         if (tk > 0 && tk < 1) {
-          if (!(mmRuntime.rel.k & (1 << k))) { mmRuntime.rel.k |= 1 << k; mmRuntime.snd('shelf'); }
+          if (!(mmRuntime.rel.k & (1 << k))) { mmRuntime.rel.k |= 1 << k; snd('shelf'); }
           const ex = tk * tk * (3 - 2 * tk);
           const x = cx + (k - 1) * 96 * s * ex + (1 - ex) * (k % 2 ? 30 : -30) * s, y = mmRuntime.lerp(cy - 70 * s, mmRuntime.H * 0.3, ex) - Math.sin(ex * Math.PI) * 30 * s;
-          mmRuntime.drawIcon(mmRuntime.ctx, mmRuntime.rel.id, x, y, 20 * s * (1 - ex * 0.2));
+          drawIcon(mmRuntime.ctx, mmRuntime.rel.id, x, y, 20 * s * (1 - ex * 0.2));
           if (k % 2) rw = [x + 10 * s, y + 52 * s]; else lw = [x - 10 * s, y + 52 * s];
         }
       }
@@ -230,6 +232,7 @@ function drawHands() {
   }
 
 function guideTarget0() {
+    const { slotItem, doorP, slotOf, bayP, pileP } = mmRuntime;
     if (mmRuntime.g.phase !== 'playing') return null;
     if (mmRuntime.g.tut) {
       const st = mmRuntime.g.tut.step;
@@ -237,24 +240,25 @@ function guideTarget0() {
       if (st === 1) return null;
       if (st === 5 && !mmRuntime.playerAtTill) return { x: mmRuntime.TILL_SPOT[0], z: mmRuntime.TILL_SPOT[1], icon: 'till' };
       if (st === 2 && !mmRuntime.player.carry) {
-        for (let i = 0; i < mmRuntime.NS; i++) { const q = mmRuntime.slotItem(mmRuntime.g, i); if (q && mmRuntime.g.door[q.id] > 0) { const _d = mmRuntime.doorP(mmRuntime.g, i); return { x: _d[0], z: _d[1] - 0.7, icon: q.id }; } }
+        for (let i = 0; i < mmRuntime.NS; i++) { const q = slotItem(mmRuntime.g, i); if (q && mmRuntime.g.door[q.id] > 0) { const _d = doorP(mmRuntime.g, i); return { x: _d[0], z: _d[1] - 0.7, icon: q.id }; } }
         return { x: mmRuntime.DOCK.x + 1.2, z: mmRuntime.DOCK.z, icon: 'till' };
       }
     }
     if (mmRuntime.player.carry) {
-      const i = mmRuntime.slotOf(mmRuntime.g, mmRuntime.player.carry);
-      if (i >= 0 && mmRuntime.g.shelves[mmRuntime.player.carry].stock < mmRuntime.capOf(mmRuntime.g)) { const cp = mmRuntime.bayP(i >> 1, (i & 1) ? 0.3 : -0.3, 0.85); return { x: cp[0], z: cp[1], icon: mmRuntime.player.carry }; }
+      const i = slotOf(mmRuntime.g, mmRuntime.player.carry);
+      if (i >= 0 && mmRuntime.g.shelves[mmRuntime.player.carry].stock < mmRuntime.capOf(mmRuntime.g)) { const cp = bayP(i >> 1, (i & 1) ? 0.3 : -0.3, 0.85); return { x: cp[0], z: cp[1], icon: mmRuntime.player.carry }; }
     }
     if (mmRuntime.actors.some((a) => a.state === 'queue' || a.state === 'atCounter') && !mmRuntime.playerAtTill) return { x: mmRuntime.TILL_SPOT[0], z: mmRuntime.TILL_SPOT[1], icon: 'till' };
     if (!mmRuntime.player.carry) {
       let bi = -1, bs = 2;
-      for (let i = 0; i < mmRuntime.NS; i++) { const q = mmRuntime.slotItem(mmRuntime.g, i); if (!q) continue; const gid = q.id, st = mmRuntime.g.shelves[gid].stock; if (st < bs && (mmRuntime.g.store[gid] > 0 || mmRuntime.g.door[gid] > 0)) { bs = st; bi = i; } }
-      if (bi >= 0) { const gid = mmRuntime.slotItem(mmRuntime.g, bi).id, _p = mmRuntime.g.store[gid] > 0 ? mmRuntime.pileP(mmRuntime.g, bi) : mmRuntime.doorP(mmRuntime.g, bi); return { x: _p[0], z: _p[1], icon: gid }; }
+      for (let i = 0; i < mmRuntime.NS; i++) { const q = slotItem(mmRuntime.g, i); if (!q) continue; const gid = q.id, st = mmRuntime.g.shelves[gid].stock; if (st < bs && (mmRuntime.g.store[gid] > 0 || mmRuntime.g.door[gid] > 0)) { bs = st; bi = i; } }
+      if (bi >= 0) { const gid = slotItem(mmRuntime.g, bi).id, _p = mmRuntime.g.store[gid] > 0 ? pileP(mmRuntime.g, bi) : doorP(mmRuntime.g, bi); return { x: _p[0], z: _p[1], icon: gid }; }
     }
     return null;
   }
 
 function drawGuide() {
+    const { drawIcon } = mmRuntime;
     const t = guideTarget();
     if (!t) return;
     const dx = t.x - mmRuntime.player.x, dz = t.z - mmRuntime.player.z, dist = Math.hypot(dx, dz);
@@ -267,7 +271,7 @@ function drawGuide() {
     mmRuntime.ctx.save();
     mmRuntime.ctx.fillStyle = 'rgba(22,16,12,.72)'; mmRuntime.ctx.strokeStyle = 'rgba(255,209,102,.8)'; mmRuntime.ctx.lineWidth = 2;
     mmRuntime.ctx.beginPath(); mmRuntime.ctx.arc(cx, cy, 20, 0, 6.2832); mmRuntime.ctx.fill(); mmRuntime.ctx.stroke();
-    mmRuntime.drawIcon(mmRuntime.ctx, t.icon, cx, cy, 10);
+    drawIcon(mmRuntime.ctx, t.icon, cx, cy, 10);
     const sx = Math.sin(ang), sy = -Math.cos(ang), px = -sy, py = sx;
     mmRuntime.ctx.fillStyle = '#ffd166';
     mmRuntime.ctx.beginPath();

@@ -1,9 +1,6 @@
-// السمعة والطلب والطقس ومعدل العملاء.
-// نُقل ميكانيكيًا من v2-8: نفس المنطق والأرقام وترتيب التهيئة؛ الحالة المشتركة عبر mmRuntime.
-export function install_town(mmRuntime) {
-  mmRuntime.v2Stars = v2Stars;
-  mmRuntime.v2Review = v2Review;
-  mmRuntime.v2SaleRep = v2SaleRep;
+// الطقس والطلب ومعدل العملاء وسعة العمال وحالة الحي الابتدائية.
+// Phase 1: نُقل من الملف الأصلي من غير تغيير منطق أو أرقام؛ الحالة المشتركة عبر mmRuntime.
+export function install_weather(mmRuntime) {
   mmRuntime.v2DemandWeight = v2DemandWeight;
   mmRuntime.v2Pick = v2Pick;
   mmRuntime.v2SpawnMul = v2SpawnMul;
@@ -11,28 +8,9 @@ export function install_town(mmRuntime) {
   mmRuntime.staffCap = staffCap;
   mmRuntime.customerRate = customerRate;
 
-function v2Stars(n) { const f = Math.round(n); return '★'.repeat(f) + '☆'.repeat(Math.max(0, 5 - f)); }
-
-function v2Review(delta, text) {
-    const v = mmRuntime.ensureV2(mmRuntime.g);
-    const d = mmRuntime.clamp(delta, -0.18, 0.12);
-    v.rep = mmRuntime.clamp(v.rep + d, 1, 5); v.repDay += d;
-    if (text && Math.abs(d) >= 0.025) { v.reviews.push({ s: mmRuntime.clamp(Math.round(v.rep + d * 8), 1, 5), t: text }); v.reviews = v.reviews.slice(-8); }
-  }
-
-function v2SaleRep(c, lines) {
-    if (!c || !lines || !lines.length) return;
-    let ratio = 0, n = 0;
-    lines.forEach((l) => { const q = l.q != null ? l.q : l.qty || 1; ratio += (mmRuntime.priceOf(l.id) / mmRuntime.refOf(l.id)) * q; n += q; });
-    ratio /= Math.max(1, n);
-    const wait = c.patience >= 70 ? 0.035 : c.patience >= 38 ? 0.012 : -0.035;
-    const price = ratio <= 0.95 ? 0.035 : ratio <= 1.18 ? 0.012 : ratio <= 1.45 ? -0.025 : -0.06;
-    const dirt = mmRuntime.ensureV2(mmRuntime.g).dirt.length >= 3 ? -0.025 : 0;
-    v2Review(wait + price + dirt, wait + price + dirt >= 0.045 ? 'خدمة سريعة وسعر معقول' : wait + price + dirt <= -0.045 ? 'الانتظار أو السعر محتاجين تحسين' : '');
-  }
-
 function v2DemandWeight(it) {
-    const v = mmRuntime.ensureV2(mmRuntime.g); let w = 1;
+    const { ensureV2 } = mmRuntime;
+    const v = ensureV2(mmRuntime.g); let w = 1;
     if (v.weather === 'hot') w *= it.cat === 'drink' ? 2.2 : it.id === 'ice_cream' ? 2.4 : 0.9;
     if (v.weather === 'rain') w *= ['bread', 'tea', 'coffee', 'rice', 'pasta', 'milk'].includes(it.id) ? 1.8 : it.cat === 'drink' ? 0.75 : 1;
     if (v.weather === 'cold') w *= ['tea', 'coffee', 'lentils', 'rice', 'pasta', 'chicken'].includes(it.id) ? 1.9 : it.cat === 'drink' ? 0.7 : 1;
@@ -52,7 +30,8 @@ function v2Pick(pool) {
   }
 
 function v2SpawnMul() {
-    const v = mmRuntime.ensureV2(mmRuntime.g);
+    const { ensureV2 } = mmRuntime;
+    const v = ensureV2(mmRuntime.g);
     let rival = 1;
     if (v.rival) {
       const items = mmRuntime.unlocked().filter((it) => it.cat === v.rival.cat);
@@ -63,7 +42,8 @@ function v2SpawnMul() {
   }
 
 function v2TolMul(id) {
-    const v = mmRuntime.ensureV2(mmRuntime.g), it = mmRuntime.ITEMS[mmRuntime.IDX[id]]; if (!it) return 1;
+    const { ensureV2 } = mmRuntime;
+    const v = ensureV2(mmRuntime.g), it = mmRuntime.ITEMS[mmRuntime.IDX[id]]; if (!it) return 1;
     let m = v.season === 'normal' ? 1 : 1.04;
     if (v.rival && it.cat === v.rival.cat && mmRuntime.priceOf(id) > it.price * (1 - v.rival.off + 0.03)) m *= 0.90;
     return m;
@@ -72,7 +52,8 @@ function v2TolMul(id) {
 function staffCap() { const st = mmRuntime.stageOf(mmRuntime.g); return st <= 1 ? 2 : st <= 4 ? 4 : st <= 7 ? 6 : 8; }
 
 function customerRate() {
-    const R = mmRuntime.stageRect(mmRuntime.g), v = mmRuntime.ensureV2(mmRuntime.g), u = mmRuntime.unlocked();
+    const { stageRect, ensureV2 } = mmRuntime;
+    const R = stageRect(mmRuntime.g), v = ensureV2(mmRuntime.g), u = mmRuntime.unlocked();
     const fA = Math.sqrt(R.area / 342);
     const fR = mmRuntime.clamp(0.72 + (v.rep - 1) * 0.14, 0.72, 1.28);
     const p = u.length ? u.reduce((a, it) => a + mmRuntime.priceOf(it.id) / it.price, 0) / u.length : 1;

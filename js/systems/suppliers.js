@@ -77,36 +77,40 @@ function negotiationAllowed(sid) {
   }
 
 function negotiateSupplier(sid, req) {
-    if (mmRuntime.runMode !== 'story') { mmRuntime.toast('العقود والتفاوض في القصة بس', 2600); return false; }
+    const { toast, snd, writeSave } = mmRuntime;
+    if (mmRuntime.runMode !== 'story') { toast('العقود والتفاوض في القصة بس', 2600); return false; }
     markLateInvoices(); const x = mmRuntime.supplierById(sid), r = mmRuntime.supplyRel(sid);
-    if (r.lastNegDay === mmRuntime.g.day) { mmRuntime.toast('فاوضت ' + x.name + ' النهاردة خلاص · محاولة واحدة في اليوم', 3200); return false; }
+    if (r.lastNegDay === mmRuntime.g.day) { toast('فاوضت ' + x.name + ' النهاردة خلاص · محاولة واحدة في اليوم', 3200); return false; }
     req = Math.max(1, Math.min(x.maxDisc, Math.floor(+req) || 1)); r.lastNegDay = mmRuntime.g.day; r.offer = null;
     const allowed = negotiationAllowed(sid);
-    if (req <= r.disc) mmRuntime.toast('عندك أصلًا خصم متفاوض عليه ' + r.disc + '% من ' + x.short, 3000);
-    else if (req <= allowed) { r.disc = req; mmRuntime.snd('goal', .7); mmRuntime.toast('🤝 ' + x.name + ' وافق على خصم ' + req + '% دائم', 4200); }
-    else if (allowed > r.disc) { r.offer = allowed; mmRuntime.toast('🤝 ' + x.short + ' رفض ' + req + '% وعرض ' + allowed + '% · اقبل العرض من كرته', 4600); }
-    else mmRuntime.toast('🙅 ' + x.short + ' رفض دلوقتي · كبّر التعامل وسدّد في الميعاد وجرّب يوم تاني', 4200);
-    mmRuntime.writeSave(); return true;
+    if (req <= r.disc) toast('عندك أصلًا خصم متفاوض عليه ' + r.disc + '% من ' + x.short, 3000);
+    else if (req <= allowed) { r.disc = req; snd('goal', .7); toast('🤝 ' + x.name + ' وافق على خصم ' + req + '% دائم', 4200); }
+    else if (allowed > r.disc) { r.offer = allowed; toast('🤝 ' + x.short + ' رفض ' + req + '% وعرض ' + allowed + '% · اقبل العرض من كرته', 4600); }
+    else toast('🙅 ' + x.short + ' رفض دلوقتي · كبّر التعامل وسدّد في الميعاد وجرّب يوم تاني', 4200);
+    writeSave(); return true;
   }
 
 function acceptSupplierOffer(sid) {
+    const { snd, writeSave } = mmRuntime;
     const r = mmRuntime.supplyRel(sid); if (!r.offer) return false;
-    r.disc = Math.max(r.disc, r.offer); r.offer = null; mmRuntime.snd('goal', .7); mmRuntime.writeSave(); return true;
+    r.disc = Math.max(r.disc, r.offer); r.offer = null; snd('goal', .7); writeSave(); return true;
   }
 
 function signContract(sid, cartons) {
-    if (mmRuntime.runMode !== 'story') { mmRuntime.toast('العقود في القصة بس', 2600); return null; }
-    const q = quoteSupply(sid, cartons, { hike:false }); if (!q.cartons) { mmRuntime.toast('اختار كمية واحدة على الأقل للعقد', 2800); return null; }
+    const { toast, snd, writeSave } = mmRuntime;
+    if (mmRuntime.runMode !== 'story') { toast('العقود في القصة بس', 2600); return null; }
+    const q = quoteSupply(sid, cartons, { hike:false }); if (!q.cartons) { toast('اختار كمية واحدة على الأقل للعقد', 2800); return null; }
     const c = { id:ensureSupply().seq++, supplier:q.supplier, items:q.items, prices:q.prices, qtyPct:q.qtyPct, negPct:q.negPct,
       subtotal:q.subtotal, total:q.total, base:q.base, extra:q.extra, terms:q.terms, startDay:mmRuntime.g.day + 1, lastDay:mmRuntime.g.day, active:true, cancelFrom:null, lastSkipped:0 };
-    ensureSupply().contracts.push(c); mmRuntime.snd('goal', .8);
-    mmRuntime.toast('📝 عقد ' + mmRuntime.supplierById(sid).short + ' اتمضى · أول توصيلة بكرة، وكل فاتورة تستحق بعد ' + q.terms + ' أيام', 5000);
-    mmRuntime.writeSave(); return c;
+    ensureSupply().contracts.push(c); snd('goal', .8);
+    toast('📝 عقد ' + mmRuntime.supplierById(sid).short + ' اتمضى · أول توصيلة بكرة، وكل فاتورة تستحق بعد ' + q.terms + ' أيام', 5000);
+    writeSave(); return c;
   }
 
 function cancelContract(id) {
+    const { toast, writeSave } = mmRuntime;
     const c = ensureSupply().contracts.find((x) => x.id === +id); if (!c || !c.active || c.cancelFrom) return false;
-    c.cancelFrom = mmRuntime.g.day + 1; mmRuntime.toast('العقد هيقف من بكرة · الفواتير القديمة زي ما هي', 3600); mmRuntime.writeSave(); return true;
+    c.cancelFrom = mmRuntime.g.day + 1; toast('العقد هيقف من بكرة · الفواتير القديمة زي ما هي', 3600); writeSave(); return true;
   }
 
 function processSupplyDay() {
@@ -138,14 +142,15 @@ function deliverSupplyOrder(o) {
   }
 
 function payInvoice(id, amount) {
+    const { toast, snd, writeSave } = mmRuntime;
     const v = ensureSupply().invoices.find((x) => x.id === +id); if (!v) return false;
     const bal = mmRuntime.invoiceBalance(v), n = Math.min(bal, mmRuntime.cleanQty(amount));
     if (!n) return false;
-    if (n > mmRuntime.g.coins) { mmRuntime.toast('💸 معاك ' + mmRuntime.g.coins + ' ج بس · قلّل مبلغ السداد أو ادفع جزء', 3600); mmRuntime.snd('angry', .35); return false; }
+    if (n > mmRuntime.g.coins) { toast('💸 معاك ' + mmRuntime.g.coins + ' ج بس · قلّل مبلغ السداد أو ادفع جزء', 3600); snd('angry', .35); return false; }
     mmRuntime.g.coins -= n; v.paid = Math.round(+v.paid || 0) + n;
     if (!mmRuntime.invoiceBalance(v) && mmRuntime.g.day <= v.dueDay && !v.onTimeCounted) { v.onTimeCounted = true; mmRuntime.supplyRel(v.supplier).paidOnTime++; }
-    mmRuntime.snd('coin', .8); mmRuntime.toast(mmRuntime.invoiceBalance(v) ? 'اتدفع ' + n + ' ج · فاضل ' + mmRuntime.invoiceBalance(v) + ' ج' : '✅ فاتورة ' + mmRuntime.supplierById(v.supplier).short + ' اتسددت كلها' + (mmRuntime.g.day > v.dueDay ? ' · العقود ترجع من بكرة' : ''), 4200);
-    mmRuntime.writeSave(); return true;
+    snd('coin', .8); toast(mmRuntime.invoiceBalance(v) ? 'اتدفع ' + n + ' ج · فاضل ' + mmRuntime.invoiceBalance(v) + ' ج' : '✅ فاتورة ' + mmRuntime.supplierById(v.supplier).short + ' اتسددت كلها' + (mmRuntime.g.day > v.dueDay ? ' · العقود ترجع من بكرة' : ''), 4200);
+    writeSave(); return true;
   }
 
 function sanitizeOrder(o) {

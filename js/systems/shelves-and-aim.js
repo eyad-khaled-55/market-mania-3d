@@ -24,78 +24,87 @@ function holdTargetX() { return holdPose().x; }
 function nearRow() { return mmRuntime.holdBay >= 0; }
 
 function poseProblem(b, q) {
-    const R = [q.x, q.z, mmRuntime.BAY_HW, mmRuntime.BAY_HD, q.a], cs = mmRuntime.rectCorners(q.x, q.z, mmRuntime.BAY_HW, mmRuntime.BAY_HD, q.a);
+    const { rectCorners, rectHit, fixedRects, inRect } = mmRuntime;
+    const R = [q.x, q.z, mmRuntime.BAY_HW, mmRuntime.BAY_HD, q.a], cs = rectCorners(q.x, q.z, mmRuntime.BAY_HW, mmRuntime.BAY_HD, q.a);
     if (cs.some((c) => c[0] > mmRuntime.openX1(mmRuntime.g) - 0.10 || c[1] > mmRuntime.openZ1(mmRuntime.g) - 0.10)) return 'الجزء ده لسه مقفول · وسّع المحل من الإدارة الأول';
     if (cs.some((c) => c[0] < mmRuntime.LX0 + 0.10 || c[0] > mmRuntime.X1 - 0.10 || c[1] < mmRuntime.Z0 + 0.10 || c[1] > mmRuntime.Z1 - 0.10)) return 'الرف داخل في حيطة';
-    for (let i = 0; i < mmRuntime.NB; i++) { if (i === b || !mmRuntime.bayPlaced(mmRuntime.g, i)) continue; if (mmRuntime.rectHit(R, [mmRuntime.bayX(i), mmRuntime.bayZ(i), mmRuntime.BAY_HW + 0.03, mmRuntime.BAY_HD + 0.03, mmRuntime.bayA(i)])) return 'المكان ده واخده رف تاني'; }
-    for (const f of mmRuntime.fixedRects()) if (mmRuntime.rectHit(R, f)) return 'الرف داخل في ' + f[5];
+    for (let i = 0; i < mmRuntime.NB; i++) { if (i === b || !mmRuntime.bayPlaced(mmRuntime.g, i)) continue; if (rectHit(R, [mmRuntime.bayX(i), mmRuntime.bayZ(i), mmRuntime.BAY_HW + 0.03, mmRuntime.BAY_HD + 0.03, mmRuntime.bayA(i)])) return 'المكان ده واخده رف تاني'; }
+    for (const f of fixedRects()) if (rectHit(R, f)) return 'الرف داخل في ' + f[5];
     const corridors = [[0, mmRuntime.Z0 + 1.8, 1.35, 1.9, 0, 'باب المحل'], [mmRuntime.LX0 + 1.05, mmRuntime.ENTRY_Z, 1.15, 1.05, 0, 'باب المخزن'], [mmRuntime.SERVICE_SPOT[0], -8.7, 0.72, 3.3, 0, 'طابور الكاشير'], [mmRuntime.MGMT_SPOT[0], mmRuntime.MGMT_SPOT[1], 0.75, 0.65, 0, 'وقفة الإدارة'], [mmRuntime.TILL_SPOT[0], mmRuntime.TILL_SPOT[1], 0.75, 0.6, 0, 'وقفة الكاشير']];
-    for (const f of corridors) if (mmRuntime.rectHit(R, f)) return 'كده هتسد ' + f[5];
+    for (const f of corridors) if (rectHit(R, f)) return 'كده هتسد ' + f[5];
     const c = Math.cos(q.a), sn = Math.sin(q.a), fx = q.x + 1.35 * sn, fz = q.z + 1.35 * c;
     if (fx < mmRuntime.LX0 + 0.35 || fx > mmRuntime.openX1(mmRuntime.g) - 0.35 || fz < mmRuntime.Z0 + 0.35 || fz > mmRuntime.openZ1(mmRuntime.g) - 0.35) return 'وش الرف لازق في حيطة · الزبون مش هيوصله';
-    for (let i = 0; i < mmRuntime.NB; i++) { if (i === b || !mmRuntime.bayPlaced(mmRuntime.g, i)) continue; if (mmRuntime.inRect(fx, fz, mmRuntime.bayX(i), mmRuntime.bayZ(i), mmRuntime.BAY_HW + 0.2, mmRuntime.BAY_HD + 0.2, mmRuntime.bayA(i))) return 'وش الرف مسدود برف تاني'; }
-    for (const f of mmRuntime.fixedRects()) if (mmRuntime.inRect(fx, fz, f[0], f[1], f[2] + 0.15, f[3] + 0.15, f[4])) return 'وش الرف مسدود بـ' + f[5];
+    for (let i = 0; i < mmRuntime.NB; i++) { if (i === b || !mmRuntime.bayPlaced(mmRuntime.g, i)) continue; if (inRect(fx, fz, mmRuntime.bayX(i), mmRuntime.bayZ(i), mmRuntime.BAY_HW + 0.2, mmRuntime.BAY_HD + 0.2, mmRuntime.bayA(i))) return 'وش الرف مسدود برف تاني'; }
+    for (const f of fixedRects()) if (inRect(fx, fz, f[0], f[1], f[2] + 0.15, f[3] + 0.15, f[4])) return 'وش الرف مسدود بـ' + f[5];
     return '';
   }
 
 function holdSpotFree() { return mmRuntime.holdBay >= 0 && !poseProblem(mmRuntime.holdBay, holdPose()); }
 
 function startShelfQueue() {
-    mmRuntime.syncBays(mmRuntime.g);
+    const { syncBays } = mmRuntime;
+    syncBays(mmRuntime.g);
     if (mmRuntime.g.phase !== 'playing' || mmRuntime.holdBay >= 0 || mmRuntime.player.carry || !mmRuntime.g.unplaced.length) return false;
     return grabShelf(mmRuntime.g.unplaced[0], true);
   }
 
 function grabShelf(b, isNew) {
+    const { toast, snd } = mmRuntime;
     if (b < 0 || !mmRuntime.g.bays[b] || mmRuntime.player.carry || mmRuntime.holdBay >= 0) return false;
     mmRuntime.holdBay = b; mmRuntime.holdNew = !!isNew; mmRuntime.holdOld = Object.assign({}, mmRuntime.g.bplace[b]); mmRuntime.holdX0 = mmRuntime.bayX(b);
     mmRuntime.holdA = isNew ? mmRuntime.player.yaw + Math.PI : mmRuntime.bayA(b); mmRuntime.g.hold = b; mmRuntime.player.cool = 0.3; mmRuntime.NAV.ready = false;
-    mmRuntime.toast((isNew ? '🪵 ' + mmRuntime.BAY_TYPES[mmRuntime.g.bays[b]].name + ' جديد · متبقي في القائمة ' + mmRuntime.g.unplaced.length + ' · ' : '✋ شيلت الرف · ') + 'امشي لأي مكان، لفّه بزر ⟳ أو R، وحطه بـ E', 3600); mmRuntime.snd('pick'); return true;
+    toast((isNew ? '🪵 ' + mmRuntime.BAY_TYPES[mmRuntime.g.bays[b]].name + ' جديد · متبقي في القائمة ' + mmRuntime.g.unplaced.length + ' · ' : '✋ شيلت الرف · ') + 'امشي لأي مكان، لفّه بزر ⟳ أو R، وحطه بـ E', 3600); snd('pick'); return true;
   }
 
-function rotateShelf(d) { if (mmRuntime.holdBay < 0) return; mmRuntime.holdA += (d || 1) * Math.PI / 12; mmRuntime.snd('click', 0.5); }
+function rotateShelf(d) {
+    const { snd } = mmRuntime; if (mmRuntime.holdBay < 0) return; mmRuntime.holdA += (d || 1) * Math.PI / 12; snd('click', 0.5); }
 
 function cancelShelf() {
+    const { snd, toast, writeSave, syncBays } = mmRuntime;
     if (mmRuntime.holdBay < 0) return;
     if (mmRuntime.holdNew) {
-      mmRuntime.holdBay = -1; mmRuntime.holdNew = false; mmRuntime.g.hold = null; mmRuntime.g.placementPaused = true; mmRuntime.NAV.ready = false; mmRuntime.snd('click', 0.5);
-      mmRuntime.toast('⏸ وقفت وضع الرفوف · ' + mmRuntime.g.unplaced.length + ' رف مدفوع ومحفوظ، كمّلهم من 🏪 تجهيز المحل من غير دفع تاني', 3800); mmRuntime.writeSave(); return;
+      mmRuntime.holdBay = -1; mmRuntime.holdNew = false; mmRuntime.g.hold = null; mmRuntime.g.placementPaused = true; mmRuntime.NAV.ready = false; snd('click', 0.5);
+      toast('⏸ وقفت وضع الرفوف · ' + mmRuntime.g.unplaced.length + ' رف مدفوع ومحفوظ، كمّلهم من 🏪 تجهيز المحل من غير دفع تاني', 3800); writeSave(); return;
     }
-    mmRuntime.g.bplace[mmRuntime.holdBay] = mmRuntime.holdOld; mmRuntime.syncBays(mmRuntime.g); mmRuntime.holdBay = -1; mmRuntime.g.hold = null; mmRuntime.NAV.ready = false; mmRuntime.snd('click', 0.5);
+    mmRuntime.g.bplace[mmRuntime.holdBay] = mmRuntime.holdOld; syncBays(mmRuntime.g); mmRuntime.holdBay = -1; mmRuntime.g.hold = null; mmRuntime.NAV.ready = false; snd('click', 0.5);
   }
 
 function rerouteActors() {
+    const { waitPt, slotOf, navPath } = mmRuntime;
     mmRuntime.NAV.ready = false;
     for (const a of mmRuntime.actors) {
       a.queuePath = null; a.exitPath = null;
-      if (a.state === 'toShelf' || a.state === 'shelfWait') { const wp = mmRuntime.waitPt(mmRuntime.slotOf(mmRuntime.g, a.itemId), a.shelfOff, 0); a.route = mmRuntime.navPath(a.x, a.z, wp[0], wp[1]); a.state = 'toShelf'; a.lookT = 0; }
+      if (a.state === 'toShelf' || a.state === 'shelfWait') { const wp = waitPt(slotOf(mmRuntime.g, a.itemId), a.shelfOff, 0); a.route = navPath(a.x, a.z, wp[0], wp[1]); a.state = 'toShelf'; a.lookT = 0; }
     }
   }
 
 function dropShelf() {
+    const { toast, snd, syncBays, addFloat, writeSave } = mmRuntime;
     if (mmRuntime.holdBay < 0) return false;
     const q = holdPose(), bad = poseProblem(mmRuntime.holdBay, q);
-    if (bad) { mmRuntime.toast('🚫 ' + bad, 2400); mmRuntime.snd('angry', 0.35); return false; }
+    if (bad) { toast('🚫 ' + bad, 2400); snd('angry', 0.35); return false; }
     const b = mmRuntime.holdBay, wasNew = mmRuntime.holdNew; mmRuntime.g.bplace[b] = { x: +q.x.toFixed(3), z: +q.z.toFixed(3), a: +q.a.toFixed(4) };
     if (wasNew) mmRuntime.g.unplaced = mmRuntime.g.unplaced.filter((x) => x !== b);
-    mmRuntime.syncBays(mmRuntime.g);
-    mmRuntime.holdBay = -1; mmRuntime.holdNew = false; mmRuntime.g.hold = null; rerouteActors(); mmRuntime.snd('putbox');
-    mmRuntime.addFloat(q.x, 2.2, q.z, 'الرف اتحط هنا ✓', '#8be28b'); mmRuntime.writeSave();
+    syncBays(mmRuntime.g);
+    mmRuntime.holdBay = -1; mmRuntime.holdNew = false; mmRuntime.g.hold = null; rerouteActors(); snd('putbox');
+    addFloat(q.x, 2.2, q.z, 'الرف اتحط هنا ✓', '#8be28b'); writeSave();
     if (wasNew && !mmRuntime.g.placementPaused) startShelfQueue();   // اللي بعده في إيدك من غير إدارة
     return true;
   }
 
 function drawHoldGhost() {
+    const { rectCorners, label3 } = mmRuntime;
     const q = holdPose(), bad = poseProblem(mmRuntime.holdBay, q), col = bad ? '#e5383b' : '#3ddc84';
     mmRuntime.wbox(q.x, 1.04, q.z, mmRuntime.BAY_HW * 2, 2.08, mmRuntime.BAY_HD * 2, q.a, col, { alpha: 0.30, noedge: true });
     mmRuntime.wbox(q.x, 0.05, q.z, mmRuntime.BAY_HW * 2 + 0.12, 0.06, mmRuntime.BAY_HD * 2 + 0.12, q.a, col, { alpha: 0.75, noedge: true });
-    for (const c of mmRuntime.rectCorners(q.x, q.z, mmRuntime.BAY_HW, mmRuntime.BAY_HD, q.a)) mmRuntime.wbox(c[0], 1.04, c[1], 0.07, 2.12, 0.07, q.a, col, { noedge: true });
+    for (const c of rectCorners(q.x, q.z, mmRuntime.BAY_HW, mmRuntime.BAY_HD, q.a)) mmRuntime.wbox(c[0], 1.04, c[1], 0.07, 2.12, 0.07, q.a, col, { noedge: true });
     const fx = q.x + Math.sin(q.a) * 0.85, fz = q.z + Math.cos(q.a) * 0.85;
     mmRuntime.wbox(fx, 0.16, fz, 0.55, 0.10, 0.42, q.a, '#ffd166', { alpha: 0.9, noedge: true });   // علامة وش الرف
-    mmRuntime.label3([q.x, 2.45, q.z], bad || '✓ ينفع هنا · الأصفر وش الرف', 0.20, bad ? '#ffb3a3' : '#bff5d8', {});
+    label3([q.x, 2.45, q.z], bad || '✓ ينفع هنا · الأصفر وش الرف', 0.20, bad ? '#ffb3a3' : '#bff5d8', {});
   }
 
 function computeAim() {
+    const { projPt, slotItem, doorP, pileP, bayP, slotOf, ensureMaint, v2ConsAim } = mmRuntime;
     mmRuntime.aim = null;
     if (!mmRuntime.g || mmRuntime.g.phase !== 'playing' || mmRuntime.ui.open || mmRuntime.paused || mmRuntime.tillMode) return;
     let best = -2, bestPri = -1, pick = null;
@@ -106,7 +115,7 @@ function computeAim() {
       const len = Math.hypot(vx, vy, vz) || 1;
       const cosA = (vx * mmRuntime.cam.f[0] + vy * mmRuntime.cam.f[1] + vz * mmRuntime.cam.f[2]) / len;
       const pri = obj.pri || 2; if (cosA < (obj.minCos == null ? 0.50 : obj.minCos) || pri < bestPri || (pri === bestPri && cosA < best)) return;
-      const q = mmRuntime.projPt([wx, wy, wz]);
+      const q = projPt([wx, wy, wz]);
       const vis = q.d > mmRuntime.NEAR && q.x > 8 && q.x < mmRuntime.W - 8 && q.y > 8 && q.y < mmRuntime.H - 8;
       best = cosA; bestPri = pri; pick = Object.assign({ px: vis ? q.x : -1, py: vis ? q.y : -1, ps: vis ? q.s : 40, on: vis }, obj);
     };
@@ -115,27 +124,27 @@ function computeAim() {
       // في إيدك رف · مفيش تصويب تاني · بتحطه بالزرار
     } else if (!mmRuntime.player.carry) {
       for (i = 0; i < mmRuntime.NS; i++) {
-        it = mmRuntime.slotItem(mmRuntime.g, i); if (!it) continue;
-        if ((mmRuntime.g.door[it.id] || 0) > 0) { const q = mmRuntime.doorP(mmRuntime.g, i); cons(q[0], 0.42, q[1], { kind: 'pick', pri: 3, id: it.id, src: mmRuntime.g.door, x: q[0], z: q[1], by: 0.35 }, 1.9); }
-        if ((mmRuntime.g.store[it.id] || 0) > 0) { const q = mmRuntime.pileP(mmRuntime.g, i); cons(q[0], 0.7, q[1], { kind: 'pick', pri: 3, id: it.id, src: mmRuntime.g.store, x: q[0], z: q[1], by: 0.5 }, 2.0); }
+        it = slotItem(mmRuntime.g, i); if (!it) continue;
+        if ((mmRuntime.g.door[it.id] || 0) > 0) { const q = doorP(mmRuntime.g, i); cons(q[0], 0.42, q[1], { kind: 'pick', pri: 3, id: it.id, src: mmRuntime.g.door, x: q[0], z: q[1], by: 0.35 }, 1.9); }
+        if ((mmRuntime.g.store[it.id] || 0) > 0) { const q = pileP(mmRuntime.g, i); cons(q[0], 0.7, q[1], { kind: 'pick', pri: 3, id: it.id, src: mmRuntime.g.store, x: q[0], z: q[1], by: 0.5 }, 2.0); }
       }
-      for (let b = 0; b < mmRuntime.NB; b++) { if (!mmRuntime.bayPlaced(mmRuntime.g, b)) continue; const cp = mmRuntime.bayP(b, 0, 0.55); cons(cp[0], 1.0, cp[1], { kind: 'grab', pri: 2, bay: b, x: cp[0], z: cp[1], by: 0.95 }, 2.3); }
+      for (let b = 0; b < mmRuntime.NB; b++) { if (!mmRuntime.bayPlaced(mmRuntime.g, b)) continue; const cp = bayP(b, 0, 0.55); cons(cp[0], 1.0, cp[1], { kind: 'grab', pri: 2, bay: b, x: cp[0], z: cp[1], by: 0.95 }, 2.3); }
     } else {
-      const id = mmRuntime.player.carry, si = mmRuntime.slotOf(mmRuntime.g, id);
-      if (si >= 0 && mmRuntime.g.shelves[id].stock < mmRuntime.capOf(mmRuntime.g)) { const cp = mmRuntime.bayP(si >> 1, ((si & 1) ? 0.3 : -0.3), 0.95); cons(cp[0], 0.75, cp[1], { kind: 'place', pri: 6, minCos: 0.35, id: id, x: cp[0], z: cp[1], by: 0.7 }, 2.0); }
-      if (si >= 0) { const q = mmRuntime.pileP(mmRuntime.g, si); cons(q[0], 0.7, q[1], { kind: 'ret', pri: 6, id: id, src: mmRuntime.g.store, x: q[0], z: q[1], by: 0.5 }, 2.0); }
+      const id = mmRuntime.player.carry, si = slotOf(mmRuntime.g, id);
+      if (si >= 0 && mmRuntime.g.shelves[id].stock < mmRuntime.capOf(mmRuntime.g)) { const cp = bayP(si >> 1, ((si & 1) ? 0.3 : -0.3), 0.95); cons(cp[0], 0.75, cp[1], { kind: 'place', pri: 6, minCos: 0.35, id: id, x: cp[0], z: cp[1], by: 0.7 }, 2.0); }
+      if (si >= 0) { const q = pileP(mmRuntime.g, si); cons(q[0], 0.7, q[1], { kind: 'ret', pri: 6, id: id, src: mmRuntime.g.store, x: q[0], z: q[1], by: 0.5 }, 2.0); }
     }
     if (mmRuntime.holdBay < 0) {
       cons(mmRuntime.LX0, 1.2, mmRuntime.ENTRY_Z, { kind: 'door', pri: 4, door: 'shop', anyZone: true, x: mmRuntime.LX0, z: mmRuntime.ENTRY_Z }, 2.4);
       if (!mmRuntime.player.carry) cons(mmRuntime.BROOM_SPOT[0], 0.9, mmRuntime.BROOM_SPOT[1], { kind: 'broom', pri: 4, x: mmRuntime.BROOM_SPOT[0], z: mmRuntime.BROOM_SPOT[1] }, 2.2);
-      { const m = mmRuntime.ensureMaint();
+      { const m = ensureMaint();
         if (m.lamp >= 0 && mmRuntime.LAMPS[m.lamp]) cons(mmRuntime.LAMPS[m.lamp][0], 2.2, mmRuntime.LAMPS[m.lamp][2], { kind: 'maint', what: 'lamp', pri: 4, minCos: 0.1, x: mmRuntime.LAMPS[m.lamp][0], z: mmRuntime.LAMPS[m.lamp][2] }, 2.4);
         if (m.belt) cons(mmRuntime.TILL_X - 1.2, 1.0, mmRuntime.TILL_Z - 0.8, { kind: 'maint', what: 'belt', pri: 4, x: mmRuntime.TILL_X - 1.2, z: mmRuntime.TILL_Z - 0.8 }, 2.2);
         if (m.fridge) cons(mmRuntime.FRIDGE.fix[0], 1.0, mmRuntime.FRIDGE.fix[1], { kind: 'maint', what: 'fridge', pri: 4, x: mmRuntime.FRIDGE.fix[0], z: mmRuntime.FRIDGE.fix[1] }, 2.2);
       }
       cons(1.79, 1.88, mmRuntime.Z0, { kind: 'sign', pri: 5, anyZone: true, x: 1.79, z: mmRuntime.Z0 }, 3.0);
     }
-    if (mmRuntime.holdBay < 0) mmRuntime.v2ConsAim(cons);   // أولويات صريحة: الرص (٦) عمره ما يتسرق من طلب أونلاين (٤) أو نضافة (١)
+    if (mmRuntime.holdBay < 0) v2ConsAim(cons);   // أولويات صريحة: الرص (٦) عمره ما يتسرق من طلب أونلاين (٤) أو نضافة (١)
     mmRuntime.aim = pick;
   }
 

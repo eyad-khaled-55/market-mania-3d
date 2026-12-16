@@ -38,11 +38,13 @@ function cashierAssignments(list) {
   }
 
 function projectedRoster() {
-    const fires = new Set(mmRuntime.pendingList().filter((e) => e.kind === 'staffFire').map((e) => e.uid));
-    return mmRuntime.workers().filter((w) => !fires.has(w.uid)).concat(mmRuntime.pendingList().filter((e) => e.kind === 'staffAdd').map((e) => ({ uid: e.uid, role: e.role, level: e.level })));
+    const { pendingList } = mmRuntime;
+    const fires = new Set(pendingList().filter((e) => e.kind === 'staffFire').map((e) => e.uid));
+    return mmRuntime.workers().filter((w) => !fires.has(w.uid)).concat(pendingList().filter((e) => e.kind === 'staffAdd').map((e) => ({ uid: e.uid, role: e.role, level: e.level })));
   }
 
 function convertOldPending(list) {
+    const { sanitizePending } = mmRuntime;
     const out = [];
     (list || []).forEach((e) => {
       if (e.kind !== 'staff') { out.push(e); return; }
@@ -52,7 +54,7 @@ function convertOldPending(list) {
       if (cur) out.push({ kind:'staffFire', uid:cur.uid, role:e.role, day:e.day });
       out.push({ kind:'staffAdd', uid:mmRuntime.g.staffSeq++, role:e.role, level:e.level, day:e.day });
     });
-    return mmRuntime.sanitizePending(out);
+    return sanitizePending(out);
   }
 
   return {

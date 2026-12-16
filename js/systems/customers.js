@@ -16,14 +16,15 @@ function chooseKind() {
   }
 
 function newCustomer(forceKind) {
+    const { v2Pick, v2TolMul, waitPt, slotOf, navPath, snd, addFloat } = mmRuntime;
     const id = mmRuntime.nextId++;
     const pool = mmRuntime.unlocked();
     let kind = forceKind || chooseKind();
     const inStock = pool.filter((x) => mmRuntime.g.shelves[x.id].stock > 0);
     if (kind === 'thief' && !inStock.length) kind = 'normal';
     if (kind === 'trolley' && inStock.length < 2) kind = 'normal';
-    let it = mmRuntime.v2Pick(pool);
-    if (mmRuntime.g.shelves[it.id].stock <= 0 && Math.random() < 0.65) { if (inStock.length) it = mmRuntime.v2Pick(inStock); }
+    let it = v2Pick(pool);
+    if (mmRuntime.g.shelves[it.id].stock <= 0 && Math.random() < 0.65) { if (inStock.length) it = v2Pick(inStock); }
     if (kind === 'kid') { const cheap = pool.filter((x) => x.price <= 6); if (cheap.length) it = mmRuntime.pick(cheap); }
     if (kind === 'thief') it = mmRuntime.pick(inStock);
     let look;
@@ -67,31 +68,33 @@ function newCustomer(forceKind) {
       a.cart = true; a.hasBasket = false; let extra = 1 + Math.floor(Math.random() * 3);
       if (a.wants) { for (let k = 0; extra > 0; k++) { a.wants[k % a.wants.length].qty++; extra--; } } else a.qty += extra;
     }
-    a.tol *= mmRuntime.v2TolMul(a.itemId);
+    a.tol *= v2TolMul(a.itemId);
     const sel = a.itemId;
-    const wp = mmRuntime.waitPt(mmRuntime.slotOf(mmRuntime.g, sel), a.shelfOff, mmRuntime.rand(0, 0.3));
-    a.route = mmRuntime.navPath(mmRuntime.ENTRY_IN[0], mmRuntime.ENTRY_IN[1], wp[0], wp[1]);
-    mmRuntime.actors.push(a); mmRuntime.snd('door', 0.8);
+    const wp = waitPt(slotOf(mmRuntime.g, sel), a.shelfOff, mmRuntime.rand(0, 0.3));
+    a.route = navPath(mmRuntime.ENTRY_IN[0], mmRuntime.ENTRY_IN[1], wp[0], wp[1]);
+    mmRuntime.actors.push(a); snd('door', 0.8);
     { const _gd = Object.values(mmRuntime.g.agents || {}).find((a) => a.role === 'door'); if (_gd) _gd.wave = 1.3; }
-    if (kind !== 'normal') { const q = mmRuntime.KIND_TAG[kind]; mmRuntime.addFloat(a.x + 0.2, 2.0, a.z, q[0], q[1]); }
+    if (kind !== 'normal') { const q = mmRuntime.KIND_TAG[kind]; addFloat(a.x + 0.2, 2.0, a.z, q[0], q[1]); }
   }
 
 function tipFor(c) {
+    const { addFloat } = mmRuntime;
     let t = 0;
     if (c.kind === 'impatient' && c.patience > 40) t = 3;
     else if (c.kind === 'elder') t = 2;
     else if (c.kind === 'trolley') t = 2;
-    if (t) { mmRuntime.g.coins += t; mmRuntime.g.dayCoins += t; mmRuntime.g.tips += t; mmRuntime.addFloat(c.x + 0.2, 2.2, c.z, 'بقشيش +' + t, '#ffd166'); }
+    if (t) { mmRuntime.g.coins += t; mmRuntime.g.dayCoins += t; mmRuntime.g.tips += t; addFloat(c.x + 0.2, 2.2, c.z, 'بقشيش +' + t, '#ffd166'); }
   }
 
 function caught(a, by) {
+    const { unlockAch, addFloat, snd, toast } = mmRuntime;
     if (a.stolen) { const sh = mmRuntime.g.shelves[a.stolen.id]; sh.stock = Math.min(mmRuntime.capOf(mmRuntime.g), sh.stock + a.stolen.qty); }
     a.stolen = null; a.state = 'leave'; a.happy = false; a.mood = 'angry'; a.spd = 3.2;
-    mmRuntime.g.caught++; mmRuntime.unlockAch('thief');
+    mmRuntime.g.caught++; unlockAch('thief');
     const rw = by === 'player' ? 6 : 0;
     if (rw) { mmRuntime.g.coins += rw; mmRuntime.g.dayCoins += rw; mmRuntime.g.tips += rw; }
-    mmRuntime.addFloat(a.x, 2.0, a.z, by === 'player' ? 'مسكته! +' + rw : 'الأمن مسكه!', '#8be28b'); mmRuntime.snd('goal', 0.7);
-    mmRuntime.toast(by === 'player' ? '💪 مسكت الحرامي والبضاعة رجعت' : '💂 الأمن مسك الحرامي', 2600);
+    addFloat(a.x, 2.0, a.z, by === 'player' ? 'مسكته! +' + rw : 'الأمن مسكه!', '#8be28b'); snd('goal', 0.7);
+    toast(by === 'player' ? '💪 مسكت الحرامي والبضاعة رجعت' : '💂 الأمن مسك الحرامي', 2600);
   }
 
 // ---------- حركة الناس الناعمة ----------

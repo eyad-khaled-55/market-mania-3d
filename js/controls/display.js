@@ -16,8 +16,9 @@ export function install_display(mmRuntime) {
   }
 
 function resize() {
-    const vw = Math.max(200, window.innerWidth || mmRuntime.root.clientWidth || 340);
-    let vh = Math.max(200, window.innerHeight || mmRuntime.root.clientHeight || 200);
+    const { root, fitCam, makeVignette, draw } = mmRuntime;
+    const vw = Math.max(200, window.innerWidth || root.clientWidth || 340);
+    let vh = Math.max(200, window.innerHeight || root.clientHeight || 200);
     if (mmRuntime.framed && vh > vw) vh = Math.max(200, vh - 46);
     mmRuntime.rotated = vh > vw * 1.02;   // رأسي: اللعبة كلها بتتلعب أفقية مُدارة، من غير أي رسالة
     mmRuntime.W = Math.round(mmRuntime.rotated ? vh : vw); mmRuntime.H = Math.round(mmRuntime.rotated ? vw : vh);
@@ -32,11 +33,11 @@ function resize() {
     mmRuntime.box.style.transform = 'translate(-50%,-50%)' + (mmRuntime.rotated ? ' rotate(90deg)' : '');
     mmRuntime.box.classList.toggle('mm-framed', mmRuntime.framed);
     mmRuntime.narrow = false;
-    mmRuntime.fitCam();
+    fitCam();
     mmRuntime.bgGrad = mmRuntime.ctx.createLinearGradient(0, 0, 0, mmRuntime.H);
     mmRuntime.bgGrad.addColorStop(0, '#241a13'); mmRuntime.bgGrad.addColorStop(0.55, '#2d2118'); mmRuntime.bgGrad.addColorStop(1, '#1a120d');
-    mmRuntime.makeVignette();
-    if (mmRuntime.g) { try { mmRuntime.draw(); } catch (e) {} }
+    makeVignette();
+    if (mmRuntime.g) { try { draw(); } catch (e) {} }
   }
 
   return {

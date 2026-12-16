@@ -21,10 +21,11 @@ function capturePointer() {
   }
 
 function togglePhoto(force) {
+    const { toast } = mmRuntime;
     const on = force == null ? !mmRuntime.photoMode : !!force;
     if (on && (!mmRuntime.g || mmRuntime.g.phase !== 'playing' || mmRuntime.ui.open || mmRuntime.tillMode)) return;
     mmRuntime.photoMode = on; mmRuntime.box.classList.toggle('mm-photo', mmRuntime.photoMode);
-    if (mmRuntime.photoMode) mmRuntime.toast('📸 وضع التصوير · امشي وبص براحتك، وP أو الزرار للخروج', 1800);
+    if (mmRuntime.photoMode) toast('📸 وضع التصوير · امشي وبص براحتك، وP أو الزرار للخروج', 1800);
   }
 
 // سرعة المشي الحالية
@@ -52,6 +53,7 @@ function inputVec() {
 
   return {
     init() {
+    const { exitTill, doAction, rotateShelf, openShop, closeShop, tillHit, tillClick } = mmRuntime;
 // ---------- تحكم ----------
 mmRuntime.keys = {};
 mmRuntime.stick = null;
@@ -76,12 +78,12 @@ mmRuntime.onKeyDown = (e) => {
     if (k.startsWith('arrow') && mmRuntime.g && mmRuntime.g.phase === 'playing') e.preventDefault();
     if (!e.repeat && k === 'p' && mmRuntime.g && mmRuntime.g.phase === 'playing' && !mmRuntime.ui.open && !mmRuntime.paused) togglePhoto();
     if (!e.repeat && mmRuntime.g && mmRuntime.g.phase === 'playing' && !mmRuntime.paused && !(mmRuntime.tillMode && !['escape', 'f'].includes(k))) {
-      if (mmRuntime.tillMode && (k === 'escape' || k === 'f')) mmRuntime.exitTill();
-      else if ((k === 'e' || k === 'enter') && !mmRuntime.ui.open) mmRuntime.doAction();
-      else if (k === 'r' && !mmRuntime.ui.open) mmRuntime.rotateShelf(1);
-      else if (k === 'q' && !mmRuntime.ui.open) mmRuntime.rotateShelf(-1);
-      else if (k === 'f' && !mmRuntime.ui.open && (mmRuntime.nearPOS || mmRuntime.nearMgmt)) mmRuntime.openShop('day', mmRuntime.nearPOS ? 'pos' : 'home', mmRuntime.nearPOS ? 'pos' : 'mgmt');
-      else if (k === 'escape' && mmRuntime.ui.open && mmRuntime.ui.mode === 'day') mmRuntime.closeShop();
+      if (mmRuntime.tillMode && (k === 'escape' || k === 'f')) exitTill();
+      else if ((k === 'e' || k === 'enter') && !mmRuntime.ui.open) doAction();
+      else if (k === 'r' && !mmRuntime.ui.open) rotateShelf(1);
+      else if (k === 'q' && !mmRuntime.ui.open) rotateShelf(-1);
+      else if (k === 'f' && !mmRuntime.ui.open && (mmRuntime.nearPOS || mmRuntime.nearMgmt)) openShop('day', mmRuntime.nearPOS ? 'pos' : 'home', mmRuntime.nearPOS ? 'pos' : 'mgmt');
+      else if (k === 'escape' && mmRuntime.ui.open && mmRuntime.ui.mode === 'day') closeShop();
     }
     if (k === 'escape' && mmRuntime.photoMode) togglePhoto(false);
   };
@@ -118,7 +120,7 @@ mmRuntime.canvas.addEventListener('pointermove', (e) => {
       return;
     }
     const [px, py] = localPt(e);
-    if (mmRuntime.tillMode) { const _h = mmRuntime.tillHit(px, py); mmRuntime.canvas.style.cursor = _h && _h.type !== 'screen' ? 'pointer' : 'default'; return; }
+    if (mmRuntime.tillMode) { const _h = tillHit(px, py); mmRuntime.canvas.style.cursor = _h && _h.type !== 'screen' ? 'pointer' : 'default'; return; }
     if (mmRuntime.stick && mmRuntime.stick.id === e.pointerId) { mmRuntime.stick.x = px; mmRuntime.stick.y = py; }
     if (mmRuntime.lookP && mmRuntime.lookP.id === e.pointerId) {
       const dx = px - mmRuntime.lookP.lx, dy = py - mmRuntime.lookP.ly;
@@ -129,7 +131,7 @@ mmRuntime.canvas.addEventListener('pointermove', (e) => {
 mmRuntime.endStick = (e) => {
     if (mmRuntime.tillPtr && mmRuntime.tillPtr.id === e.pointerId) {
       const [px, py] = localPt(e);
-      if (e.type === 'pointerup' && Math.hypot(px - mmRuntime.tillPtr.x, py - mmRuntime.tillPtr.y) < 14 && performance.now() - mmRuntime.tillPtr.t < 800) mmRuntime.tillClick(px, py);
+      if (e.type === 'pointerup' && Math.hypot(px - mmRuntime.tillPtr.x, py - mmRuntime.tillPtr.y) < 14 && performance.now() - mmRuntime.tillPtr.t < 800) tillClick(px, py);
       mmRuntime.tillPtr = null;
     }
     if (mmRuntime.stick && mmRuntime.stick.id === e.pointerId) mmRuntime.stick = null;

@@ -26,19 +26,21 @@ function goalText(gl) {
   }
 
 function goalProg() {
+    const { fixedCosts } = mmRuntime;
     const gl = mmRuntime.g.goal;
     if (gl.type === 'sales') return { v: mmRuntime.g.dayCoins, t: gl.target, txt: mmRuntime.g.dayCoins + ' / ' + gl.target + ' ج' };
     if (gl.type === 'serve') return { v: mmRuntime.g.served, t: gl.target, txt: mmRuntime.g.served + ' / ' + gl.target + ' زبون' };
     if (gl.type === 'clean') return { v: gl.failed ? 0 : mmRuntime.g.served, t: gl.target, txt: gl.failed ? 'فيه زبون مشي زعلان' : 'خدمت ' + mmRuntime.g.served + ' · لسه ماحدش زعل' };
-    const net = mmRuntime.g.dayCoins - mmRuntime.g.cogs - mmRuntime.g.loss - mmRuntime.g.extra - mmRuntime.fixedCosts().total;
+    const net = mmRuntime.g.dayCoins - mmRuntime.g.cogs - mmRuntime.g.loss - mmRuntime.g.extra - fixedCosts().total;
     return { v: Math.max(0, net), t: gl.target, txt: 'ربح لحد دلوقتي ' + net + ' / ' + gl.target + ' ج' };
   }
 
 function payGoal() {
+    const { unlockAch, toast, snd } = mmRuntime;
     const gl = mmRuntime.g.goal;
     if (gl.done) return;
-    gl.done = true; mmRuntime.g.coins += gl.reward; mmRuntime.g.goalPaid = gl.reward; if (mmRuntime.runMode === 'story') mmRuntime.unlockAch('goal');
-    mmRuntime.toast('🎯 الهدف اتحقق! +' + gl.reward + ' ج مكافأة', 3800); mmRuntime.snd('goal');
+    gl.done = true; mmRuntime.g.coins += gl.reward; mmRuntime.g.goalPaid = gl.reward; if (mmRuntime.runMode === 'story') unlockAch('goal');
+    toast('🎯 الهدف اتحقق! +' + gl.reward + ' ج مكافأة', 3800); snd('goal');
   }
 
 function checkGoal() {
@@ -55,19 +57,21 @@ function goalChip(night) {
     return '<div class="mm-chip mm-mid2">🎯 ' + goalText(gl) + ' · ' + goalProg().txt + ' · مكافأة ' + gl.reward + ' ج</div>';
   }
 
-function tutSkip() { if (!mmRuntime.g.tut) return; if (mmRuntime.player.carry) { mmRuntime.g.door[mmRuntime.player.carry] = (mmRuntime.g.door[mmRuntime.player.carry] || 0) + (mmRuntime.player.carryQty || 0); mmRuntime.player.carry = null; mmRuntime.player.carryQty = 0; } mmRuntime.g.tut = null; mmRuntime.meta.tutDone = true; mmRuntime.saveMeta(); mmRuntime.g.spawnIn = Math.min(mmRuntime.g.spawnIn, 1.5); mmRuntime.toast('تمام · كمّل يومك', 2200); }
+function tutSkip() {
+    const { saveMeta, toast } = mmRuntime; if (!mmRuntime.g.tut) return; if (mmRuntime.player.carry) { mmRuntime.g.door[mmRuntime.player.carry] = (mmRuntime.g.door[mmRuntime.player.carry] || 0) + (mmRuntime.player.carryQty || 0); mmRuntime.player.carry = null; mmRuntime.player.carryQty = 0; } mmRuntime.g.tut = null; mmRuntime.meta.tutDone = true; saveMeta(); mmRuntime.g.spawnIn = Math.min(mmRuntime.g.spawnIn, 1.5); toast('تمام · كمّل يومك', 2200); }
 
 function tutTick() {
+    const { snd, saveMeta, toast } = mmRuntime;
     const T = mmRuntime.g.tut; if (!T) return;
     let guard = 0;
     while (T.step < 6 && guard++ < 6) {
       const s2 = T.step;
       const ok = s2 === 0 ? T.ordered : s2 === 1 ? mmRuntime.ITEMS.some((it) => mmRuntime.g.door[it.id] > 0) : s2 === 2 ? !!mmRuntime.player.carry : s2 === 3 ? T.placed && !mmRuntime.player.carry : s2 === 4 ? T.priced : T.sold;
       if (!ok) break;
-      T.step++; mmRuntime.snd('ding');
+      T.step++; snd('ding');
       if (T.step === 5) mmRuntime.g.spawnIn = 1.0;
     }
-    if (T.step >= 6) { mmRuntime.g.tut = null; mmRuntime.meta.tutDone = true; mmRuntime.saveMeta(); mmRuntime.toast('🎓 خلصت التعليم! كمّل اليوم وحقق الهدف', 4200); }
+    if (T.step >= 6) { mmRuntime.g.tut = null; mmRuntime.meta.tutDone = true; saveMeta(); toast('🎓 خلصت التعليم! كمّل اليوم وحقق الهدف', 4200); }
   }
 
 function tutTip() {

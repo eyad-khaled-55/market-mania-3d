@@ -1,0 +1,73 @@
+// حركة الحي والمؤقتات ونهاية اليوم والإعلان. v2Tick وv2EndDay دالتان مختلطتان داخليًا فنُقلتا كاملتين حفاظًا على ترتيب المنطق والعشوائية.
+// Phase 1: نُقل من الملف الأصلي من غير تغيير منطق أو أرقام؛ الحالة المشتركة عبر mmRuntime.
+export function install_townTick(mmRuntime) {
+  mmRuntime.v2Tick = v2Tick;
+  mmRuntime.v2EndDay = v2EndDay;
+  mmRuntime.v2Announce = v2Announce;
+
+function v2Tick(dt) {
+    const { ensureV2, v2FreshOf, v2MakeOnline, v2AddDirt, v2Review, toast, v2ReturnOnline } = mmRuntime;
+    const v = ensureV2(mmRuntime.g);
+    // الشارع بيتحرك حتى في القوائم، وبعدد ثابت صغير
+    if (!mmRuntime.v2Cars.length) {
+      mmRuntime.v2Cars = [0, 1, 2, 3].map((i) => ({ x: [-13,-3,7,17][i], z: i % 2 ? mmRuntime.Z0 - 7.0 : mmRuntime.Z0 - 4.15, dir: i % 2 ? -1 : 1, sp: 5.2 + i * 0.8, col: ['#d1495b', '#2a9d8f', '#e9a23b', '#4f6bed'][i] }));
+      mmRuntime.v2Walkers = [0, 1, 2, 3, 4, 5].map((i) => ({ x: [-11,-5.5,3.8,9.5,-2,14][i], z: i % 3 === 2 ? mmRuntime.Z0 - 9.35 : mmRuntime.Z0 - 1.65 - (i % 2) * 0.55, dir: i % 2 ? -1 : 1, sp: 1.05 + (i % 3) * 0.18, ph: i * 1.7, seed: 20 + i }));
+    }
+    mmRuntime.v2Cars.forEach((c) => { c.x += c.dir * c.sp * dt * (v.weather === 'rain' ? 0.72 : 1); if (c.x > 30) c.x = -30; if (c.x < -30) c.x = 30; });
+    mmRuntime.v2Walkers.forEach((p) => { p.x += p.dir * p.sp * dt; p.ph += dt * 6; if (p.x > 19) p.dir = -1; if (p.x < -19) p.dir = 1; });
+    if (mmRuntime.g.phase !== 'playing' || mmRuntime.g.tut) return;
+    mmRuntime.unlocked().forEach((it) => {
+      const now = mmRuntime.g.shelves[it.id].stock, prev = v.prevStock[it.id] == null ? now : v.prevStock[it.id];
+      if (now > prev && now > 0) v.freshness[it.id] = mmRuntime.clamp((v2FreshOf(it.id) * prev + 100 * (now - prev)) / now, 0, 100);
+      if (now <= 0) v.freshness[it.id] = 100;
+      v.prevStock[it.id] = now;
+    });
+    if (!mmRuntime.g.closing) {
+      v.onlineT -= dt;
+      if (v.onlineT <= 0) { v2MakeOnline(false); v.onlineT = (v.weather === 'rain' ? 58 : 82) + Math.random() * 35; }
+      if (mmRuntime.g.shopOpen) { v.dirtT -= dt; if (v.dirtT <= 0) { if (mmRuntime.g.served > 0 || mmRuntime.actors.length) v2AddDirt(false); v.dirtT = 58 + Math.random() * 38; } }   // المؤقّت نفسه واقف في القفل
+    }
+    v.dirt.forEach((d) => { d.age += dt; });
+    if (mmRuntime.g.shopOpen && v.dirt.length >= 3) { v.dirtBadT = (v.dirtBadT || 0) + dt; if (v.dirtBadT >= 45) { v.dirtBadT = 0; v2Review(-0.05, 'المحل محتاج نضافة'); toast('⭐ السمعة نزلت بسبب إهمال النضافة', 2600); } } else v.dirtBadT = 0;
+    for (let i = v.online.length - 1; i >= 0; i--) {
+      const o = v.online[i]; o.left -= dt;
+      if (o.left <= 0) {
+        if (o.st !== 'pending') { v2ReturnOnline(o); v.stats.onlineLost++; v2Review(-0.09, 'طلب أونلاين اتأخر واتلغى'); toast('🛵 الطلب اتلغى عشان الوقت خلص · البضاعة رجعت', 3200); }
+        v.online.splice(i, 1);
+      }
+    }
+  }
+
+function v2EndDay() {
+    const { ensureV2, v2ReturnOnline, v2Review, v2FreshOf } = mmRuntime;
+    const v = ensureV2(mmRuntime.g);
+    v.online.forEach((o) => { if (o.st !== 'pending') { v2ReturnOnline(o); v.stats.onlineLost++; } });
+    v.online = [];
+    if (v.dirt.length >= 2) v2Review(-0.04 * Math.min(3, v.dirt.length - 1), 'المحل قفل ومش نضيف');
+    else if (!v.dirt.length && mmRuntime.g.served >= 5) v2Review(0.025, 'محل نضيف ومرتب');
+    let lost = 0, val = 0;
+    mmRuntime.unlocked().forEach((it) => {
+      const sh = mmRuntime.g.shelves[it.id]; if (sh.stock <= 0) { v.freshness[it.id] = 100; return; }
+      const drop = it.cat === 'meat' ? 34 : it.cat === 'drink' ? 18 : ['bread', 'apple'].includes(it.id) ? 30 : 7;
+      v.freshness[it.id] = v2FreshOf(it.id) - drop;
+      if (v.freshness[it.id] <= 0) {
+        const n = Math.ceil(sh.stock / 2); sh.stock -= n; lost += n; val += n * it.cost; v.stats.expired += n;
+        v.freshness[it.id] = sh.stock ? 55 : 100;
+      }
+      v.prevStock[it.id] = sh.stock;
+    });
+    if (lost) { mmRuntime.g.loss += val; mmRuntime.g.spoiled += lost; mmRuntime.g.evLog.push('📅 صلاحية: رميت ' + lost + ' قطعة قديمة (-' + val + ' ج)'); v2Review(-0.05, 'فيه بضاعة قديمة اتشالت'); }
+  }
+
+function v2Announce() {
+    const { ensureV2, banner } = mmRuntime;
+    const v = ensureV2(mmRuntime.g), w = mmRuntime.V2_WEATHER[v.weather], s = mmRuntime.V2_SEASONS[v.season];
+    const rival = v.rival ? ' · المنافس عامل خصم ' + Math.round(v.rival.off * 100) + '% على ' + mmRuntime.CATN[v.rival.cat] : '';
+    banner(w.ico + ' ' + w.name + (v.season !== 'normal' ? ' · ' + s.ico + ' ' + s.name : ''), w.note + rival, v.weather === 'rain' || v.rival ? 'bad' : 'good');
+  }
+
+  return {
+    init() {
+    },
+  };
+}

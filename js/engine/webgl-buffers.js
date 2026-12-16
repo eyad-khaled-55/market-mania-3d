@@ -16,12 +16,13 @@ function pushIdx(kind, a, n) {
 
   return {
     init() {
+    const { rgbOf } = mmRuntime;
 glRuntime.UP = [0, 1, 0];
 // wp: world polygon, col: [r,g,b] 0-255, opt: face options
   glRuntime.R.pushF = function (wp, nrm, col, L, opt, base, flat, depth) {
     const n = wp.length;
     growV(n);
-    const c = mmRuntime.rgbOf(col);
+    const c = rgbOf(col);
     const nn = nrm || glRuntime.UP;
     let a = opt.alpha === undefined ? 1 : opt.alpha;
     let em = opt.emis || 0;

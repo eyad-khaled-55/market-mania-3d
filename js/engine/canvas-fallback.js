@@ -14,29 +14,32 @@ export function install_canvas(mmRuntime) {
   mmRuntime.drawTillFx = drawTillFx;
 
 function glRing(x, z, r, color, w) {
+    const { pushFace } = mmRuntime;
     const m = /rgba\((\d+),(\d+),(\d+),([\d.]+)\)/.exec(color); if (!m) return;
     const col = [+m[1], +m[2], +m[3]], al = +m[4], hw = 0.022 * (w || 3);
     const NS2 = 28;
     for (let i = 0; i < NS2; i++) {
       const a0 = i / NS2 * Math.PI * 2, a1 = (i + 1) / NS2 * Math.PI * 2;
       const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
-      mmRuntime.pushFace([[x + c0 * (r - hw), 0.02, z + s0 * (r - hw)], [x + c0 * (r + hw), 0.02, z + s0 * (r + hw)], [x + c1 * (r + hw), 0.02, z + s1 * (r + hw)], [x + c1 * (r - hw), 0.02, z + s1 * (r - hw)]], [0, 1, 0], col, [1, 1, 1], { alpha: al, unlit: true, noedge: true });
+      pushFace([[x + c0 * (r - hw), 0.02, z + s0 * (r - hw)], [x + c0 * (r + hw), 0.02, z + s0 * (r + hw)], [x + c1 * (r + hw), 0.02, z + s1 * (r + hw)], [x + c1 * (r - hw), 0.02, z + s1 * (r - hw)]], [0, 1, 0], col, [1, 1, 1], { alpha: al, unlit: true, noedge: true });
     }
   }
 
 function pushRing(x, z, r, color, w) {
+    const { projPt } = mmRuntime;
     if (!mmRuntime.ENV.ov && mmRuntime.zoneOf(x, z) !== mmRuntime.ENV.cz) return;
     if (mmRuntime.GLR.on) { glRing(x, z, r, color, w); return; }
     const pts = [];
     for (let i = 0; i <= 26; i++) {
       const t = i / 26 * Math.PI * 2;
-      const q = mmRuntime.projPt([x + Math.cos(t) * r, 0.02, z + Math.sin(t) * r]);
+      const q = projPt([x + Math.cos(t) * r, 0.02, z + Math.sin(t) * r]);
       if (q.d < mmRuntime.NEAR + 0.05) pts.push(NaN, NaN); else pts.push(q.x, q.y);
     }
     mmRuntime.bgStrokes.push({ pts: pts, color: color, w: w || 3 });
   }
 
 function drawFaces(list, from, to) {
+    const { faceRGB } = mmRuntime;
     for (let i = from; i < to; i++) {
       const f = list[i];
       if (f.screen) { drawCanvasPlane(f.screen); continue; }
@@ -49,15 +52,15 @@ function drawFaces(list, from, to) {
       if (f.a !== 1) mmRuntime.ctx.globalAlpha = f.a;
       if (f.g) {
         const gd = mmRuntime.ctx.createLinearGradient(0, f.y0, 0, f.y1);
-        gd.addColorStop(0, mmRuntime.faceRGB(f, 1));
-        gd.addColorStop(1, mmRuntime.faceRGB(f, f.g));
+        gd.addColorStop(0, faceRGB(f, 1));
+        gd.addColorStop(1, faceRGB(f, f.g));
         mmRuntime.ctx.fillStyle = gd;
-      } else mmRuntime.ctx.fillStyle = mmRuntime.faceRGB(f, 1);
+      } else mmRuntime.ctx.fillStyle = faceRGB(f, 1);
       mmRuntime.ctx.fill();
-      if (f.up && f.a === 1) { mmRuntime.ctx.strokeStyle = mmRuntime.faceRGB(f, 1.22); mmRuntime.ctx.lineWidth = 1.1; mmRuntime.ctx.lineJoin = 'round'; mmRuntime.ctx.stroke(); }
+      if (f.up && f.a === 1) { mmRuntime.ctx.strokeStyle = faceRGB(f, 1.22); mmRuntime.ctx.lineWidth = 1.1; mmRuntime.ctx.lineJoin = 'round'; mmRuntime.ctx.stroke(); }
       else if (f.a === 1 && f.ed && f.w > 2.5 && f.h > 2.5) {
         // حد خفيف غامق: بيقفل الفواصل بين الأوجه ويدّي حدود نضيفة
-        mmRuntime.ctx.strokeStyle = mmRuntime.faceRGB(f, 0.74); mmRuntime.ctx.lineWidth = 0.8; mmRuntime.ctx.lineJoin = 'round';
+        mmRuntime.ctx.strokeStyle = faceRGB(f, 0.74); mmRuntime.ctx.lineWidth = 0.8; mmRuntime.ctx.lineJoin = 'round';
         mmRuntime.ctx.stroke();
       }
       if (f.a !== 1) mmRuntime.ctx.globalAlpha = 1;
@@ -67,6 +70,7 @@ function drawFaces(list, from, to) {
 function drawTexts() { for (const t of mmRuntime.texts) drawOneText(t); }
 
 function drawOneText(t) {
+    const { drawIcon } = mmRuntime;
     if (t.pts) {
       const q = t.pts, lw = t.localW || 100, lh = t.localH || 100;
       mmRuntime.ctx.save();
@@ -75,7 +79,7 @@ function drawOneText(t) {
       const cc = (q[2].x - q[0].x) / lh, dd = (q[2].y - q[0].y) / lh;
       mmRuntime.ctx.setTransform(a * mmRuntime.dpr, b * mmRuntime.dpr, cc * mmRuntime.dpr, dd * mmRuntime.dpr, q[0].x * mmRuntime.dpr, q[0].y * mmRuntime.dpr);
       mmRuntime.ctx.globalAlpha = t.alpha;
-      if (t.kind === 'icon') mmRuntime.drawIcon(mmRuntime.ctx, t.text, lw / 2, lh / 2, 52);
+      if (t.kind === 'icon') drawIcon(mmRuntime.ctx, t.text, lw / 2, lh / 2, 52);
       else {
         mmRuntime.ctx.font = (t.bold ? '700 ' : '') + '100px ' + mmRuntime.EMOJI_FONT;
         mmRuntime.ctx.textAlign = 'center'; mmRuntime.ctx.textBaseline = 'middle'; mmRuntime.ctx.lineWidth = 14; mmRuntime.ctx.lineJoin = 'round';
@@ -99,7 +103,7 @@ function drawOneText(t) {
         mmRuntime.ctx.fill(); mmRuntime.ctx.stroke();
         mmRuntime.ctx.beginPath(); mmRuntime.ctx.moveTo(t.x - 5, y + h - 1); mmRuntime.ctx.lineTo(t.x, y + h + 6); mmRuntime.ctx.lineTo(t.x + 5, y + h - 1); mmRuntime.ctx.fill();
         const iy = y + h * 0.42;
-        mmRuntime.drawIcon(mmRuntime.ctx, t.item, t.x - (wide ? size * 0.30 : 0), iy, size * 0.30);
+        drawIcon(mmRuntime.ctx, t.item, t.x - (wide ? size * 0.30 : 0), iy, size * 0.30);
         if (wide) {
           mmRuntime.ctx.fillStyle = '#2b2118';
           mmRuntime.ctx.font = '700 ' + Math.round(size * 0.52) + 'px ' + mmRuntime.EMOJI_FONT;
@@ -112,7 +116,7 @@ function drawOneText(t) {
         mmRuntime.ctx.fillRect(bx, by, bw * mmRuntime.clamp(t.pat, 0, 100) / 100, 4);
       } else if (t.kind === 'icon') {
         mmRuntime.ctx.globalAlpha = t.alpha;
-        mmRuntime.drawIcon(mmRuntime.ctx, t.text, t.x, t.y, Math.max(3.5, t.size * 0.52));
+        drawIcon(mmRuntime.ctx, t.text, t.x, t.y, Math.max(3.5, t.size * 0.52));
         mmRuntime.ctx.globalAlpha = 1;
       } else {
         mmRuntime.ctx.globalAlpha = t.alpha;
@@ -141,8 +145,9 @@ function drawOneText(t) {
   }
 
 function screenCanvas(kind) {
+    const { posButtons } = mmRuntime;
     const T = mmRuntime.g.till;
-    const sig = kind === 'pc' ? 'pc|' + mmRuntime.v2ShopName(mmRuntime.g) : JSON.stringify(['reg', T.state, T.cust ? T.cust.qid : 0, T.lines, T.total, T.scanI, (T.units || []).length, T.want, T.method, T.tender, T.change, T.given, T.err > 0 ? 1 : 0, T.lastTotal, T.led, mmRuntime.g.pos && mmRuntime.g.pos.accept, mmRuntime.posButtons(mmRuntime.g).map((b) => b.id + b.label + !!b.disabled), mmRuntime.g.maint && mmRuntime.g.maint.belt]);
+    const sig = kind === 'pc' ? 'pc|' + mmRuntime.v2ShopName(mmRuntime.g) : JSON.stringify(['reg', T.state, T.cust ? T.cust.qid : 0, T.lines, T.total, T.scanI, (T.units || []).length, T.want, T.method, T.tender, T.change, T.given, T.err > 0 ? 1 : 0, T.lastTotal, T.led, mmRuntime.g.pos && mmRuntime.g.pos.accept, posButtons(mmRuntime.g).map((b) => b.id + b.label + !!b.disabled), mmRuntime.g.maint && mmRuntime.g.maint.belt]);
     let cv = mmRuntime.screenCanvases[kind];
     if (cv && cv._sig === sig) return cv;
     if (!cv) { cv = document.createElement('canvas'); cv.width = mmRuntime.TSW * 2; cv.height = mmRuntime.TSH * 2; mmRuntime.screenCanvases[kind] = cv; }
@@ -187,7 +192,7 @@ function screenCanvas(kind) {
         else if (T.state === 'done') { st = '✓ تم · شكرًا'; col = '#8be28b'; }
         c.fillStyle = T.err > 0 ? '#ff9a86' : col; c.font = '800 15px ' + mmRuntime.EMOJI_FONT; c.fillText(T.err > 0 ? '⚠ ' + st : st, mmRuntime.TSW / 2, chg ? 70 : 104, mmRuntime.TSW - 12);
         if (T.state === 'scan') { const n = Math.max(1, (T.units || []).length); c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(20, 132, mmRuntime.TSW - 40, 12); c.fillStyle = '#35d07f'; c.fillRect(20, 132, (mmRuntime.TSW - 40) * T.scanI / n, 12); }
-        for (const b of mmRuntime.posButtons(mmRuntime.g)) {
+        for (const b of posButtons(mmRuntime.g)) {
           c.fillStyle = b.disabled ? '#33413c' : b.want ? '#b9821e' : '#175c48';
           c.strokeStyle = b.want ? '#ffd166' : '#3f9d7c'; c.lineWidth = 2;
           c.beginPath(); if (c.roundRect) c.roundRect(b.x, b.y, b.w, b.h, 7); else c.rect(b.x, b.y, b.w, b.h); c.fill(); c.stroke();
@@ -227,9 +232,10 @@ function drawCanvasPlane(sc) {
   }
 
 function drawWorldScreen(q4, kind) {
+    const { projPt } = mmRuntime;
     if (!mmRuntime.zoneVisible(0)) return;
     if (kind === 'reg' ? mmRuntime.cam.p[2] >= q4[0][2] : mmRuntime.cam.p[2] <= q4[0][2]) return;
-    const q = q4.map(mmRuntime.projPt);
+    const q = q4.map(projPt);
     if (q.some((pt) => pt.d <= mmRuntime.NEAR)) return;
     if (q.every((pt) => pt.x < 0) || q.every((pt) => pt.x > mmRuntime.W) || q.every((pt) => pt.y < 0) || q.every((pt) => pt.y > mmRuntime.H)) return;
     const pts = [q[0], q[1], q[3], q[2]];   // شمال-فوق، يمين-فوق، شمال-تحت، يمين-تحت
@@ -239,27 +245,29 @@ function drawWorldScreen(q4, kind) {
   }
 
 function drawTillScreen() {
-    drawWorldScreen(mmRuntime.pcQuad(), 'pc');
-    drawWorldScreen(mmRuntime.regQuad(), 'reg');
+    const { pcQuad, regQuad } = mmRuntime;
+    drawWorldScreen(pcQuad(), 'pc');
+    drawWorldScreen(regQuad(), 'reg');
   }
 
 function drawTillFx() {
+    const { boxR } = mmRuntime;
     const T = mmRuntime.g.till, c = T.cust;
     if (!c || (T.state !== 'paying' && T.state !== 'change')) return;
     const rx = mmRuntime.REG_X + 0.62, rz = mmRuntime.TILL_Z - mmRuntime.TILL_D / 2 + 0.3;
     const t = Math.min(1, T.t / 0.55);
     if (T.state === 'change') {
-      mmRuntime.boxR(mmRuntime.REG_X - 0.55, 1.012, mmRuntime.TILL_Z - 0.2, 0.22, 0.01, 0.1, 0.2, 0, 0, '#9ad5a0');
-      mmRuntime.boxR(mmRuntime.REG_X - 0.52, 1.024, mmRuntime.TILL_Z - 0.18, 0.22, 0.01, 0.1, -0.1, 0, 0, '#c9a227');
+      boxR(mmRuntime.REG_X - 0.55, 1.012, mmRuntime.TILL_Z - 0.2, 0.22, 0.01, 0.1, 0.2, 0, 0, '#9ad5a0');
+      boxR(mmRuntime.REG_X - 0.52, 1.024, mmRuntime.TILL_Z - 0.18, 0.22, 0.01, 0.1, -0.1, 0, 0, '#c9a227');
       return;
     }
     if (T.method === 'card') {
-      mmRuntime.boxR(rx, 1.4 - t * 0.2, rz - 0.1, 0.17, 0.02, 0.11, 0.1, 0, 0, '#f2c14e');
+      boxR(rx, 1.4 - t * 0.2, rz - 0.1, 0.17, 0.02, 0.11, 0.1, 0, 0, '#f2c14e');
     } else if (T.method === 'wallet') {
-      mmRuntime.boxR(rx, 1.42 - t * 0.18, rz - 0.1, 0.13, 0.03, 0.21, 0.15, 0, 0, '#1f2933');
-      mmRuntime.boxR(rx, 1.435 - t * 0.18, rz - 0.1, 0.1, 0.01, 0.15, 0.15, 0, 0, '#7ee0c0');
+      boxR(rx, 1.42 - t * 0.18, rz - 0.1, 0.13, 0.03, 0.21, 0.15, 0, 0, '#1f2933');
+      boxR(rx, 1.435 - t * 0.18, rz - 0.1, 0.1, 0.01, 0.15, 0.15, 0, 0, '#7ee0c0');
     } else {
-      mmRuntime.boxR(mmRuntime.REG_X - 0.55, 1.012, mmRuntime.TILL_Z - 0.2, 0.22, 0.01, 0.1, 0.2, 0, 0, '#9ad5a0');
+      boxR(mmRuntime.REG_X - 0.55, 1.012, mmRuntime.TILL_Z - 0.2, 0.22, 0.01, 0.1, 0.2, 0, 0, '#9ad5a0');
     }
   }
 

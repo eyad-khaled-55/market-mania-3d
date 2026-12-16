@@ -10,11 +10,12 @@ export function install_checkoutInput(mmRuntime) {
   mmRuntime.tillProjected = tillProjected;
 
 function enterTill() {
+    const { releasePointerLock, closeShop, toast } = mmRuntime;
     if (mmRuntime.g.phase !== 'playing' || mmRuntime.paused) return false;
-    mmRuntime.releasePointerLock();   // الكاشير الفيزيائي محتاج مؤشر للنقر على السير والشاشة
-    mmRuntime.closeShop(); mmRuntime.tillMode = true; mmRuntime.stick = null; mmRuntime.lookP = null; mmRuntime.pend.x = 0; mmRuntime.pend.y = 0;
+    releasePointerLock();   // الكاشير الفيزيائي محتاج مؤشر للنقر على السير والشاشة
+    closeShop(); mmRuntime.tillMode = true; mmRuntime.stick = null; mmRuntime.lookP = null; mmRuntime.pend.x = 0; mmRuntime.pend.y = 0;
     mmRuntime.player.x = mmRuntime.TILL_SPOT[0]; mmRuntime.player.z = mmRuntime.TILL_SPOT[1]; mmRuntime.player.yaw = 0; mmRuntime.look.pitch = 0; mmRuntime.playerAtTill = true;
-    mmRuntime.toast('🧾 دوس كل منتج على السير، وبعدين أزرار شاشة الكاشير نفسها · Esc أو ✕ للخروج', 3200);
+    toast('🧾 دوس كل منتج على السير، وبعدين أزرار شاشة الكاشير نفسها · Esc أو ✕ للخروج', 3200);
     return true;
   }
 
@@ -36,20 +37,21 @@ function rayBox(ray, c, h) {
   }
 
 function tillHit(x, y) {
-    mmRuntime.viewPose(); mmRuntime.fitCam();
+    const { viewPose, fitCam, tillUnitLayout, projPt, regQuad, posButtons } = mmRuntime;
+    viewPose(); fitCam();
     const ray = rayAt(x, y), T = mmRuntime.g.till, hits = [];
-    if (T.cust && T.state === 'scan') for (const q of mmRuntime.tillUnitLayout(mmRuntime.g)) {
+    if (T.cust && T.state === 'scan') for (const q of tillUnitLayout(mmRuntime.g)) {
       const t = rayBox(ray, [q.x, q.y, q.z], [q.cw / 2, q.h / 2 + 0.07, q.cd / 2]);   // الممسوحة تحجب اللي وراها
-      if (t != null) { const c = mmRuntime.projPt([q.x, q.y, q.z]); hits.push({ type: 'unit', i: q.i, id: q.unit.id, scanned: !!q.unit.scanned, t: t, score: Math.hypot(x - c.x, y - c.y) }); }
+      if (t != null) { const c = projPt([q.x, q.y, q.z]); hits.push({ type: 'unit', i: q.i, id: q.unit.id, scanned: !!q.unit.scanned, t: t, score: Math.hypot(x - c.x, y - c.y) }); }
     }
-    const q4 = mmRuntime.regQuad(), zs = q4[0][2];
+    const q4 = regQuad(), zs = q4[0][2];
     if (Math.abs(ray.d[2]) > 1e-9) {
       const t = (zs - ray.o[2]) / ray.d[2];
       if (t > 0) {
         const px = ray.o[0] + ray.d[0] * t, py = ray.o[1] + ray.d[1] * t;
         const lx = (q4[0][0] - px) / (q4[0][0] - q4[1][0]) * mmRuntime.TSW, ly = (q4[0][1] - py) / (q4[0][1] - q4[2][1]) * mmRuntime.TSH;
         if (lx >= 0 && lx <= mmRuntime.TSW && ly >= 0 && ly <= mmRuntime.TSH) {
-          const b = mmRuntime.posButtons(mmRuntime.g).find((r) => !r.disabled && lx >= r.x && lx <= r.x + r.w && ly >= r.y && ly <= r.y + r.h);
+          const b = posButtons(mmRuntime.g).find((r) => !r.disabled && lx >= r.x && lx <= r.x + r.w && ly >= r.y && ly <= r.y + r.h);
           hits.push(b ? { type: 'button', id: b.id, t: t, lx: lx, ly: ly } : { type: 'screen', t: t, lx: lx, ly: ly });
         }
       }
@@ -62,26 +64,28 @@ function tillHit(x, y) {
   }
 
 function tillClick(x, y) {
+    const { scanUnit, payWith, changeAct } = mmRuntime;
     const h = tillHit(x, y); mmRuntime.lastTillHit = h ? Object.assign({ x: x, y: y }, h) : { type: 'miss', x: x, y: y };
     if (!h || h.type === 'screen' || h.scanned) return mmRuntime.lastTillHit;
     mmRuntime.tapX = x; mmRuntime.tapY = y; mmRuntime.handTap = 0.45;
-    if (h.type === 'unit') mmRuntime.scanUnit(h.i);
-    else if (h.id.startsWith('pay:')) mmRuntime.payWith(h.id.slice(4));
-    else if (h.id.startsWith('chg:')) mmRuntime.changeAct(h.id.slice(4));
+    if (h.type === 'unit') scanUnit(h.i);
+    else if (h.id.startsWith('pay:')) payWith(h.id.slice(4));
+    else if (h.id.startsWith('chg:')) changeAct(h.id.slice(4));
     return mmRuntime.lastTillHit;
   }
 
 function tillProjected() {
-    mmRuntime.viewPose(); mmRuntime.fitCam();
-    const q4 = mmRuntime.regQuad();
+    const { viewPose, fitCam, regQuad, tillUnitLayout, projPt, posButtons } = mmRuntime;
+    viewPose(); fitCam();
+    const q4 = regQuad();
     return {
-      units: mmRuntime.tillUnitLayout(mmRuntime.g).map((q) => { const c = mmRuntime.projPt([q.x, q.y, q.z]); return { i: q.i, id: q.unit.id, scanned: !!q.unit.scanned, x: c.x, y: c.y, d: c.d, world: [q.x, q.y, q.z] }; }),
-      buttons: mmRuntime.posButtons(mmRuntime.g).map((r) => {
+      units: tillUnitLayout(mmRuntime.g).map((q) => { const c = projPt([q.x, q.y, q.z]); return { i: q.i, id: q.unit.id, scanned: !!q.unit.scanned, x: c.x, y: c.y, d: c.d, world: [q.x, q.y, q.z] }; }),
+      buttons: posButtons(mmRuntime.g).map((r) => {
         const lx = r.x + r.w / 2, ly = r.y + r.h / 2;
         const w = [q4[0][0] - lx / mmRuntime.TSW * (q4[0][0] - q4[1][0]), q4[0][1] - ly / mmRuntime.TSH * (q4[0][1] - q4[2][1]), q4[0][2]];
-        const c = mmRuntime.projPt(w); return Object.assign({}, r, { cx: c.x, cy: c.y, d: c.d, world: w });
+        const c = projPt(w); return Object.assign({}, r, { cx: c.x, cy: c.y, d: c.d, world: w });
       }),
-      screen: q4.map((q) => mmRuntime.projPt(q)), cam: { p: mmRuntime.cam.p.slice(), focal: mmRuntime.cam.focal, px: mmRuntime.cam.px, py: mmRuntime.cam.py },
+      screen: q4.map((q) => projPt(q)), cam: { p: mmRuntime.cam.p.slice(), focal: mmRuntime.cam.focal, px: mmRuntime.cam.px, py: mmRuntime.cam.py },
     };
   }
 

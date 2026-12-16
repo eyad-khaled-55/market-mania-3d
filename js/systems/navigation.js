@@ -42,21 +42,24 @@ function bayBlock(x, z) {
     return false;
   }
 
-function syncRoom() { mmRuntime.LX0 = mmRuntime.X0; mmRuntime.CURG = mmRuntime.g; mmRuntime.FRIDGE.x = mmRuntime.LX0 + 0.25; mmRuntime.FRIDGE.fix[0] = mmRuntime.LX0 + 1.0; mmRuntime.syncBays(mmRuntime.g); }
+function syncRoom() {
+    const { syncBays } = mmRuntime; mmRuntime.LX0 = mmRuntime.X0; mmRuntime.CURG = mmRuntime.g; mmRuntime.FRIDGE.x = mmRuntime.LX0 + 0.25; mmRuntime.FRIDGE.fix[0] = mmRuntime.LX0 + 1.0; syncBays(mmRuntime.g); }
 
 function outWalk(x, z) {
-    const SR = mmRuntime.storRect(mmRuntime.g), R0 = SR.x0;
+    const { storRect, slotItem, pileP } = mmRuntime;
+    const SR = storRect(mmRuntime.g), R0 = SR.x0;
     if (x <= R0 - 0.55 && x >= R0 - 2.9 && z >= mmRuntime.Z0 - 8.25 && z <= mmRuntime.Z1) return true;
     if (z >= mmRuntime.FD0 + 0.32 && z <= mmRuntime.FD1 - 0.32 && x >= mmRuntime.LX0 - 0.7 && x < mmRuntime.LX0 + 0.55) return mmRuntime.DS.shop.o > 0.55 || x < mmRuntime.LX0 - 0.22 || x > mmRuntime.LX0 + 0.22;
     if (x >= R0 + 0.5 && x <= mmRuntime.LX0 - 0.35 && z >= SR.z0 + 0.5 && z <= SR.z1 - 0.5) {
-      for (let i = 0; i < mmRuntime.NS; i++) { if (!mmRuntime.slotItem(mmRuntime.g, i)) continue; const q = mmRuntime.pileP(mmRuntime.g, i); if (Math.abs(x - q[0]) < 0.42 && Math.abs(z - q[1]) < 0.48) return false; }
+      for (let i = 0; i < mmRuntime.NS; i++) { if (!slotItem(mmRuntime.g, i)) continue; const q = pileP(mmRuntime.g, i); if (Math.abs(x - q[0]) < 0.42 && Math.abs(z - q[1]) < 0.48) return false; }
       return true;
     }
     return false;
   }
 
 function walkable(x, z) {
-    const _SR = mmRuntime.storRect(mmRuntime.g), _R = mmRuntime.stageRect(mmRuntime.g);
+    const { storRect, stageRect } = mmRuntime;
+    const _SR = storRect(mmRuntime.g), _R = stageRect(mmRuntime.g);
     if (x <= _SR.x0 - 0.55 && x >= _SR.x0 - 2.9 && z >= mmRuntime.Z0 - 8.25 && z <= mmRuntime.Z1) return true;
     if (z < mmRuntime.Z0 + 0.6) {
       if (z <= mmRuntime.Z0 - 0.45) return x >= _SR.x0 - 2.9 && x <= mmRuntime.X1 - 0.45 && z >= mmRuntime.Z0 - 8.25;
@@ -86,6 +89,7 @@ function nearest(list, xf, px, range) {
 function addFloat(x, y, z, text, color) { mmRuntime.floats.push({ x: x, y: y, z: z, text: text, t: 0, color: color || '#ffd166' }); }
 
 function navBuild() {
+    const { stageRect } = mmRuntime;
     const c = mmRuntime.NAV.c;
     mmRuntime.NAV.nx = Math.floor((mmRuntime.X1 - 0.7 - mmRuntime.NAV.x0) / c) + 1; mmRuntime.NAV.nz = Math.floor((mmRuntime.Z1 - 0.7 - mmRuntime.NAV.z0) / c) + 1;
     const blk = new Uint8Array(mmRuntime.NAV.nx * mmRuntime.NAV.nz);
@@ -99,7 +103,7 @@ function navBuild() {
       const cx = mmRuntime.bayX(b), cz = mmRuntime.bayZ(b);
       for (let j = 0; j < mmRuntime.NAV.nz; j++) for (let i = 0; i < mmRuntime.NAV.nx; i++) { const x = mmRuntime.NAV.x0 + i * c, z = mmRuntime.NAV.z0 + j * c; if (Math.abs(x - cx) < 1.4 && Math.abs(z - cz) < 1.4 && inRect(x, z, cx, cz, mmRuntime.BAY_HW + 0.16, mmRuntime.BAY_HD + 0.16, mmRuntime.bayA(b))) blk[j * mmRuntime.NAV.nx + i] = 1; }
     }
-    { const R = mmRuntime.stageRect(mmRuntime.g); for (let j = 0; j < mmRuntime.NAV.nz; j++) for (let i = 0; i < mmRuntime.NAV.nx; i++) if (mmRuntime.NAV.x0 + i * c > R.x1 - 0.35 || mmRuntime.NAV.z0 + j * c > R.z1 - 0.35) blk[j * mmRuntime.NAV.nx + i] = 1; }
+    { const R = stageRect(mmRuntime.g); for (let j = 0; j < mmRuntime.NAV.nz; j++) for (let i = 0; i < mmRuntime.NAV.nx; i++) if (mmRuntime.NAV.x0 + i * c > R.x1 - 0.35 || mmRuntime.NAV.z0 + j * c > R.z1 - 0.35) blk[j * mmRuntime.NAV.nx + i] = 1; }
     mark(mmRuntime.TILL_X, mmRuntime.TILL_Z, mmRuntime.TILL_W / 2, mmRuntime.TILL_D / 2); mark(mmRuntime.MGMT_X, mmRuntime.MGMT_Z, mmRuntime.MGMT_W / 2, mmRuntime.MGMT_D / 2);
     mark(mmRuntime.DOCK.x, mmRuntime.DOCK.z, mmRuntime.DOCK.hw, mmRuntime.DOCK.hd); if (mmRuntime.lvl(mmRuntime.g, 'till2')) mark(mmRuntime.TILL2_X, mmRuntime.TILL2_Z, mmRuntime.TILL_W / 2, mmRuntime.TILL_D / 2); if (mmRuntime.lvl(mmRuntime.g, 'carts')) mark(mmRuntime.CARTS_SPOT[0], mmRuntime.CARTS_SPOT[1], 0.42, 1.45);
     mark(mmRuntime.FRIDGE.fix[0], mmRuntime.FRIDGE.fix[1], 0.9, 0.55);
@@ -119,7 +123,8 @@ function navNearest(i, j) {
   }
 
 function navPath(sx, sz, tx, tz) {
-    if (tz >= mmRuntime.Z0) { const R = mmRuntime.stageRect(mmRuntime.g); tx = mmRuntime.clamp(tx, mmRuntime.X0 + 0.7, R.x1 - 0.55); tz = mmRuntime.clamp(tz, mmRuntime.Z0 + 0.7, R.z1 - 0.55); }   // مفيش مسار احتياطي يعدّي فاصل
+    const { stageRect } = mmRuntime;
+    if (tz >= mmRuntime.Z0) { const R = stageRect(mmRuntime.g); tx = mmRuntime.clamp(tx, mmRuntime.X0 + 0.7, R.x1 - 0.55); tz = mmRuntime.clamp(tz, mmRuntime.Z0 + 0.7, R.z1 - 0.55); }   // مفيش مسار احتياطي يعدّي فاصل
     const sg = mmRuntime.navSig();
     if (!mmRuntime.NAV.ready || mmRuntime.NAV.sig !== sg) { navBuild(); mmRuntime.NAV.sig = sg; }
     const a0 = navNearest(mmRuntime.navI(sx), mmRuntime.navJ(sz)), b0 = navNearest(mmRuntime.navI(tx), mmRuntime.navJ(tz));

@@ -78,9 +78,10 @@ function drawIcon(c, id, cx, cy, r) {
 }
 
 function label3(p, text, sizeWorld, color, opt) {
+    const { tfp } = mmRuntime;
   opt = opt || {};
   const tfA = mmRuntime.TF ? mmRuntime.TF.a : 0;
-  if (mmRuntime.TF) { const _q = mmRuntime.tfp(p[0], p[2]); p = [_q[0], p[1], _q[1]]; }
+  if (mmRuntime.TF) { const _q = tfp(p[0], p[2]); p = [_q[0], p[1], _q[1]]; }
   const q = projPt(p);
   if (q.d < mmRuntime.NEAR) return;
   const kind = opt.kind || 'text', bold = opt.bold !== false;

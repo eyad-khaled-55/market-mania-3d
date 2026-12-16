@@ -28,33 +28,36 @@ function dailyInfo(key) {
 function dailyBestToday() { const v = mmRuntime.meta.daily && mmRuntime.meta.daily[dateKey()]; return v == null ? null : v; }
 
 function dailyIntro() {
+    const { setPanel, showStart } = mmRuntime;
     const I = dailyInfo(), b = dailyBestToday();
-    mmRuntime.setPanel('<h2>📅 التحدي اليومي</h2><p>' + I.key + ' · نفس الهدف لكل اللاعبين النهاردة</p>' +
+    setPanel('<h2>📅 التحدي اليومي</h2><p>' + I.key + ' · نفس الهدف لكل اللاعبين النهاردة</p>' +
       '<div class="mm-big">🎯 ' + I.target + ' ج</div><p>صافي ربح بعد المصاريف في يوم واحد</p>' +
       '<div class="mm-list"><span>📆 يوم ' + I.day + ' (زباين مميزين)</span><span>🪙 بتبدأ بـ ' + I.cash + ' ج</span><span>' + mmRuntime.EVN[I.ev] + ' في نص اليوم</span></div>' +
       '<p>' + (b != null ? '🥇 أحسن نتيجة ليك النهاردة: <b>' + b + ' ج</b>' : 'لسه ما جرّبتش النهاردة') + (mmRuntime.meta.dailyBest != null ? ' · أعلى نتيجة على الإطلاق: <b>' + mmRuntime.meta.dailyBest + ' ج</b>' : '') + '</p>' +
       '<div class="mm-row2" style="max-width:340px"><button class="mm-btn2" id="d-back">رجوع</button><button class="mm-btn" id="d-go" style="font-size:16px;padding:8px 20px">ابدأ التحدي</button></div>');
     mmRuntime.panel.classList.add('menu');
-    mmRuntime.box.querySelector('#d-back').onclick = mmRuntime.showStart; mmRuntime.box.querySelector('#d-go').onclick = startDaily;
+    mmRuntime.box.querySelector('#d-back').onclick = showStart; mmRuntime.box.querySelector('#d-go').onclick = startDaily;
   }
 
 function startDaily() {
+    const { goFullscreen, fresh, hidePanel, closeShop, toast } = mmRuntime;
     mmRuntime.runMode = 'daily';
     const I = dailyInfo();
-    mmRuntime.goFullscreen();
+    goFullscreen();
     mmRuntime.actors = []; mmRuntime.floats = []; mmRuntime.queueSeq = 0; mmRuntime.player.x = mmRuntime.MGMT_SPOT[0]; mmRuntime.player.z = mmRuntime.MGMT_SPOT[1]; mmRuntime.player.yaw = Math.PI; mmRuntime.look.pitch = 0; mmRuntime.player.carry = null;
-    mmRuntime.g = mmRuntime.fresh(I.day, I.cash, {}); mmRuntime.g.tut = null;
+    mmRuntime.g = fresh(I.day, I.cash, {}); mmRuntime.g.tut = null;
     mmRuntime.g.goal = { type: 'profit', target: I.target, reward: 0, done: false, failed: false };
     mmRuntime.g.evPlan = { type: I.ev, at: mmRuntime.CONFIG.daySeconds * 0.5, fired: false };
-    mmRuntime.hidePanel(); mmRuntime.panel.classList.remove('menu'); mmRuntime.closeShop(); mmRuntime.paused = false;
-    mmRuntime.toast('📅 التحدي: صافي ربح ' + I.target + ' ج في يوم واحد', 3600);
+    hidePanel(); mmRuntime.panel.classList.remove('menu'); closeShop(); mmRuntime.paused = false;
+    toast('📅 التحدي: صافي ربح ' + I.target + ' ج في يوم واحد', 3600);
   }
 
 function dailyFinish() {
-    mmRuntime.exitTill();
+    const { exitTill, closeShop, unlockAch, saveMeta, snd, setPanel, toMenu } = mmRuntime;
+    exitTill();
     const I = dailyInfo();
     const score = Math.round(mmRuntime.g.net);
-    mmRuntime.g.phase = 'gameOver'; mmRuntime.closeShop();
+    mmRuntime.g.phase = 'gameOver'; closeShop();
     const prev = mmRuntime.meta.daily[I.key];
     const isRec = prev == null || score > prev;
     if (isRec) mmRuntime.meta.daily[I.key] = score;
@@ -62,32 +65,34 @@ function dailyFinish() {
     if (newBest) mmRuntime.meta.dailyBest = score;
     Object.keys(mmRuntime.meta.daily).sort().slice(0, -30).forEach((k) => { delete mmRuntime.meta.daily[k]; });
     const hit = score >= I.target;
-    if (hit) mmRuntime.unlockAch('daily');
-    mmRuntime.saveMeta();
-    mmRuntime.snd(hit ? 'goal' : 'dayend');
-    mmRuntime.setPanel('<h2>📅 نتيجة التحدي</h2><p>😡 زباين زعلانين: ' + mmRuntime.g.walkouts + ' · غرامات كل ٥: ' + (mmRuntime.g.walkoutFines || 0) + ' ج داخلة في الصافي · المحل ما قفلش بدري</p>' +
+    if (hit) unlockAch('daily');
+    saveMeta();
+    snd(hit ? 'goal' : 'dayend');
+    setPanel('<h2>📅 نتيجة التحدي</h2><p>😡 زباين زعلانين: ' + mmRuntime.g.walkouts + ' · غرامات كل ٥: ' + (mmRuntime.g.walkoutFines || 0) + ' ج داخلة في الصافي · المحل ما قفلش بدري</p>' +
       '<div class="mm-big">' + score + ' ج</div><p>صافي الربح · الهدف ' + I.target + ' ج · ' + (hit ? '✅ حققت التحدي' : '❌ لسه') + '</p>' +
       '<p>🥇 أحسن نتيجة النهاردة: <b>' + mmRuntime.meta.daily[I.key] + ' ج</b>' + (isRec && prev != null ? ' · 🔥 كسرت رقمك!' : '') + ' · أعلى نتيجة على الإطلاق: <b>' + mmRuntime.meta.dailyBest + ' ج</b>' + (newBest ? ' 🏆' : '') + '</p>' +
       '<div class="mm-row2" style="max-width:340px"><button class="mm-btn2" id="d-menu">القايمة</button><button class="mm-btn" id="d-again" style="font-size:16px;padding:8px 20px">جرّب تاني</button></div>');
     mmRuntime.panel.classList.add('menu');
-    mmRuntime.box.querySelector('#d-menu').onclick = () => mmRuntime.toMenu(false); mmRuntime.box.querySelector('#d-again').onclick = startDaily;
+    mmRuntime.box.querySelector('#d-menu').onclick = () => toMenu(false); mmRuntime.box.querySelector('#d-again').onclick = startDaily;
   }
 
 function sandboxIntro() {
-    mmRuntime.setPanel('<h2>🧪 وضع التجربة</h2><div class="mm-list" style="max-width:420px"><span>♾️ فلوس مالهاش آخر</span><span>🕛 مفيش قفل ولا خسارة</span><span>💾 مش بيلمس محلك المحفوظ</span><span>🛠️ ⚙️ ← أدوات: ترقيات وموظفين وأحداث وزباين</span></div>' +
+    const { setPanel, showStart } = mmRuntime;
+    setPanel('<h2>🧪 وضع التجربة</h2><div class="mm-list" style="max-width:420px"><span>♾️ فلوس مالهاش آخر</span><span>🕛 مفيش قفل ولا خسارة</span><span>💾 مش بيلمس محلك المحفوظ</span><span>🛠️ ⚙️ ← أدوات: ترقيات وموظفين وأحداث وزباين</span></div>' +
       '<div class="mm-row2" style="max-width:340px"><button class="mm-btn2" id="sb-back">رجوع</button><button class="mm-btn" id="sb-go" style="font-size:16px;padding:8px 20px">ادخل</button></div>');
     mmRuntime.panel.classList.add('menu');
-    mmRuntime.box.querySelector('#sb-back').onclick = mmRuntime.showStart; mmRuntime.box.querySelector('#sb-go').onclick = startSandbox;
+    mmRuntime.box.querySelector('#sb-back').onclick = showStart; mmRuntime.box.querySelector('#sb-go').onclick = startSandbox;
   }
 
 function startSandbox() {
+    const { goFullscreen, fresh, hidePanel, closeShop, toast } = mmRuntime;
     mmRuntime.runMode = 'sandbox'; mmRuntime.sbAngry = 0;
-    mmRuntime.goFullscreen();
+    goFullscreen();
     mmRuntime.actors = []; mmRuntime.floats = []; mmRuntime.queueSeq = 0; mmRuntime.player.x = mmRuntime.MGMT_SPOT[0]; mmRuntime.player.z = mmRuntime.MGMT_SPOT[1]; mmRuntime.player.yaw = Math.PI; mmRuntime.look.pitch = 0; mmRuntime.player.carry = null;
-    mmRuntime.g = mmRuntime.fresh(3, 99999, {}); mmRuntime.g.tut = null; mmRuntime.g.goal = null; mmRuntime.g.evPlan = null;
+    mmRuntime.g = fresh(3, 99999, {}); mmRuntime.g.tut = null; mmRuntime.g.goal = null; mmRuntime.g.evPlan = null;
     mmRuntime.unlocked().forEach((it) => { mmRuntime.g.store[it.id] = 24; });
-    mmRuntime.hidePanel(); mmRuntime.panel.classList.remove('menu'); mmRuntime.closeShop(); mmRuntime.paused = false;
-    mmRuntime.toast('🧪 وضع التجربة · ⚙️ فيه أدوات', 3200);
+    hidePanel(); mmRuntime.panel.classList.remove('menu'); closeShop(); mmRuntime.paused = false;
+    toast('🧪 وضع التجربة · ⚙️ فيه أدوات', 3200);
   }
 
 function sbTick() {
@@ -98,9 +103,10 @@ function sbTick() {
   }
 
 function sbTools() {
+    const { setPanel, startEvent, hidePanel, newCustomer, toast, syncRoster, snd } = mmRuntime;
     const kinds = [['impatient', '😠 مستعجل'], ['kid', '🧒 طفل'], ['elder', '👴 كبير'], ['trolley', '🛒 عربية'], ['thief', '🕵️ حرامي']];
     const evs = [['hike', '📈 غلاء'], ['promo', '🎉 عروض']];
-    mmRuntime.setPanel('<h2>🧪 أدوات التجربة</h2>' +
+    setPanel('<h2>🧪 أدوات التجربة</h2>' +
       '<div class="mm-tg">' + evs.map((e) => '<button class="mm-btn2" data-ev="' + e[0] + '">' + e[1] + '</button>').join('') + '<button class="mm-btn2" data-t="noev">↩️ رجّع الأسعار</button></div>' +
       '<div class="mm-tg">' + kinds.map((k) => '<button class="mm-btn2" data-k="' + k[0] + '">' + k[1] + '</button>').join('') + '</div>' +
       '<div class="mm-tg"><button class="mm-btn2" data-t="ups">🏗️ كل الترقيات</button><button class="mm-btn2" data-t="staff">👥 وظّف الكل</button><button class="mm-btn2" data-t="fill">📦 املا الرفوف</button></div>' +
@@ -108,17 +114,17 @@ function sbTools() {
     mmRuntime.panel.classList.add('menu');
     mmRuntime.panel.querySelectorAll('button[data-ev],button[data-k],button[data-t]').forEach((b) => {
       b.onclick = () => {
-        if (b.dataset.ev) { mmRuntime.g.costMul = 1; mmRuntime.startEvent(b.dataset.ev); mmRuntime.paused = false; mmRuntime.hidePanel(); return; }
-        if (b.dataset.k) { mmRuntime.newCustomer(b.dataset.k); mmRuntime.paused = false; mmRuntime.hidePanel(); return; }
+        if (b.dataset.ev) { mmRuntime.g.costMul = 1; startEvent(b.dataset.ev); mmRuntime.paused = false; hidePanel(); return; }
+        if (b.dataset.k) { newCustomer(b.dataset.k); mmRuntime.paused = false; hidePanel(); return; }
         const t = b.dataset.t;
-        if (t === 'noev') { mmRuntime.g.costMul = 1; mmRuntime.g.ev = null; mmRuntime.toast('رجعت الأسعار', 1500); }
-        if (t === 'ups') { mmRuntime.CONFIG.upgrades.forEach((u) => { mmRuntime.g.up[u.id] = u.costs.length; }); mmRuntime.toast('كل الترقيات اتفتحت', 1800); }
-        if (t === 'staff') { mmRuntime.CONFIG.upgrades.forEach((u) => { mmRuntime.g.up[u.id] = u.costs.length; }); mmRuntime.g.roster = Object.keys(mmRuntime.CONFIG.staff).map((k) => ({ uid: mmRuntime.g.staffSeq++, role: k, level: 2 })); mmRuntime.syncRoster(); mmRuntime.toast('كل الموظفين اشتغلوا', 1800); }
-        if (t === 'fill') { mmRuntime.unlocked().forEach((it) => { mmRuntime.g.shelves[it.id].stock = mmRuntime.capOf(mmRuntime.g); mmRuntime.g.store[it.id] = Math.max(mmRuntime.g.store[it.id] || 0, 60); }); mmRuntime.toast('الرفوف اتملت والمخزن اتزوّد', 1800); }
-        mmRuntime.snd('click');
+        if (t === 'noev') { mmRuntime.g.costMul = 1; mmRuntime.g.ev = null; toast('رجعت الأسعار', 1500); }
+        if (t === 'ups') { mmRuntime.CONFIG.upgrades.forEach((u) => { mmRuntime.g.up[u.id] = u.costs.length; }); toast('كل الترقيات اتفتحت', 1800); }
+        if (t === 'staff') { mmRuntime.CONFIG.upgrades.forEach((u) => { mmRuntime.g.up[u.id] = u.costs.length; }); mmRuntime.g.roster = Object.keys(mmRuntime.CONFIG.staff).map((k) => ({ uid: mmRuntime.g.staffSeq++, role: k, level: 2 })); syncRoster(); toast('كل الموظفين اشتغلوا', 1800); }
+        if (t === 'fill') { mmRuntime.unlocked().forEach((it) => { mmRuntime.g.shelves[it.id].stock = mmRuntime.capOf(mmRuntime.g); mmRuntime.g.store[it.id] = Math.max(mmRuntime.g.store[it.id] || 0, 60); }); toast('الرفوف اتملت والمخزن اتزوّد', 1800); }
+        snd('click');
       };
     });
-    mmRuntime.box.querySelector('#tl-back').onclick = () => { mmRuntime.paused = false; mmRuntime.hidePanel(); };
+    mmRuntime.box.querySelector('#tl-back').onclick = () => { mmRuntime.paused = false; hidePanel(); };
   }
 
   return {

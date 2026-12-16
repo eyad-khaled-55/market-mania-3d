@@ -1,0 +1,38 @@
+// ربط لوحات الإدارة فقط، بنفس ترتيب تسجيل management-panels.js الأصلي.
+import { accountsPanel } from './accounts.js';
+import { workersPanel } from './workers.js';
+import { orderingPanel } from './ordering.js';
+import { suppliersPanel } from './suppliers.js';
+import { catalogPanel } from './catalog.js';
+import { shelvesPanel } from './shelves.js';
+
+export function install_management(mmRuntime) {
+  const accounts = accountsPanel(mmRuntime);
+  const workers = workersPanel(mmRuntime);
+  const ordering = orderingPanel(mmRuntime);
+  const suppliers = suppliersPanel(mmRuntime);
+  const catalog = catalogPanel(mmRuntime);
+  const shelves = shelvesPanel(mmRuntime);
+  mmRuntime.rateOf = accounts.rateOf;
+  mmRuntime.accHTML = accounts.accHTML;
+  mmRuntime.staffHTML = workers.staffHTML;
+  mmRuntime.shortagePlan = ordering.shortagePlan;
+  mmRuntime.cartBarHTML = ordering.cartBarHTML;
+  mmRuntime.supplierSelectorHTML = suppliers.supplierSelectorHTML;
+  mmRuntime.contractSummaryHTML = suppliers.contractSummaryHTML;
+  mmRuntime.refreshContractSummary = suppliers.refreshContractSummary;
+  mmRuntime.suppliersHTML = suppliers.suppliersHTML;
+  mmRuntime.refreshCartBar = ordering.refreshCartBar;
+  mmRuntime.applyOrderFilter = ordering.applyOrderFilter;
+  mmRuntime.orderHTML = ordering.orderHTML;
+  mmRuntime.whereIs = catalog.whereIs;
+  mmRuntime.catalogHTML = catalog.catalogHTML;
+  mmRuntime.shelfQueueHTML = shelves.shelfQueueHTML;
+  mmRuntime.fitHTML = shelves.fitHTML;
+
+  return {
+    init() {
+
+    },
+  };
+}

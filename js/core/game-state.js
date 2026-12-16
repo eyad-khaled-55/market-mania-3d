@@ -15,22 +15,25 @@ function planEvent(day) {
   }
 
 function fresh(day, coins, up) {
-    const gg = { staff: { restock: false, cashier: false, door: false, organizer: false }, os: null, hist: [], ev: null, evPlan: null, evLog: [], costMul: 1, loss: 0, extra: 0, thefts: 0, caught: 0, tips: 0, blink: 0, rs: null, gd: null, spoiled: 0, goal: mmRuntime.makeGoal(day), goalPaid: 0, tut: null, up: Object.assign({}, up || {}), c1: { cust: null, t: 0, total: 0 }, c2: { cust: null, t: 0 }, roster: [], staffSeq: 1, agents: {}, supply: mmRuntime.supplyFresh(), helperT: 0, phase: 'playing', closing: false, failing: false, day: day, coins: coins, dayCoins: 0, served: 0, missed: 0, walkouts: 0, walkoutFineGroups: 0, walkoutFines: 0, unplaced: [], placementPaused: false, timeLeft: mmRuntime.CONFIG.daySeconds, spawnIn: 1.4,
+    const { makeGoal, supplyFresh, v2Fresh, syncBays } = mmRuntime;
+    const gg = { staff: { restock: false, cashier: false, door: false, organizer: false }, os: null, hist: [], ev: null, evPlan: null, evLog: [], costMul: 1, loss: 0, extra: 0, thefts: 0, caught: 0, tips: 0, blink: 0, rs: null, gd: null, spoiled: 0, goal: makeGoal(day), goalPaid: 0, tut: null, up: Object.assign({}, up || {}), c1: { cust: null, t: 0, total: 0 }, c2: { cust: null, t: 0 }, roster: [], staffSeq: 1, agents: {}, supply: supplyFresh(), helperT: 0, phase: 'playing', closing: false, failing: false, day: day, coins: coins, dayCoins: 0, served: 0, missed: 0, walkouts: 0, walkoutFineGroups: 0, walkoutFines: 0, unplaced: [], placementPaused: false, timeLeft: mmRuntime.CONFIG.daySeconds, spawnIn: 1.4,
       shelves: Object.fromEntries(mmRuntime.ITEMS.map((it) => [it.id, { stock: mmRuntime.CONFIG.startStock }])),
       prices: Object.fromEntries(mmRuntime.ITEMS.map((it) => [it.id, it.price])),
       store: Object.fromEntries(mmRuntime.ITEMS.map((it, i) => [it.id, i < mmRuntime.CONFIG.startItems ? mmRuntime.E.startStoreCartons * mmRuntime.E.cartonSize : 0])),
       door: Object.fromEntries(mmRuntime.ITEMS.map((it) => [it.id, 0])),
       orders: [], cart: {}, courier: null, cogs: 0, refused: 0, stockouts: 0, sold: {}, fixed: null, net: 0, rescued: 0,
       staffLv: {}, bays: (() => { const a = new Array(mmRuntime.NB).fill(null); a[0] = 'shelf'; a[1] = 'juice'; a[2] = 'meat'; return a; })(), slots: (() => { const a = new Array(mmRuntime.NS).fill(null); a[0] = 'bread'; a[1] = 'apple'; a[2] = 'milk'; a[4] = 'cheese'; return a; })(), listed: { bread: 1, milk: 1, apple: 1, cheese: 1 }, room: { w: 0 }, shopOpen: false, bpos: mmRuntime.BAY_L.map((b) => b[0]), bplace: mmRuntime.BAY_L.map((b) => ({ x: b[0], z: b[1], a: b[2] })), pos: { accept: { cash: true, card: true, wallet: true } }, payStat: { cash: { n: 0, s: 0 }, card: { n: 0, s: 0 }, wallet: { n: 0, s: 0 } }, salesLog: [],
-      r4: 1, pending: [], maint: { lamp: -1, belt: false, fridge: false, t: 110 }, broomHeld: false, v2: mmRuntime.v2Fresh(day), till: { cust: null, state: 'idle', want: null, lines: [], total: 0, scanI: 0, scanT: 0, method: null, t: 0, flash: 0, drawer: 0, receipt: 0, led: 'green', doneT: 0, lastTotal: 0 } }; mmRuntime.syncBays(gg); return gg;
+      r4: 1, pending: [], maint: { lamp: -1, belt: false, fridge: false, t: 110 }, broomHeld: false, v2: v2Fresh(day), till: { cust: null, state: 'idle', want: null, lines: [], total: 0, scanI: 0, scanT: 0, method: null, t: 0, flash: 0, drawer: 0, receipt: 0, led: 'green', doneT: 0, lastTotal: 0 } }; syncBays(gg); return gg;
   }
 
-function setPanel(html) { mmRuntime.releasePointerLock(); mmRuntime.panel.innerHTML = html; mmRuntime.panel.classList.remove('menu'); mmRuntime.panel.classList.add('on'); }
+function setPanel(html) {
+    const { releasePointerLock } = mmRuntime; releasePointerLock(); mmRuntime.panel.innerHTML = html; mmRuntime.panel.classList.remove('menu'); mmRuntime.panel.classList.add('on'); }
 
 function hidePanel() { mmRuntime.panel.classList.remove('on'); }
 
   return {
     init() {
+    const { update, newCustomer, writeSave, navPath, grabShelf, dropShelf, nearRow, holdSpotFree, holdTargetX, walkable } = mmRuntime;
 mmRuntime.best = 0;
 try { mmRuntime.best = +mmRuntime.store.get() || 0; } catch (e) { mmRuntime.best = 0; }
 mmRuntime.W = 340;
@@ -48,7 +51,7 @@ mmRuntime.clock = 0;
 mmRuntime.nextId = 1;
 mmRuntime.queueSeq = 0;
 // خطاف اختبار (مش بيأثر على اللعب)
-  window.__mmt = { g: () => mmRuntime.g, actors: () => mmRuntime.actors, update: (dt) => mmRuntime.update(dt), spawn: (k) => mmRuntime.newCustomer(k), save: () => mmRuntime.writeSave(), nav: (a2, b2, c2, d2) => mmRuntime.navPath(a2, b2, c2, d2), p: () => mmRuntime.player, grab: (b2) => mmRuntime.grabShelf(b2), drop: () => mmRuntime.dropShelf(), nr: () => mmRuntime.nearRow(), free: (x) => mmRuntime.holdSpotFree(x), hx: () => mmRuntime.holdTargetX(), hold: () => mmRuntime.holdBay, bayX: (b2) => mmRuntime.bayX(b2), bayZ: (b2) => mmRuntime.bayZ(b2), bayA: (b2) => mmRuntime.bayA(b2), walk: (x, z) => mmRuntime.walkable(x, z), C: { TILL_X: mmRuntime.TILL_X, TILL_Z: mmRuntime.TILL_Z, TILL_W: mmRuntime.TILL_W, TILL_D: mmRuntime.TILL_D, TILL2_X: mmRuntime.TILL2_X, TILL2_Z: mmRuntime.TILL2_Z, GATE: mmRuntime.GATE, FRIDGE: mmRuntime.FRIDGE, ISLAND: mmRuntime.ISLAND, X0: mmRuntime.X0, X1: mmRuntime.X1, Z0: mmRuntime.Z0, Z1: mmRuntime.Z1, ENTRY_IN: mmRuntime.ENTRY_IN, ENTRY_OUT: mmRuntime.ENTRY_OUT, SERVICE_SPOT: mmRuntime.SERVICE_SPOT, QUEUE_SPOTS: mmRuntime.QUEUE_SPOTS, get NB() { return mmRuntime.NB; }, get NS() { return mmRuntime.NS; } } };
+  window.__mmt = { g: () => mmRuntime.g, actors: () => mmRuntime.actors, update: (dt) => update(dt), spawn: (k) => newCustomer(k), save: () => writeSave(), nav: (a2, b2, c2, d2) => navPath(a2, b2, c2, d2), p: () => mmRuntime.player, grab: (b2) => grabShelf(b2), drop: () => dropShelf(), nr: () => nearRow(), free: (x) => holdSpotFree(x), hx: () => holdTargetX(), hold: () => mmRuntime.holdBay, bayX: (b2) => mmRuntime.bayX(b2), bayZ: (b2) => mmRuntime.bayZ(b2), bayA: (b2) => mmRuntime.bayA(b2), walk: (x, z) => walkable(x, z), C: { TILL_X: mmRuntime.TILL_X, TILL_Z: mmRuntime.TILL_Z, TILL_W: mmRuntime.TILL_W, TILL_D: mmRuntime.TILL_D, TILL2_X: mmRuntime.TILL2_X, TILL2_Z: mmRuntime.TILL2_Z, GATE: mmRuntime.GATE, FRIDGE: mmRuntime.FRIDGE, ISLAND: mmRuntime.ISLAND, X0: mmRuntime.X0, X1: mmRuntime.X1, Z0: mmRuntime.Z0, Z1: mmRuntime.Z1, ENTRY_IN: mmRuntime.ENTRY_IN, ENTRY_OUT: mmRuntime.ENTRY_OUT, SERVICE_SPOT: mmRuntime.SERVICE_SPOT, QUEUE_SPOTS: mmRuntime.QUEUE_SPOTS, get NB() { return mmRuntime.NB; }, get NS() { return mmRuntime.NS; } } };
 mmRuntime.look = { pitch: 0 };
 mmRuntime.ovMix = 1;
 mmRuntime.handTap = 0;

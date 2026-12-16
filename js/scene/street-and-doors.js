@@ -25,11 +25,12 @@ function northWallPieces() {
 }
 
 function drawNorthGlass(g) {
+    const { pushFace, label3 } = mmRuntime;
   const nz = [0, 0, -1], np = [0, 0, 1], z = mmRuntime.Z0 - 0.04;
   const pane = (a, b, y0, y1, zz) => {
     // وجهين صريحين بدل normal واحد يتقص من ناحية؛ ألفا خفيفة والزجاج في مرور الشفافية بعد المعتم
-    mmRuntime.pushFace([[b, y0, zz], [a, y0, zz], [a, y1, zz], [b, y1, zz]], nz, [190, 225, 238], [1, 1, 1], { alpha: 0.12, noedge: true });
-    mmRuntime.pushFace([[a, y0, zz], [b, y0, zz], [b, y1, zz], [a, y1, zz]], np, [190, 225, 238], [1, 1, 1], { alpha: 0.10, noedge: true });
+    pushFace([[b, y0, zz], [a, y0, zz], [a, y1, zz], [b, y1, zz]], nz, [190, 225, 238], [1, 1, 1], { alpha: 0.12, noedge: true });
+    pushFace([[a, y0, zz], [b, y0, zz], [b, y1, zz], [a, y1, zz]], np, [190, 225, 238], [1, 1, 1], { alpha: 0.10, noedge: true });
   };
   for (const [a, b] of mmRuntime.northWindows()) {
     const n = Math.max(2, Math.round((b - a) / 1.55));
@@ -56,16 +57,17 @@ function drawNorthGlass(g) {
     mmRuntime.boxShape(sx, 1.88, mmRuntime.Z0 + 0.02, 0.94, 0.58, 0.055, 0, open ? '#137a4a' : '#b42318', { grad: true });
     mmRuntime.boxShape(sx, 1.88, mmRuntime.Z0 + 0.055, 0.84, 0.48, 0.012, 0, '#fffaf0', { noedge: true });
     mmRuntime.boxShape(sx, 1.88, mmRuntime.Z0 - 0.015, 0.84, 0.48, 0.012, 0, '#fffaf0', { noedge: true });
-    mmRuntime.label3([sx, 1.94, mmRuntime.Z0 + 0.07], open ? 'مفتوح' : 'مغلق', 0.30, open ? '#137a4a' : '#b42318', { plane: true, yaw: 0, w: 0.78, h: 0.34 });
-    mmRuntime.label3([sx, 1.94, mmRuntime.Z0 - 0.03], open ? 'مفتوح' : 'مغلق', 0.30, open ? '#137a4a' : '#b42318', { plane: true, yaw: Math.PI, w: 0.78, h: 0.34 });
-    mmRuntime.label3([sx, 1.66, mmRuntime.Z0 + 0.07], open ? 'OPEN' : 'CLOSED', 0.11, '#5b4a38', { plane: true, yaw: 0, w: 0.62, h: 0.14 });
-    mmRuntime.label3([sx, 1.66, mmRuntime.Z0 - 0.03], open ? 'OPEN' : 'CLOSED', 0.11, '#5b4a38', { plane: true, yaw: Math.PI, w: 0.62, h: 0.14 });
+    label3([sx, 1.94, mmRuntime.Z0 + 0.07], open ? 'مفتوح' : 'مغلق', 0.30, open ? '#137a4a' : '#b42318', { plane: true, yaw: 0, w: 0.78, h: 0.34 });
+    label3([sx, 1.94, mmRuntime.Z0 - 0.03], open ? 'مفتوح' : 'مغلق', 0.30, open ? '#137a4a' : '#b42318', { plane: true, yaw: Math.PI, w: 0.78, h: 0.34 });
+    label3([sx, 1.66, mmRuntime.Z0 + 0.07], open ? 'OPEN' : 'CLOSED', 0.11, '#5b4a38', { plane: true, yaw: 0, w: 0.62, h: 0.14 });
+    label3([sx, 1.66, mmRuntime.Z0 - 0.03], open ? 'OPEN' : 'CLOSED', 0.11, '#5b4a38', { plane: true, yaw: Math.PI, w: 0.62, h: 0.14 });
   }
 }
 
 function drawOutsideBase(g, cz) {
-  const L = mmRuntime.LX0 - mmRuntime.SG, SR = mmRuntime.storRect(g), R0 = SR.x0, A = SR.z0, D = SR.z1, H = mmRuntime.ROOM_H, T = mmRuntime.ROOM_T, dx = L - 1.1;
-  const Q = (a, b, c, d, n, col, Lc, o) => mmRuntime.pushFace([a, b, c, d], n, col, Lc, o || { noedge: true });
+    const { storRect, pushFace, lightAt, label3 } = mmRuntime;
+  const L = mmRuntime.LX0 - mmRuntime.SG, SR = storRect(g), R0 = SR.x0, A = SR.z0, D = SR.z1, H = mmRuntime.ROOM_H, T = mmRuntime.ROOM_T, dx = L - 1.1;
+  const Q = (a, b, c, d, n, col, Lc, o) => pushFace([a, b, c, d], n, col, Lc, o || { noedge: true });
   const dayFrac = mmRuntime.clamp(1 - ((g && g.timeLeft) || mmRuntime.CONFIG.daySeconds) / mmRuntime.CONFIG.daySeconds, 0, 1);
   const sky = mmRuntime.mixc(mmRuntime.mixc([186, 222, 247], [246, 166, 105], mmRuntime.clamp((dayFrac - 0.48) / 0.34, 0, 1)), [42, 52, 92], mmRuntime.clamp((dayFrac - 0.82) / 0.18, 0, 1)), SK = [1.12, 1.12, 1.12];
   Q([L - 70, 0.0, -70], [L - 70, 0.0, 80], [L - 70, 70, 80], [L - 70, 70, -70], null, sky, SK, { mat: 4 });
@@ -73,7 +75,7 @@ function drawOutsideBase(g, cz) {
   Q([L - 70, 0.0, 80], [L + 90, 0.0, 80], [L + 90, 70, 80], [L - 70, 70, 80], null, sky, SK, { mat: 4 });
   Q([L + 90, 0.0, -70], [L + 90, 0.0, 80], [L + 90, 70, 80], [L + 90, 70, -70], null, sky, SK, { mat: 4 });
   Q([L - 70, 70, -70], [L + 90, 70, -70], [L + 90, 70, 80], [L - 70, 70, 80], null, sky, SK, { mat: 4 });
-  const LU = mmRuntime.lightAt([0, 1, 0], 1.0);
+  const LU = lightAt([0, 1, 0], 1.0);
   // أرض: عشب ورا، رصيف، أسفلت
   Q([L - 70, -0.03, -70], [L + 90, -0.03, -70], [L + 90, -0.03, 80], [L - 70, -0.03, 80], [0, 1, 0], [168, 166, 160], LU);
   Q([L - 70, 0.003, 3.6], [mmRuntime.LX0, 0.003, 3.6], [mmRuntime.LX0, 0.003, 8.5], [L - 70, 0.003, 8.5], [0, 1, 0], [205, 203, 196], LU);
@@ -85,7 +87,7 @@ function drawOutsideBase(g, cz) {
   for (let x = L - 60; x < L + 70; x += 3.2) Q([x, 0.006, mmRuntime.Z1 + 6.4], [x + 1.6, 0.006, mmRuntime.Z1 + 6.4], [x + 1.6, 0.006, mmRuntime.Z1 + 6.52], [x, 0.006, mmRuntime.Z1 + 6.52], [0, 1, 0], [238, 226, 150], LU);
   // ===== المخزن الملحق: أوضة برة مساحة البيع، بابها الوحيد داخلي في حيطة المحل الغربية =====
   const nz = [0, 0, -1], np = [0, 0, 1], nxp = [1, 0, 0], nxm = [-1, 0, 0];
-  const lRoom = 0.95, wl = (n, reg) => mmRuntime.lightAt(n, reg);
+  const lRoom = 0.95, wl = (n, reg) => lightAt(n, reg);
   for (let ix = 0; ix < Math.ceil(SR.w); ix++) for (let iz = 0; iz < Math.ceil(D - A); iz++) {
     const x0 = R0 + ix, x1 = Math.min(L, x0 + 1), z0 = A + iz, z1 = Math.min(D, z0 + 1), j = (0.96 + mmRuntime.hash(ix * 5 + iz * 11) * 0.06) * lRoom;
     Q([x0 + 0.02, 0.004, z0 + 0.02], [x1 - 0.02, 0.004, z0 + 0.02], [x1 - 0.02, 0.004, z1 - 0.02], [x0 + 0.02, 0.004, z1 - 0.02], [0, 1, 0], ((ix + iz) & 1) ? [188, 194, 199] : [176, 183, 190], [LU[0] * j, LU[1] * j, LU[2] * j]);
@@ -134,7 +136,7 @@ function drawOutsideBase(g, cz) {
     fs(-1.8, 3.8, 2.85, 3.55, [246, 244, 238]);
     fs(-1.8, 3.8, 3.47, 3.55, mmRuntime.hex(mmRuntime.v2Theme(g).accent));
     fs(-1.8, 3.8, 2.85, 2.93, mmRuntime.hex(mmRuntime.v2Theme(g).accent));
-    if (cz === 1) mmRuntime.label3([1.0, 3.2, fsZ + 0.04], mmRuntime.v2ShopName(g), 0.40, mmRuntime.v2Theme(g).accent, { plane:true, yaw:0, w:5.25, h:0.54 });
+    if (cz === 1) label3([1.0, 3.2, fsZ + 0.04], mmRuntime.v2ShopName(g), 0.40, mmRuntime.v2Theme(g).accent, { plane:true, yaw:0, w:5.25, h:0.54 });
   }
   // ===== واجهة المحل الغربية من برة: مصمتة ديناميكية، والمخزن الملحق مغطي النص =====
   mmRuntime.baseMode = false;
@@ -155,12 +157,13 @@ function drawOutsideBase(g, cz) {
 }
 
 function drawOutsideDyn(g, cz, ov) {
-  const L = mmRuntime.LX0 - mmRuntime.SG, SR = mmRuntime.storRect(g), R0 = SR.x0, D = SR.z1;
+    const { storRect, slotItem, pileP, label3, shadowEllipse } = mmRuntime;
+  const L = mmRuntime.LX0 - mmRuntime.SG, SR = storRect(g), R0 = SR.x0, D = SR.z1;
   { // دايمًا: حيطان المخزن الديناميكية تحجبها من أي منطقة غلط
     const region2 = 0.95, stBoards = 2 + mmRuntime.lvl(g, 'store');
     for (let i = 0; i < mmRuntime.NS; i++) {
-      const it = mmRuntime.slotItem(g, i); if (!it) continue;
-      const pp = mmRuntime.pileP(g, i), px = pp[0], pz = pp[1], n = Math.ceil((g.store[it.id] || 0) / mmRuntime.E.cartonSize);
+      const it = slotItem(g, i); if (!it) continue;
+      const pp = pileP(g, i), px = pp[0], pz = pp[1], n = Math.ceil((g.store[it.id] || 0) / mmRuntime.E.cartonSize);
       const uh = 0.38 + stBoards * 0.4;
       mmRuntime.boxShape(px, 0.02, pz, 0.46, 0.04, 0.66, 0, '#7c8894', { region: region2 });
       for (const dx2 of [-0.2, 0.2]) mmRuntime.boxShape(px + dx2, uh / 2, pz - 0.24, 0.05, uh, 0.05, 0, '#8d99a6', { region: region2 });
@@ -170,15 +173,16 @@ function drawOutsideDyn(g, cz, ov) {
         if (b2 < n) { mmRuntime.boxShape(px, by + 0.19, pz, 0.36, 0.32, 0.5, 0, b2 % 2 ? '#d6a56a' : '#c8955a', { region: region2, grad: true }); mmRuntime.boxShape(px, by + 0.19, pz + 0.26, 0.2, 0.18, 0.03, 0, it.color, { region: region2 }); }
       }
       mmRuntime.boxShape(px, uh + 0.03, pz, 0.5, 0.06, 0.66, 0, '#6b7683', { region: region2 });
-      mmRuntime.boxShape(px, uh + 0.28, pz + 0.04, 0.42, 0.46, 0.035, 0, '#26313a', {}); mmRuntime.label3([px, uh + 0.20, pz + 0.065], it.id, 0.16, '#fff', { kind:'icon', plane:true, yaw:0, w:0.34, h:0.24 });
-      mmRuntime.label3([px, uh + 0.42, pz + 0.065], n > 0 ? '‪×' + n + '‬' : 'فاضي', 0.12, n > 0 ? '#fff' : '#ffb3a3', { plane:true, yaw:0, w:0.36, h:0.17 });
-      mmRuntime.shadowEllipse(px, pz + 0.02, 0.24, 0.36, 0.18);
+      mmRuntime.boxShape(px, uh + 0.28, pz + 0.04, 0.42, 0.46, 0.035, 0, '#26313a', {}); label3([px, uh + 0.20, pz + 0.065], it.id, 0.16, '#fff', { kind:'icon', plane:true, yaw:0, w:0.34, h:0.24 });
+      label3([px, uh + 0.42, pz + 0.065], n > 0 ? '‪×' + n + '‬' : 'فاضي', 0.12, n > 0 ? '#fff' : '#ffb3a3', { plane:true, yaw:0, w:0.36, h:0.17 });
+      shadowEllipse(px, pz + 0.02, 0.24, 0.36, 0.18);
     }
-    mmRuntime.boxShape((R0 + L) / 2, 2.82, SR.z0 + 0.045, 1.5, 0.38, 0.05, 0, '#173d35', {}); mmRuntime.label3([(R0 + L) / 2, 2.82, SR.z0 + 0.078], 'المخزن', 0.25, '#ffffff', { plane:true, yaw:0, w:1.35, h:0.32 });
+    mmRuntime.boxShape((R0 + L) / 2, 2.82, SR.z0 + 0.045, 1.5, 0.38, 0.05, 0, '#173d35', {}); label3([(R0 + L) / 2, 2.82, SR.z0 + 0.078], 'المخزن', 0.25, '#ffffff', { plane:true, yaw:0, w:1.35, h:0.32 });
   }
 }
 
 function drawDoorLeaves() {
+    const { label3 } = mmRuntime;
   // باب واحد خشبي في فتحة الحيطة المشتركة نفسها: من المحل للمخزن الملحق، لا باب شارع تاني
   const DH = mmRuntime.FDH, A = mmRuntime.DS.shop.o * 1.85;
   const hx = mmRuntime.LX0, hz = mmRuntime.FD0 + 0.06, w = mmRuntime.FD1 - mmRuntime.FD0 - 0.12, ux = -Math.sin(A), uz = Math.cos(A), yaw = -A;
@@ -189,7 +193,7 @@ function drawDoorLeaves() {
   part(w - 0.20, w - 0.11, 0.92, 1.12, 0.14, '#d9b36c');
   // يافطة مخزن على الحيطة فوق الباب من ناحية المحل
   mmRuntime.boxShape(mmRuntime.LX0 + 0.06, 2.72, (mmRuntime.FD0 + mmRuntime.FD1) / 2, 0.07, 0.42, 1.35, 0, '#173d35', { grad: true });
-  mmRuntime.label3([mmRuntime.LX0 + 0.11, 2.72, (mmRuntime.FD0 + mmRuntime.FD1) / 2], '📦 المخزن', 0.26, '#ffffff', { plane: true, yaw: Math.PI / 2, w: 1.22, h: 0.35 });
+  label3([mmRuntime.LX0 + 0.11, 2.72, (mmRuntime.FD0 + mmRuntime.FD1) / 2], '📦 المخزن', 0.26, '#ffffff', { plane: true, yaw: Math.PI / 2, w: 1.22, h: 0.35 });
 }
 
 function stepDoors(dt, g, actors, player) {
@@ -207,7 +211,8 @@ function stepDoors(dt, g, actors, player) {
 }
 
 function drawNorthStreet(g) {
-  const Q = (a,b,c,d,n,col,o) => mmRuntime.pushFace([a,b,c,d], n, col, [1.05,1.05,1.05], o || { noedge:true });
+    const { pushFace, label3, ball } = mmRuntime;
+  const Q = (a,b,c,d,n,col,o) => pushFace([a,b,c,d], n, col, [1.05,1.05,1.05], o || { noedge:true });
   const up=[0,1,0], nz=[0,0,-1];
   // رصيف المحل، طريق باتجاهين، رصيف مقابل
   Q([mmRuntime.LX0-3,0.012,mmRuntime.Z0-2.7],[mmRuntime.X1+3,0.012,mmRuntime.Z0-2.7],[mmRuntime.X1+3,0.012,mmRuntime.Z0+0.05],[mmRuntime.LX0-3,0.012,mmRuntime.Z0+0.05],up,[205,203,196]);
@@ -227,7 +232,7 @@ function drawNorthStreet(g) {
   mmRuntime.boxShape(mmRuntime.GATE.x-mmRuntime.GATE.half-0.1,mmRuntime.GATE.h/2,mmRuntime.Z0-0.12,0.2,mmRuntime.GATE.h,0.22,0,'#aeb7bf',{grad:true});
   mmRuntime.boxShape(mmRuntime.GATE.x+mmRuntime.GATE.half+0.1,mmRuntime.GATE.h/2,mmRuntime.Z0-0.12,0.2,mmRuntime.GATE.h,0.22,0,'#aeb7bf',{grad:true});
   mmRuntime.boxShape(0,3.72,mmRuntime.Z0-0.16,5.6,0.72,0.10,0,mmRuntime.v2Theme(g).accent,{grad:true});
-  mmRuntime.label3([0,3.72,mmRuntime.Z0-0.22],mmRuntime.v2ShopName(g),0.42,'#ffffff',{plane:true,yaw:Math.PI,w:5.25,h:0.60});
+  label3([0,3.72,mmRuntime.Z0-0.22],mmRuntime.v2ShopName(g),0.42,'#ffffff',{plane:true,yaw:Math.PI,w:5.25,h:0.60});
   mmRuntime.boxShape(0,3.22,mmRuntime.Z0-0.55,5.4,0.10,1.0,0,mmRuntime.v2Theme(g).dark,{grad:true});
   // مباني ومحلات الناحية التانية + شجر وكشافات
   const cols=['#d9b48f','#b8c7d4','#e2c9a8','#c7a6a0','#aebfa9','#d6c2dc'];
@@ -239,15 +244,16 @@ function drawNorthStreet(g) {
   }
   for(const x of [-14,-8,8,14]){
     mmRuntime.boxShape(x,0.75,mmRuntime.Z0-2.25,0.16,1.5,0.16,0,'#6b4a2a',{});
-    mmRuntime.ball(x,1.95,mmRuntime.Z0-2.25,0.72,0.82,0.72,'#2f7d4f',{seg:8,rings:4});
+    ball(x,1.95,mmRuntime.Z0-2.25,0.72,0.82,0.72,'#2f7d4f',{seg:8,rings:4});
     mmRuntime.boxShape(x+2.6,1.65,mmRuntime.Z0-2.45,0.07,3.3,0.07,0,'#39424c',{});
     mmRuntime.boxShape(x+2.6,3.38,mmRuntime.Z0-2.75,0.12,0.10,0.72,0,'#39424c',{});
-    mmRuntime.ball(x+2.6,3.30,mmRuntime.Z0-3.05,0.17,0.10,0.24,'#fff3c4',{seg:7,rings:3,emis:0.45});
+    ball(x+2.6,3.30,mmRuntime.Z0-3.05,0.17,0.10,0.24,'#fff3c4',{seg:7,rings:3,emis:0.45});
   }
 }
 
   return {
     init() {
+    const { storRect } = mmRuntime;
 // ---------- الشارع والمخزن (أوضة برة جنب المحل) ----------
 mmRuntime.ROOM_H = 3.2;
 mmRuntime.ROOM_T = 0.2;
@@ -261,7 +267,7 @@ mmRuntime.SG = 0;
 // مفيش شارع: المخزن أوضة ملحقة بالمبنى وبابها الداخلي في حيطة المحل الغربية
 mmRuntime.DS = { shop: { o: 0, want: false }, store: { o: 0, want: false }, gate: { o: 1, want: true } };
 mmRuntime.roomDX = () => mmRuntime.LX0 - mmRuntime.SG - 1.1;
-mmRuntime.zoneOf = (x, z) => { const R = mmRuntime.storRect(mmRuntime.CURG || {}); return z < mmRuntime.Z0 ? 3 : x >= mmRuntime.LX0 ? 0 : (z >= R.z0 - 0.15 && z < R.z1 + 0.15 && x >= R.x0 - 0.15 ? 2 : 1); };
+mmRuntime.zoneOf = (x, z) => { const R = storRect(mmRuntime.CURG || {}); return z < mmRuntime.Z0 ? 3 : x >= mmRuntime.LX0 ? 0 : (z >= R.z0 - 0.15 && z < R.z1 + 0.15 && x >= R.x0 - 0.15 ? 2 : 1); };
 // المحل والشارع الشمالي منطقة بصرية واحدة حوالين الزجاج الحقيقي؛ الحيطان المعتمة نفسها
 // بتكتب عمق وبتحجب اللي وراها، فمش محتاجين نخفي الداخل أو الناس بالفلترة.
 mmRuntime.zoneVisible = (z) => true;

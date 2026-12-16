@@ -4,15 +4,16 @@ export function install_environment(mmRuntime) {
   mmRuntime.drawEnvironment = drawEnvironment;
 
 function drawEnvironment(g, carrying) {
-  mmRuntime.LX0 = mmRuntime.X0; mmRuntime.CURG = g; mmRuntime.syncBays(g);   // الحدود من جدول المراحل؛ المخزن ملحق برة البيع
-  mmRuntime.baseMode = true; mmRuntime.drawOutsideBase(g, mmRuntime.ENV.cz); mmRuntime.baseMode = false;
-  mmRuntime.drawDoorLeaves();
-  mmRuntime.drawOutsideDyn(g, mmRuntime.ENV.cz, false);   // الداخل والمخزن يترسموا دايمًا والحيطان بعمق تحجب الصح
-  if (mmRuntime.ENV.cz === 3) mmRuntime.drawNorthStreet(g);
-  else { mmRuntime.baseMode = true; mmRuntime.drawNorthStreet(g); mmRuntime.baseMode = false; }
-  const LU = mmRuntime.lightAt([0, 1, 0], 1);
+    const { syncBays, drawOutsideBase, drawDoorLeaves, drawOutsideDyn, drawNorthStreet, lightAt, pushFace, northWallPieces, textRatio, label3, slotItem, clockNow, stageRect, drawProduct, shadowEllipse, tfOn, tfOff, drawNorthGlass, drawTill, drawManagement, drawTill2, doorP } = mmRuntime;
+  mmRuntime.LX0 = mmRuntime.X0; mmRuntime.CURG = g; syncBays(g);   // الحدود من جدول المراحل؛ المخزن ملحق برة البيع
+  mmRuntime.baseMode = true; drawOutsideBase(g, mmRuntime.ENV.cz); mmRuntime.baseMode = false;
+  drawDoorLeaves();
+  drawOutsideDyn(g, mmRuntime.ENV.cz, false);   // الداخل والمخزن يترسموا دايمًا والحيطان بعمق تحجب الصح
+  if (mmRuntime.ENV.cz === 3) drawNorthStreet(g);
+  else { mmRuntime.baseMode = true; drawNorthStreet(g); mmRuntime.baseMode = false; }
+  const LU = lightAt([0, 1, 0], 1);
   mmRuntime.baseMode = true;
-  const quadF = (p0, p1, p2, p3, n, col, L, o) => mmRuntime.pushFace([p0, p1, p2, p3], n, col, L, o || {});
+  const quadF = (p0, p1, p2, p3, n, col, L, o) => pushFace([p0, p1, p2, p3], n, col, L, o || {});
   const sstep = (e0, e1, x) => { const t = mmRuntime.clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
   // الأرضية: بلاط بفواصل وتظليل عند الحيطان
   if (mmRuntime.GLR.on) {
@@ -55,15 +56,15 @@ function drawEnvironment(g, carrying) {
   const stain = (x, z, r, a) => {
     const pts = [];
     for (let i = 0; i < 14; i++) { const t = i / 14 * Math.PI * 2, k = 0.8 + 0.25 * mmRuntime.hash(i * 3.1 + x); pts.push([x + Math.cos(t) * r * k, 0.007, z + Math.sin(t) * r * 0.7 * k]); }
-    mmRuntime.pushFace(pts, null, [30, 28, 26], [1, 1, 1], { alpha: a, noedge: true });
+    pushFace(pts, null, [30, 28, 26], [1, 1, 1], { alpha: a, noedge: true });
   };
   // الحيطة الشمالية الداخلية بنفس فتحات الواجهة. ديناميكية عمدًا: في WebGL بتكتب عمق
   // وتحجب العربيات والناس غير من الزجاج، وفي Canvas قطعها الصغيرة بتتفرز مع باقي المشهد.
   const nBack = [0, 0, 1];
-  const lb = mmRuntime.lightAt(nBack, 1);
+  const lb = lightAt(nBack, 1);
   const gL = mmRuntime.GATE.x - mmRuntime.GATE.half, gR = mmRuntime.GATE.x + mmRuntime.GATE.half;
   mmRuntime.baseMode = false;
-  mmRuntime.northWallPieces().forEach((pc, pi) => {
+  northWallPieces().forEach((pc, pi) => {
     const wall = mmRuntime.hex(pi & 1 ? '#f6f4ee' : '#efede5');
     const segI = (y0, y1, col, zz, o) => quadF([pc.a, y0, zz == null ? mmRuntime.Z0 : zz], [pc.b, y0, zz == null ? mmRuntime.Z0 : zz], [pc.b, y1, zz == null ? mmRuntime.Z0 : zz], [pc.a, y1, zz == null ? mmRuntime.Z0 : zz], nBack, col, lb, o || { grad: true, noedge: true });
     if (pc.kind === 'gate') segI(mmRuntime.GATE.h, mmRuntime.WALL_H, wall);
@@ -78,7 +79,7 @@ function drawEnvironment(g, carrying) {
   quadF([gL, mmRuntime.GATE.h - 0.12, mmRuntime.Z0 + 0.012], [gR, mmRuntime.GATE.h - 0.12, mmRuntime.Z0 + 0.012], [gR, mmRuntime.GATE.h, mmRuntime.Z0 + 0.012], [gL, mmRuntime.GATE.h, mmRuntime.Z0 + 0.012], nBack, mmRuntime.hex(mmRuntime.v2Theme(g).accent), lb, { noedge: true });
   mmRuntime.baseMode = false;   // حيطة المخزن/المحل الغربية ديناميكية: تحجب باب وكراتين المخزن إلا من فتحتها
   // الحيطة الغربية فيها باب المخزن الداخلي
-  const nL = [1, 0, 0], ll = mmRuntime.lightAt(nL, 1);
+  const nL = [1, 0, 0], ll = lightAt(nL, 1);
   const DZ0 = mmRuntime.FD0, DZ1 = mmRuntime.FD1, DH = mmRuntime.FDH;
   const wseg = (za, zb, y0, y1, col, xx) => { const n = Math.max(1, Math.ceil(Math.abs(zb - za) / 0.8)); for (let k = 0; k < n; k++) { const u = za + (zb - za) * k / n, v = za + (zb - za) * (k + 1) / n; quadF([xx == null ? mmRuntime.LX0 : xx, y0, u], [xx == null ? mmRuntime.LX0 : xx, y0, v], [xx == null ? mmRuntime.LX0 : xx, y1, v], [xx == null ? mmRuntime.LX0 : xx, y1, u], nL, col, ll, { grad: true, noedge: true }); } };
   wseg(mmRuntime.Z0, DZ0, 0, mmRuntime.WALL_H, mmRuntime.hex(mmRuntime.C_WALL2)); wseg(DZ1, mmRuntime.Z1, 0, mmRuntime.WALL_H, mmRuntime.hex(mmRuntime.C_WALL2)); wseg(DZ0, DZ1, DH, mmRuntime.WALL_H, mmRuntime.hex(mmRuntime.C_WALL2));
@@ -97,7 +98,7 @@ function drawEnvironment(g, carrying) {
 
   mmRuntime.baseMode = true;
   // حيطة اليمين
-  const nR = [-1, 0, 0], lr = mmRuntime.lightAt(nR, 0.85);
+  const nR = [-1, 0, 0], lr = lightAt(nR, 0.85);
   quadF([mmRuntime.X1, 0, mmRuntime.Z0], [mmRuntime.X1, 0, mmRuntime.Z1], [mmRuntime.X1, mmRuntime.WALL_H, mmRuntime.Z1], [mmRuntime.X1, mmRuntime.WALL_H, mmRuntime.Z0], nR, mmRuntime.hex('#eeece4'), lr, { grad: true, noedge: true });
   quadF([mmRuntime.X1, 0, mmRuntime.Z0], [mmRuntime.X1, 0, mmRuntime.Z1], [mmRuntime.X1, 0.95, mmRuntime.Z1], [mmRuntime.X1, 0.95, mmRuntime.Z0], nR, mmRuntime.hex('#d9d9d2'), lr, { noedge: true });
   quadF([mmRuntime.X1, 0.95, mmRuntime.Z0], [mmRuntime.X1, 0.95, mmRuntime.Z1], [mmRuntime.X1, 1.06, mmRuntime.Z1], [mmRuntime.X1, 1.06, mmRuntime.Z0], nR, mmRuntime.hex(mmRuntime.v2Theme(g).accent), lr, { noedge: true });
@@ -116,7 +117,7 @@ function drawEnvironment(g, carrying) {
       const bx0 = mmRuntime.LX0 + m0 + ci * (bw + gap), bc = cats[ci];
       quadF([bx0, y0, mmRuntime.Z0 + 0.012], [bx0 + bw, y0, mmRuntime.Z0 + 0.012], [bx0 + bw, y1, mmRuntime.Z0 + 0.012], [bx0, y1, mmRuntime.Z0 + 0.012], nBack, mmRuntime.hex(bc[0]), lb, { grad: true, noedge: true });
       // حجم الخط بيتحسب من عرض النص الفعلي عشان يدخل جوه اللوحة بهامش ١٥ سم من كل ناحية
-      const rat = mmRuntime.textRatio(bc[1], true) + 0.4;
+      const rat = textRatio(bc[1], true) + 0.4;
       const sz = Math.min(0.40, (bw - 2 * padX) / rat, (y1 - y0) - 2 * padY);
       PEND_LBL.push([bx0 + bw / 2, (y0 + y1) / 2, mmRuntime.Z0 + 0.055, bc[1], sz, 0, bw - 0.18, (y1-y0)-0.10]);
     }
@@ -127,9 +128,9 @@ function drawEnvironment(g, carrying) {
     quadF([bx, by0 - 0.07, bz0 - 0.07], [bx, by0 - 0.07, bz1 + 0.07], [bx, by1 + 0.07, bz1 + 0.07], [bx, by1 + 0.07, bz0 - 0.07], nL, mmRuntime.hex('#6b4a2a'), ll, { noedge: true });
     quadF([bx + 0.004, by0, bz0], [bx + 0.004, by0, bz1], [bx + 0.004, by1, bz1], [bx + 0.004, by1, bz0], nL, mmRuntime.hex('#22302c'), [0.95, 0.97, 0.95], { grad: true, noedge: true });
     const zc = (bz0 + bz1) / 2;
-    mmRuntime.label3([bx + 0.05, by1 - 0.14, zc], 'أسعار النهارده', 0.16, '#f7e9a8', { plane:true, yaw:Math.PI/2, w:2.1, h:0.22 });
-    const un = []; for (let s = 0; s < mmRuntime.NS; s++) { const it = mmRuntime.slotItem(g, s); if (it) un.push(it); }
-    un.slice(0, 8).forEach((it, i) => mmRuntime.label3([bx + 0.05, by1 - 0.34 - i * 0.16, zc], it.name + '  ' + g.prices[it.id] + ' ج', 0.115, '#f4efe2', { plane:true, yaw:Math.PI/2, w:2.1, h:0.15 }));
+    label3([bx + 0.05, by1 - 0.14, zc], 'أسعار النهارده', 0.16, '#f7e9a8', { plane:true, yaw:Math.PI/2, w:2.1, h:0.22 });
+    const un = []; for (let s = 0; s < mmRuntime.NS; s++) { const it = slotItem(g, s); if (it) un.push(it); }
+    un.slice(0, 8).forEach((it, i) => label3([bx + 0.05, by1 - 0.34 - i * 0.16, zc], it.name + '  ' + g.prices[it.id] + ' ج', 0.115, '#f4efe2', { plane:true, yaw:Math.PI/2, w:2.1, h:0.15 }));
   }
   // لوحات فوق الباب الداخلي للمخزن
   // السقف والحيطة اللي ورا اللاعب
@@ -160,7 +161,7 @@ function drawEnvironment(g, carrying) {
   }
   // ألواح إضاءة في السقف
   mmRuntime.LAMPS.forEach((lp, li) => {
-    const broken = g.maint && g.maint.lamp === li, flick = broken && Math.sin(mmRuntime.clockNow() * 2.2 + li) > 0.86;
+    const broken = g.maint && g.maint.lamp === li, flick = broken && Math.sin(clockNow() * 2.2 + li) > 0.86;
     quadF([lp[0] - 0.95, mmRuntime.WALL_H - 0.14, lp[2] - 0.42], [lp[0] + 0.95, mmRuntime.WALL_H - 0.14, lp[2] - 0.42], [lp[0] + 0.95, mmRuntime.WALL_H - 0.14, lp[2] + 0.42], [lp[0] - 0.95, mmRuntime.WALL_H - 0.14, lp[2] + 0.42], [0, -1, 0], broken ? (flick ? [120, 105, 80] : [52, 52, 58]) : [255, 252, 238], broken ? [0.7, 0.7, 0.7] : [1.35, 1.35, 1.3], { noedge: true });
     if (broken) { mmRuntime.boxShape(lp[0], mmRuntime.WALL_H - 0.28, lp[2], 0.5, 0.08, 0.18, 0, '#3a3a40', {}); }
   });
@@ -170,22 +171,22 @@ function drawEnvironment(g, carrying) {
   quadF([mmRuntime.X1, 0.95, mmRuntime.Z1 - 0.01], [mmRuntime.LX0, 0.95, mmRuntime.Z1 - 0.01], [mmRuntime.LX0, 1.06, mmRuntime.Z1 - 0.01], [mmRuntime.X1, 1.06, mmRuntime.Z1 - 0.01], nF, mmRuntime.hex(mmRuntime.v2Theme(g).accent), lfk, { noedge: true });
   // لافتة اسم المحل: لوحة على الحيطة الجنوبية (بعد حيطة الجنوب عشان تترسم فوقها)
   {
-    const ln2 = [0, 0, -1], lS = mmRuntime.lightAt(ln2, 1.0), zS = mmRuntime.Z1 - 0.012;
+    const ln2 = [0, 0, -1], lS = lightAt(ln2, 1.0), zS = mmRuntime.Z1 - 0.012;
     const sx0 = -3.9, sx1 = 3.9, sy0 = 2.66, sy1 = 3.74;
     quadF([sx0, sy0, zS], [sx1, sy0, zS], [sx1, sy1, zS], [sx0, sy1, zS], ln2, mmRuntime.hex(mmRuntime.v2Theme(g).dark), lS, { noedge: true });
     quadF([sx0 + 0.11, sy0 + 0.11, zS - 0.004], [sx1 - 0.11, sy0 + 0.11, zS - 0.004], [sx1 - 0.11, sy1 - 0.11, zS - 0.004], [sx0 + 0.11, sy1 - 0.11, zS - 0.004], ln2, mmRuntime.hex(mmRuntime.v2Theme(g).accent), lS, { grad: true, noedge: true });
     const ttl = mmRuntime.v2ShopName(g);
-    const rr = mmRuntime.textRatio(ttl, true) + 0.4;
+    const rr = textRatio(ttl, true) + 0.4;
     const sz2 = Math.min(0.62, ((sx1 - sx0) - 0.8) / rr, (sy1 - sy0) - 0.55);
     PEND_LBL.push([0, (sy0 + sy1) / 2, zS - 0.06, ttl, sz2, Math.PI, (sx1-sx0)-0.45, (sy1-sy0)-0.30]);
   }
   mmRuntime.baseMode = false;
   // اللوحات بتترسم بعد الأساس (المرور الأساسي للنص كان بيقصّها)
-  for (const q of PEND_LBL) mmRuntime.label3([q[0], q[1], q[2]], q[3], q[4], '#ffffff', { plane:true, yaw:q[5]||0, w:q[6]||2, h:q[7]||0.5 });
+  for (const q of PEND_LBL) label3([q[0], q[1], q[2]], q[3], q[4], '#ffffff', { plane:true, yaw:q[5]||0, w:q[6]||2, h:q[7]||0.5 });
 
   // فواصل المرحلة: شرقي و/أو جنوبي، ديناميكية مقطعة بعمق حقيقي من جدول واحد
   {
-    const R = mmRuntime.stageRect(g), next = R.stage < 10 ? mmRuntime.CONFIG.upgrades.find((u) => u.id === 'floor').costs[R.stage] : 0;
+    const R = stageRect(g), next = R.stage < 10 ? mmRuntime.CONFIG.upgrades.find((u) => u.id === 'floor').costs[R.stage] : 0;
     const signTxt = '🧱 مرحلة ' + (R.stage + 1) + ' · ' + next + ' ج';
     if (R.x1 < mmRuntime.X1 - 0.001) {
       for (let z = mmRuntime.Z0; z < R.z1 - 0.001; z += 0.75) {
@@ -196,8 +197,8 @@ function drawEnvironment(g, carrying) {
       for (let z = mmRuntime.Z0 + 0.4; z < R.z1; z += 1.5) mmRuntime.boxShape(R.x1 - 0.17, 1.35, z, 0.07, 2.85, 0.09, 0, '#68401d', {});
       const sz = (mmRuntime.Z0 + R.z1) / 2;
       mmRuntime.boxShape(R.x1 - 0.22, 2.05, sz, 0.06, 0.86, 2.6, 0, '#173d5c', { grad: true });
-      mmRuntime.label3([R.x1 - 0.27, 2.22, sz], '🧱 توسعة المحل', 0.28, '#ffffff', { plane: true, yaw: -Math.PI / 2, w: 2.4, h: 0.38 });
-      mmRuntime.label3([R.x1 - 0.27, 1.82, sz], signTxt + ' من الإدارة', 0.16, '#ffd166', { plane: true, yaw: -Math.PI / 2, w: 2.4, h: 0.26 });
+      label3([R.x1 - 0.27, 2.22, sz], '🧱 توسعة المحل', 0.28, '#ffffff', { plane: true, yaw: -Math.PI / 2, w: 2.4, h: 0.38 });
+      label3([R.x1 - 0.27, 1.82, sz], signTxt + ' من الإدارة', 0.16, '#ffd166', { plane: true, yaw: -Math.PI / 2, w: 2.4, h: 0.26 });
     }
     if (R.z1 < mmRuntime.Z1 - 0.001) {
       for (let x = mmRuntime.X0; x < R.x1 - 0.001; x += 0.75) {
@@ -208,8 +209,8 @@ function drawEnvironment(g, carrying) {
       for (let x = mmRuntime.X0 + 0.4; x < R.x1; x += 1.5) mmRuntime.boxShape(x, 1.35, R.z1 - 0.17, 0.09, 2.85, 0.07, 0, '#68401d', {});
       const sx2 = -8.5;
       mmRuntime.boxShape(sx2, 2.05, R.z1 - 0.22, 2.6, 0.86, 0.06, 0, '#173d5c', { grad: true });
-      mmRuntime.label3([sx2, 2.22, R.z1 - 0.27], '🧱 توسعة المحل', 0.28, '#ffffff', { plane: true, yaw: Math.PI, w: 2.4, h: 0.38 });
-      mmRuntime.label3([sx2, 1.82, R.z1 - 0.27], signTxt + ' من الإدارة', 0.16, '#ffd166', { plane: true, yaw: Math.PI, w: 2.4, h: 0.26 });
+      label3([sx2, 2.22, R.z1 - 0.27], '🧱 توسعة المحل', 0.28, '#ffffff', { plane: true, yaw: Math.PI, w: 2.4, h: 0.38 });
+      label3([sx2, 1.82, R.z1 - 0.27], signTxt + ' من الإدارة', 0.16, '#ffd166', { plane: true, yaw: Math.PI, w: 2.4, h: 0.26 });
     }
   }
   // الرفوف والتلاجات (كل وحدة = منتجين، ومكانها حر)
@@ -243,8 +244,8 @@ function drawEnvironment(g, carrying) {
       mmRuntime.boxShape(sx - 0.10, 1.05, 1.02, 0.035, 0.78, 0.045, 0, '#e2ebf0', {}); mmRuntime.boxShape(sx + 0.10, 1.05, 1.02, 0.035, 0.78, 0.045, 0, '#e2ebf0', {});   // مقابض
       for (let k = 0; k < 6; k++) mmRuntime.boxShape(sx - 0.42 + k * 0.17, 0.10, 0.955, 0.11, 0.025, 0.02, 0, '#26313a', { noedge: true });   // تهوية
       mmRuntime.boxShape(sx + 0.42, 2.12, 0.965, 0.34, 0.16, 0.025, 0, '#101820', {});
-      mmRuntime.label3([sx + 0.42, 2.12, 0.985], (g.maint && g.maint.fridge) ? '9°C !' : '3°C', 0.11, (g.maint && g.maint.fridge) ? '#ff9a86' : '#7ee0ff', { plane: true, yaw: 0, w: 0.30, h: 0.13 });
-      mmRuntime.label3([sx - 0.28, 2.12, 0.965], bt === 'juice' ? '❄ عصاير' : '❄ لحوم وجبن', 0.12, '#ffffff', { plane: true, yaw: 0, w: 0.72, h: 0.16 });
+      label3([sx + 0.42, 2.12, 0.985], (g.maint && g.maint.fridge) ? '9°C !' : '3°C', 0.11, (g.maint && g.maint.fridge) ? '#ff9a86' : '#7ee0ff', { plane: true, yaw: 0, w: 0.30, h: 0.13 });
+      label3([sx - 0.28, 2.12, 0.965], bt === 'juice' ? '❄ عصاير' : '❄ لحوم وجبن', 0.12, '#ffffff', { plane: true, yaw: 0, w: 0.72, h: 0.16 });
     } else {
     for (let k = 0; k < 6; k++) {
       mmRuntime.boxShape(sx - 0.51 + k * 0.204, 1.02, 0.16, 0.19, 2.04, 0.07, 0, k % 2 ? '#a9713d' : '#96622f', { grad: true });
@@ -270,27 +271,27 @@ function drawEnvironment(g, carrying) {
     mmRuntime.boxShape(sx, 1.99, 0.9, 1.2, 0.035, 0.02, 0, fr ? '#ffffff' : '#fff6d8', { bias: 0.3, noedge: true });
     const tiers = [0.47, 1.0, 1.53], cap = mmRuntime.capOf(g);
     for (let sd = 0; sd < 2; sd++) {
-      const s = b * 2 + sd, it = mmRuntime.slotItem(g, s), hx = sx + (sd ? 0.3 : -0.3);
-      if (!it) { mmRuntime.boxShape(hx, 1.0, 0.96, 0.42, 0.20, 0.025, 0, '#e7e0cf', {}); mmRuntime.label3([hx, 1.0, 0.98], 'فاضي', 0.12, '#6b5a45', { plane:true, yaw:0, w:0.36, h:0.16 }); continue; }
+      const s = b * 2 + sd, it = slotItem(g, s), hx = sx + (sd ? 0.3 : -0.3);
+      if (!it) { mmRuntime.boxShape(hx, 1.0, 0.96, 0.42, 0.20, 0.025, 0, '#e7e0cf', {}); label3([hx, 1.0, 0.98], 'فاضي', 0.12, '#6b5a45', { plane:true, yaw:0, w:0.36, h:0.16 }); continue; }
       const stock = g.shelves[it.id].stock;
       mmRuntime.boxShape(hx, 2.3, 0.5, 0.56, 0.4, 0.1, 0, it.color, {});
-      mmRuntime.label3([hx, 2.3, 0.56], it.id, 0.27, '#fff', { kind:'icon', plane:true, yaw:0, w:0.48, h:0.35 });
+      label3([hx, 2.3, 0.56], it.id, 0.27, '#fff', { kind:'icon', plane:true, yaw:0, w:0.48, h:0.35 });
       const vis = stock <= 0 ? 0 : Math.max(1, Math.round(stock / cap * 6));
-      for (let n = 0; n < vis; n++) { const tk = Math.min(2, Math.floor(n / 2)); mmRuntime.drawProduct(mmRuntime.IDX[it.id], hx - 0.13 + (n % 2) * 0.26, tiers[tk] + 0.05, 0.52 + TOFF[tk], 1.0, 1); }
+      for (let n = 0; n < vis; n++) { const tk = Math.min(2, Math.floor(n / 2)); drawProduct(mmRuntime.IDX[it.id], hx - 0.13 + (n % 2) * 0.26, tiers[tk] + 0.05, 0.52 + TOFF[tk], 1.0, 1); }
       const pr2 = g.prices[it.id] != null ? g.prices[it.id] : it.price;
       mmRuntime.boxShape(hx, 1.86, 0.982, 0.56, 0.30, 0.015, 0, '#f6efdd', { bias: 0.1 });
       mmRuntime.boxShape(hx, 1.995, 0.982, 0.56, 0.03, 0.015, 0, '#d94a3a', { noedge: true });
-      mmRuntime.label3([hx, 1.925, 0.995], it.name, 0.095, '#3a2a1c', { plane:true, yaw:0, w:0.50, h:0.13 });
-      mmRuntime.label3([hx, 1.80, 0.995], pr2 + ' ج', 0.12, pr2 > it.price * 1.3 ? '#a3281c' : '#1f6b3a', { plane:true, yaw:0, w:0.48, h:0.15 });
+      label3([hx, 1.925, 0.995], it.name, 0.095, '#3a2a1c', { plane:true, yaw:0, w:0.50, h:0.13 });
+      label3([hx, 1.80, 0.995], pr2 + ' ج', 0.12, pr2 > it.price * 1.3 ? '#a3281c' : '#1f6b3a', { plane:true, yaw:0, w:0.48, h:0.15 });
       if (stock === 0) { mmRuntime.boxShape(hx, 0.86, 0.93, 0.5, 0.2, 0.04, 0, '#e5383b', {}); mmRuntime.boxShape(hx, 0.86, 0.96, 0.34, 0.05, 0.02, 0, '#fff', {}); }
     }
-    mmRuntime.shadowEllipse(sx, 0.62, 0.6, 0.34, 0.1);
+    shadowEllipse(sx, 0.62, 0.6, 0.34, 0.1);
   }
   const cullR = 26;
   for (let b = 0; b < mmRuntime.NB; b++) {
     const ddx = mmRuntime.bayX(b) - mmRuntime.cam.p[0], ddz = mmRuntime.bayZ(b) - mmRuntime.cam.p[2];
     if (ddx * ddx + ddz * ddz > cullR * cullR && g.hold !== b) continue;
-    mmRuntime.tfOn(mmRuntime.bayX(b), 0.55, mmRuntime.bayA(b), 0, mmRuntime.bayZ(b) - 0.55); drawBay(b); mmRuntime.tfOff();
+    tfOn(mmRuntime.bayX(b), 0.55, mmRuntime.bayA(b), 0, mmRuntime.bayZ(b) - 0.55); drawBay(b); tfOff();
   }
 
   // لوحات معلقة فوق الممر (لافتات اقسام)
@@ -300,14 +301,14 @@ function drawEnvironment(g, carrying) {
       mmRuntime.boxShape(x + 0.62, 4.06, z, 0.045, 1.46, 0.045, 0, '#9a9a94', { noedge: true });
       mmRuntime.boxShape(x, 3.02, z, 1.75, 0.62, 0.07, 0, col, { grad: true });
       mmRuntime.boxShape(x, 2.68, z, 1.75, 0.06, 0.07, 0, '#ffffff', { noedge: true });
-      mmRuntime.label3([x, 3.02, z + 0.042], txt, 0.28, '#ffffff', { plane:true, yaw:0, w:1.58, h:0.50 }); mmRuntime.label3([x, 3.02, z - 0.042], txt, 0.28, '#ffffff', { plane:true, yaw:Math.PI, w:1.58, h:0.50 });
+      label3([x, 3.02, z + 0.042], txt, 0.28, '#ffffff', { plane:true, yaw:0, w:1.58, h:0.50 }); label3([x, 3.02, z - 0.042], txt, 0.28, '#ffffff', { plane:true, yaw:Math.PI, w:1.58, h:0.50 });
     };
-    const _R = mmRuntime.stageRect(g), hangIn = (x, z, t, c) => { if (x < _R.x1 - 0.5 && z < _R.z1 - 0.5) hang(x, z, t, c); };
+    const _R = stageRect(g), hangIn = (x, z, t, c) => { if (x < _R.x1 - 0.5 && z < _R.z1 - 0.5) hang(x, z, t, c); };
     hangIn(-12.5, -8, 'خضار وفواكه', '#2e9e5b'); hangIn(12.5, -12, 'ألبان وبيض', '#2a6fb0');
     hangIn(-12.5, 12, 'لحوم ودواجن', '#d64541'); hangIn(-4, 6, 'بقالة معلبة', '#e8a13c');
     hangIn(6.5, 6, 'وجبات خفيفة', '#8e44ad'); hangIn(9, 12, 'مجمدات', '#3f86b8'); hangIn(18, 4, 'مشروبات', '#2e9e5b');
   }
-  mmRuntime.drawNorthGlass(g);
+  drawNorthGlass(g);
   // ------- بوابة المدخل الشمالي -------
   {
     mmRuntime.boxShape(gL - 0.12, mmRuntime.GATE.h / 2, mmRuntime.Z0 + 0.1, 0.24, mmRuntime.GATE.h, 0.26, 0, '#b9bfc4', { grad: true });
@@ -321,15 +322,15 @@ function drawEnvironment(g, carrying) {
       const gx0 = mmRuntime.GATE.x - 2.1, gx1 = mmRuntime.GATE.x + 2.1, gy0 = mmRuntime.GATE.h + 0.26, gy1 = mmRuntime.GATE.h + 0.88;
       quadF([gx0, gy0, mmRuntime.Z0 + 0.02], [gx1, gy0, mmRuntime.Z0 + 0.02], [gx1, gy1, mmRuntime.Z0 + 0.02], [gx0, gy1, mmRuntime.Z0 + 0.02], nBack, mmRuntime.hex(mmRuntime.v2Theme(g).dark), lb, { noedge: true });
       quadF([gx0 + 0.08, gy0 + 0.08, mmRuntime.Z0 + 0.026], [gx1 - 0.08, gy0 + 0.08, mmRuntime.Z0 + 0.026], [gx1 - 0.08, gy1 - 0.08, mmRuntime.Z0 + 0.026], [gx0 + 0.08, gy1 - 0.08, mmRuntime.Z0 + 0.026], nBack, mmRuntime.hex(mmRuntime.v2Theme(g).accent), lb, { grad: true, noedge: true });
-      const rrg = mmRuntime.textRatio(mmRuntime.v2ShopName(g), true) + 0.4;
+      const rrg = textRatio(mmRuntime.v2ShopName(g), true) + 0.4;
       const szg = Math.min(0.44, ((gx1 - gx0) - 0.5) / rrg, (gy1 - gy0) - 0.26);
-      mmRuntime.label3([mmRuntime.GATE.x, (gy0 + gy1) / 2, mmRuntime.Z0 + 0.055], mmRuntime.v2ShopName(g), szg, '#ffffff', { plane:true, yaw:0, w:3.85, h:0.48 });
+      label3([mmRuntime.GATE.x, (gy0 + gy1) / 2, mmRuntime.Z0 + 0.055], mmRuntime.v2ShopName(g), szg, '#ffffff', { plane:true, yaw:0, w:3.85, h:0.48 });
     }
   }
 
   // ------- الكاشير -------
-  mmRuntime.drawTill(g); mmRuntime.drawManagement(g);
-  if (mmRuntime.lvl(g, 'till2')) mmRuntime.drawTill2(g);
+  drawTill(g); drawManagement(g);
+  if (mmRuntime.lvl(g, 'till2')) drawTill2(g);
 
   {
     const fx = mmRuntime.FRIDGE.x, fz = mmRuntime.FRIDGE.z, on = !!(g.phase === 'playing' && g.nearPC), pulse = g.blink;
@@ -338,7 +339,7 @@ function drawEnvironment(g, carrying) {
     mmRuntime.boxShape(fx + 0.26, 1.1, fz - 0.2, 0.03, 0.5, 0.05, 0, '#8a949c', { noedge: true });
     mmRuntime.boxShape(fx + 0.26, 0.55, fz - 0.2, 0.03, 0.3, 0.05, 0, '#8a949c', { noedge: true });
     mmRuntime.boxShape(fx + 0.255, 0.95, fz, 0.012, 0.02, 0.68, 0, '#9aa6ae', { noedge: true });
-    mmRuntime.shadowEllipse(fx + 0.1, fz, 0.5, 0.5, 0.12);
+    shadowEllipse(fx + 0.1, fz, 0.5, 0.5, 0.12);
   }
   if (mmRuntime.lvl(g, 'island')) {
     const ix = mmRuntime.ISLAND.x, iz = mmRuntime.ISLAND.z;
@@ -346,27 +347,27 @@ function drawEnvironment(g, carrying) {
     mmRuntime.boxShape(ix, 0.93, iz, mmRuntime.ISLAND.hw * 2 + 0.1, 0.07, mmRuntime.ISLAND.hd * 2 + 0.08, 0, mmRuntime.C_WOOD_L, { grad: true, bias: 0.15 });
     for (let k = 0; k < 6; k++) {
       mmRuntime.boxShape(ix - 0.84 + k * 0.336, 1.06, iz, 0.29, 0.18, 0.5, 0, mmRuntime.ITEMS[k].color, { grad: true });
-      mmRuntime.drawProduct(k, ix - 0.84 + k * 0.336, 1.15, iz, 1.0, 1);
+      drawProduct(k, ix - 0.84 + k * 0.336, 1.15, iz, 1.0, 1);
     }
     mmRuntime.boxShape(ix - 0.95, 1.5, iz, 0.05, 1.0, 0.05, 0, '#6b625a', {});
     mmRuntime.boxShape(ix + 0.95, 1.5, iz, 0.05, 1.0, 0.05, 0, '#6b625a', {});
     mmRuntime.boxShape(ix, 1.92, iz, 1.9, 0.34, 0.06, 0, '#c0392b', {});
-    mmRuntime.label3([ix, 1.92, iz + 0.04], 'عروض اليوم', 0.22, '#fff', { plane:true, yaw:0, w:1.72, h:0.29 }); mmRuntime.label3([ix, 1.92, iz - 0.04], 'عروض اليوم', 0.22, '#fff', { plane:true, yaw:Math.PI, w:1.72, h:0.29 });
-    mmRuntime.shadowEllipse(ix, iz, 1.2, 0.55, 0.16);
+    label3([ix, 1.92, iz + 0.04], 'عروض اليوم', 0.22, '#fff', { plane:true, yaw:0, w:1.72, h:0.29 }); label3([ix, 1.92, iz - 0.04], 'عروض اليوم', 0.22, '#fff', { plane:true, yaw:Math.PI, w:1.72, h:0.29 });
+    shadowEllipse(ix, iz, 1.2, 0.55, 0.16);
   }
   // منصة استلام غرب المحل جوه البداية، جنب باب المخزن
   mmRuntime.boxShape(mmRuntime.DOCK.x, 0.06, mmRuntime.DOCK.z, mmRuntime.DOCK.hw * 2, 0.12, mmRuntime.DOCK.hd * 2, 0, '#8b6b43', { grad: true });
   for (let sI = 0; sI < mmRuntime.NS; sI++) {
-    const it = mmRuntime.slotItem(g, sI); if (!it || !(g.door[it.id] > 0)) continue;
-    const dp = mmRuntime.doorP(g, sI), x = dp[0], PZ = dp[1], cn = Math.ceil((g.door[it.id] || 0) / mmRuntime.E.cartonSize);
+    const it = slotItem(g, sI); if (!it || !(g.door[it.id] > 0)) continue;
+    const dp = doorP(g, sI), x = dp[0], PZ = dp[1], cn = Math.ceil((g.door[it.id] || 0) / mmRuntime.E.cartonSize);
     mmRuntime.boxShape(x, 0.3, PZ, 0.34, 0.36, 0.42, 0, '#c8955a', { grad: true });
     mmRuntime.boxShape(x + 0.18, 0.3, PZ, 0.012, 0.16, 0.22, 0, it.color, { noedge: true });
     if (cn >= 2) mmRuntime.boxShape(x, 0.66, PZ, 0.32, 0.34, 0.40, 0, '#d6a56a', { grad: true });
-    mmRuntime.label3([x + 0.20, 0.30, PZ], it.id, 0.13, '#fff', { kind:'icon', plane:true, yaw:Math.PI/2, w:0.18, h:0.16 });
+    label3([x + 0.20, 0.30, PZ], it.id, 0.13, '#fff', { kind:'icon', plane:true, yaw:Math.PI/2, w:0.18, h:0.16 });
   }
   mmRuntime.boxShape(mmRuntime.LX0 + 0.06, 2.72, mmRuntime.DOCK.z, 0.07, 0.38, 1.7, 0, '#6b4423', { grad: true });
-  mmRuntime.label3([mmRuntime.LX0 + 0.11, 2.72, mmRuntime.DOCK.z], 'استلام الطلبيات', 0.20, '#ffffff', { plane:true, yaw:Math.PI/2, w:1.55, h:0.30 });
-  if (mmRuntime.ENV.ov) mmRuntime.drawOutsideDyn(g, 0, true);
+  label3([mmRuntime.LX0 + 0.11, 2.72, mmRuntime.DOCK.z], 'استلام الطلبيات', 0.20, '#ffffff', { plane:true, yaw:Math.PI/2, w:1.55, h:0.30 });
+  if (mmRuntime.ENV.ov) drawOutsideDyn(g, 0, true);
 }
 
   return {

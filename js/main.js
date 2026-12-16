@@ -2,10 +2,11 @@
 // ترتيب init هو ترتيب عبارات v2-8 الأصلي: بيانات ومشهد، ثم محرك WebGL2، ثم أنظمة اللعبة.
 import { createRuntime, createGlRuntime } from './core/runtime.js';
 import { install_config } from './data/config.js';
+import { install_suppliersData } from './data/suppliers-data.js';
 import { install_catalog } from './data/catalog-and-bays.js';
 import { install_layout } from './data/store-layout.js';
 import { install_math } from './core/math.js';
-import { install_townData } from './systems/town-data.js';
+import { install_townData } from './data/town-data.js';
 import { install_lighting } from './engine/lighting.js';
 import { install_camera } from './engine/camera.js';
 import { install_geometry } from './engine/geometry.js';
@@ -32,16 +33,20 @@ import { install_modes } from './systems/modes.js';
 import { install_menus } from './ui/menus.js';
 import { install_roster } from './systems/employees-roster.js';
 import { install_suppliers } from './systems/suppliers.js';
-import { install_upgrades } from './systems/upgrades-and-days.js';
+import { install_upgrades } from './systems/upgrades.js';
+import { install_days } from './systems/days.js';
 import { install_uiState } from './ui/ui-state.js';
-import { install_economy } from './systems/economy-and-inventory.js';
-import { install_town } from './systems/reputation-and-weather.js';
+import { install_economy } from './systems/economy.js';
+import { install_inventory } from './systems/inventory.js';
+import { install_reputation } from './systems/reputation.js';
+import { install_weather } from './systems/weather.js';
 import { install_maintenance } from './systems/maintenance.js';
 import { install_online } from './systems/online-orders.js';
-import { install_cleanliness } from './systems/cleanliness-and-town-tick.js';
+import { install_cleanliness } from './systems/cleanliness.js';
+import { install_townTick } from './systems/town-tick.js';
 import { install_townUi } from './ui/town-ui.js';
 import { install_townScene } from './scene/town-scene.js';
-import { install_management } from './ui/management-panels.js';
+import { install_management } from './ui/management/index.js';
 import { install_shopUi } from './ui/shop-ui.js';
 import { install_storeActions } from './systems/store-actions.js';
 import { install_checkoutInput } from './systems/checkout-input.js';
@@ -63,6 +68,7 @@ const mmRuntime = createRuntime();
 const glRuntime = createGlRuntime();
 const modules = {
   config: install_config(mmRuntime),
+  suppliersData: install_suppliersData(mmRuntime),
   catalog: install_catalog(mmRuntime),
   layout: install_layout(mmRuntime),
   math: install_math(mmRuntime),
@@ -94,12 +100,16 @@ const modules = {
   roster: install_roster(mmRuntime),
   suppliers: install_suppliers(mmRuntime),
   upgrades: install_upgrades(mmRuntime),
+  days: install_days(mmRuntime),
   uiState: install_uiState(mmRuntime),
   economy: install_economy(mmRuntime),
-  town: install_town(mmRuntime),
+  inventory: install_inventory(mmRuntime),
+  reputation: install_reputation(mmRuntime),
+  weather: install_weather(mmRuntime),
   maintenance: install_maintenance(mmRuntime),
   online: install_online(mmRuntime),
   cleanliness: install_cleanliness(mmRuntime),
+  townTick: install_townTick(mmRuntime),
   townUi: install_townUi(mmRuntime),
   townScene: install_townScene(mmRuntime),
   management: install_management(mmRuntime),
@@ -121,6 +131,7 @@ const modules = {
   loop: install_loop(mmRuntime),
 };
 modules.config.init();
+modules.suppliersData.init();
 modules.catalog.init();
 modules.layout.init();
 modules.math.init();
@@ -157,12 +168,16 @@ function startGame(root, opts) {
   modules.roster.init();
   modules.suppliers.init();
   modules.upgrades.init();
+  modules.days.init();
   modules.uiState.init();
   modules.economy.init();
-  modules.town.init();
+  modules.inventory.init();
+  modules.reputation.init();
+  modules.weather.init();
   modules.maintenance.init();
   modules.online.init();
   modules.cleanliness.init();
+  modules.townTick.init();
   modules.townUi.init();
   modules.townScene.init();
   modules.management.init();

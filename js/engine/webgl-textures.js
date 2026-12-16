@@ -4,6 +4,7 @@ export function install_glTextures(mmRuntime, glRuntime) {
   glRuntime.labelTex = labelTex;
 
 function labelTex(kind, text, color, bold, size) {
+    const { drawIcon } = mmRuntime;
     let bk = glRuntime.BUCK[glRuntime.BUCK.length - 1]; for (let i = 0; i < glRuntime.BUCK.length; i++) if (glRuntime.BUCK[i] >= size * 0.92) { bk = glRuntime.BUCK[i]; break; }
     const key = kind + '|' + text + '|' + color + '|' + bold + '|' + bk;
     let e = glRuntime.texCache.get(key);
@@ -11,7 +12,7 @@ function labelTex(kind, text, color, bold, size) {
     const S = 1.6; const c = document.createElement('canvas'); const x = c.getContext('2d');
     if (kind === 'icon') {
       const px = Math.round(bk * 1.3 * S); c.width = c.height = Math.max(8, px);
-      x.scale(S, S); mmRuntime.drawIcon(x, text, bk * 0.65, bk * 0.65, Math.max(3.5, bk * 0.52));
+      x.scale(S, S); drawIcon(x, text, bk * 0.65, bk * 0.65, Math.max(3.5, bk * 0.52));
       e = { w: bk * 1.3, h: bk * 1.3 };
     } else {
       x.font = (bold ? '700 ' : '') + bk + 'px ' + mmRuntime.EMOJI_FONT;

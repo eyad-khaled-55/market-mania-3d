@@ -4,7 +4,8 @@ export function install_uiState(mmRuntime) {
   mmRuntime.icoImg = icoImg;
 
 function icoImg(id) {
-    if (!mmRuntime.icoCache[id]) { const c = document.createElement('canvas'); c.width = c.height = 64; mmRuntime.drawIcon(c.getContext('2d'), id, 32, 32, 22); mmRuntime.icoCache[id] = c.toDataURL(); }
+    const { drawIcon } = mmRuntime;
+    if (!mmRuntime.icoCache[id]) { const c = document.createElement('canvas'); c.width = c.height = 64; drawIcon(c.getContext('2d'), id, 32, 32, 22); mmRuntime.icoCache[id] = c.toDataURL(); }
     return '<img class="mm-ico" src="' + mmRuntime.icoCache[id] + '" alt="">';
   }
 

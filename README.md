@@ -10,6 +10,7 @@
 ## العقد المعماري
 - `js/main.js` للربط والتشغيل فقط.
 - كل وحدة تصدّر `install_*` تسجّل دوالها أولًا ثم ترجع `init()`؛ ده يحافظ على رفع الدوال وترتيب تهيئة v2-8.
+- Phase 1 قسّمت اللوحات والأنظمة المذكورة وفككت داخل الدوال الدوال المسجلة الثابتة فقط؛ الحالة الحية والقابلة لإعادة التعيين بقيت عبر `mmRuntime` حتى Phase 2.
 - `mmRuntime` حالة اللعبة المشتركة الصريحة، و`glRuntime` حالة WebGL الخاصة. ملف runtime لا يحتوي منطق لعبة.
 - مفاتيح الحفظ لم تتغير: `market-mania-3d-save` و`market-mania-3d-best`، إضافة لمفتاح الإعدادات داخل CONFIG.
 - خطافات الاختبار `window.__mm` و`window.__mmt` محفوظة.
@@ -19,11 +20,12 @@
 |---|---|
 | `css/game.css` | كل CSS |
 | `js/core/runtime.js` | عقد الحالة المشتركة فقط |
-| `js/data/config.js` | CONFIG والاقتصاد الأساسي وبيانات الموردين |
+| `js/data/config.js` | CONFIG والاقتصاد الأساسي |
+| `js/data/suppliers-data.js` | بيانات الموردين الثلاثة |
 | `js/data/catalog-and-bays.js` | المنتجات والرفوف والخانات والمراحل المساعدة |
 | `js/data/store-layout.js` | أبعاد المحل والمخزن والكاشير والإدارة |
 | `js/core/math.js` | حسابات ومتجهات وألوان |
-| `js/systems/town-data.js` | طقس ومواسم ومنافس وسمعة وتخصيص: بيانات وتهيئة |
+| `js/data/town-data.js` | طقس ومواسم ومنافس وسمعة وتخصيص: بيانات وتهيئة |
 | `js/engine/lighting.js` | إضاءة المشهد المشتركة |
 | `js/engine/camera.js` | الكاميرا ومنظورها |
 | `js/engine/geometry.js` | الأوجه والمواد والمصابيح والأشكال الهندسية |
@@ -50,16 +52,26 @@
 | `js/ui/menus.js` | القوائم والبدء والاستمرار والإعدادات |
 | `js/systems/employees-roster.js` | قائمة العمال المتعددين ومحطات الكاشير |
 | `js/systems/suppliers.js` | الموردون والتفاوض والعقود والفواتير والديون |
-| `js/systems/upgrades-and-days.js` | التغييرات المؤجلة والترقيات وبدء اليوم |
+| `js/systems/upgrades.js` | التغييرات المؤجلة والترقيات |
+| `js/systems/days.js` | بدء اليوم الجديد |
 | `js/ui/ui-state.js` | حالة واجهة الإدارة والأيقونات |
-| `js/systems/economy-and-inventory.js` | الأسعار والمخزون والسلة والطلب الفوري |
-| `js/systems/reputation-and-weather.js` | السمعة والطلب والطقس ومعدل العملاء |
+| `js/systems/economy.js` | الأسعار والأجور والتكاليف وتأثير الأمن |
+| `js/systems/inventory.js` | المخزون والسلة والطلب الفوري |
+| `js/systems/reputation.js` | السمعة والتقييمات |
+| `js/systems/weather.js` | الطقس والطلب ومعدل العملاء وسعة العمال |
 | `js/systems/maintenance.js` | أعطال المصابيح والسير والثلاجة |
 | `js/systems/online-orders.js` | طلبات الأونلاين والتوصيل |
-| `js/systems/cleanliness-and-town-tick.js` | النظافة والصلاحية وحركة الحي |
+| `js/systems/cleanliness.js` | النظافة والصلاحية الحالية |
+| `js/systems/town-tick.js` | حركة الحي والمؤقتات ونهاية اليوم والإعلان |
 | `js/ui/town-ui.js` | واجهات الأونلاين والحي والتخصيص |
 | `js/scene/town-scene.js` | رسم الحي والمطر والعربات والوسخ |
-| `js/ui/management-panels.js` | الحسابات والعمال والموردون والطلب والكتالوج |
+| `js/ui/management/index.js` | ربط لوحات الإدارة بترتيب التسجيل الأصلي |
+| `js/ui/management/accounts.js` | الحسابات |
+| `js/ui/management/workers.js` | العمال |
+| `js/ui/management/ordering.js` | طلب البضاعة والسلة |
+| `js/ui/management/suppliers.js` | الموردون والعقود |
+| `js/ui/management/catalog.js` | الكتالوج |
+| `js/ui/management/shelves.js` | الرفوف والتجهيز |
 | `js/ui/shop-ui.js` | تجهيز الرفوف والإحصاءات والأسعار وربط واجهة الإدارة |
 | `js/systems/store-actions.js` | الأبواب واللافتة والأفعال ونهاية اليوم |
 | `js/systems/checkout-input.js` | شعاع لمس الكاشير الفيزيائي |

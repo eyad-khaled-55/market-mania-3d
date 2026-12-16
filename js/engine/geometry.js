@@ -106,7 +106,8 @@ function faceRGB(f, k) {
 }
 
 function box(cx, cy, cz, sx, sy, sz, yaw, col, opt) {
-  if (mmRuntime.TF) { const _q = mmRuntime.tfp(cx, cz); cx = _q[0]; cz = _q[1]; yaw = mmRuntime.tfa(yaw); }
+    const { tfp, tfa, regionLight, lightAt } = mmRuntime;
+  if (mmRuntime.TF) { const _q = tfp(cx, cz); cx = _q[0]; cz = _q[1]; yaw = tfa(yaw); }
   opt = opt || {};
   const c = Math.cos(yaw || 0), s = Math.sin(yaw || 0);
   const hx = sx / 2, hy = sy / 2, hz = sz / 2, V = [];
@@ -114,17 +115,18 @@ function box(cx, cy, cz, sx, sy, sz, yaw, col, opt) {
     const lx = (i & 1 ? hx : -hx), ly = (i & 2 ? hy : -hy), lz = (i & 4 ? hz : -hz);
     V.push([cx + lx * c + lz * s, cy + ly, cz - lx * s + lz * c]);
   }
-  const region = opt.region === undefined ? mmRuntime.regionLight(cx) : opt.region;
+  const region = opt.region === undefined ? regionLight(cx) : opt.region;
   for (const f of mmRuntime.BOX_FACES) {
     if (f.n[1] < 0 && !opt.bottom) continue;
     const wn = [f.n[0] * c + f.n[2] * s, f.n[1], -f.n[0] * s + f.n[2] * c];
-    pushFace([V[f.i[0]], V[f.i[1]], V[f.i[2]], V[f.i[3]]], wn, col, mmRuntime.lightAt(wn, region), { grad: opt.grad && f.n[1] === 0, stroke: opt.stroke, alpha: opt.alpha, emis: opt.emis, bias: opt.bias, noedge: opt.noedge });
+    pushFace([V[f.i[0]], V[f.i[1]], V[f.i[2]], V[f.i[3]]], wn, col, lightAt(wn, region), { grad: opt.grad && f.n[1] === 0, stroke: opt.stroke, alpha: opt.alpha, emis: opt.emis, bias: opt.bias, noedge: opt.noedge });
   }
 }
 
 // شكل مخروطي (للجسم والأرجل): قاعدة أكبر أو أصغر من القمة
 function frustum(cx, cy, cz, sxB, szB, sxT, szT, sy, yaw, col, opt) {
-  if (mmRuntime.TF) { const _q = mmRuntime.tfp(cx, cz); cx = _q[0]; cz = _q[1]; yaw = mmRuntime.tfa(yaw); }
+    const { tfp, tfa, regionLight, lightAt } = mmRuntime;
+  if (mmRuntime.TF) { const _q = tfp(cx, cz); cx = _q[0]; cz = _q[1]; yaw = tfa(yaw); }
   opt = opt || {};
   const c = Math.cos(yaw || 0), s = Math.sin(yaw || 0);
   const yb = cy - sy / 2, yt = cy + sy / 2;
@@ -132,28 +134,29 @@ function frustum(cx, cy, cz, sxB, szB, sxT, szT, sy, yaw, col, opt) {
   const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
   for (const [ux, uz] of corners) V.push([cx + ux * sxB / 2 * c + uz * szB / 2 * s, yb, cz - ux * sxB / 2 * s + uz * szB / 2 * c]);
   for (const [ux, uz] of corners) V.push([cx + ux * sxT / 2 * c + uz * szT / 2 * s, yt, cz - ux * sxT / 2 * s + uz * szT / 2 * c]);
-  const region = opt.region === undefined ? mmRuntime.regionLight(cx) : opt.region;
+  const region = opt.region === undefined ? regionLight(cx) : opt.region;
   const sides = [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]];
   for (const q of sides) {
     const pts = [V[q[0]], V[q[1]], V[q[2]], V[q[3]]];
     const nn = mmRuntime.norm(mmRuntime.cross(mmRuntime.sub(pts[1], pts[0]), mmRuntime.sub(pts[2], pts[0])));
     const mid = [(pts[0][0] + pts[2][0]) / 2, (pts[0][1] + pts[2][1]) / 2, (pts[0][2] + pts[2][2]) / 2];
     const outward = mmRuntime.dot(nn, mmRuntime.sub(mid, [cx, cy, cz])) > 0 ? nn : [-nn[0], -nn[1], -nn[2]];
-    pushFace(pts, outward, col, mmRuntime.lightAt(outward, region), { grad: opt.grad, stroke: opt.stroke });
+    pushFace(pts, outward, col, lightAt(outward, region), { grad: opt.grad, stroke: opt.stroke });
   }
   const top = [V[4], V[5], V[6], V[7]];
-  pushFace(top, [0, 1, 0], col, mmRuntime.lightAt([0, 1, 0], region), {});
-  if (opt.bottom) pushFace([V[3], V[2], V[1], V[0]], [0, -1, 0], col, mmRuntime.lightAt([0, -1, 0], region), {});
+  pushFace(top, [0, 1, 0], col, lightAt([0, 1, 0], region), {});
+  if (opt.bottom) pushFace([V[3], V[2], V[1], V[0]], [0, -1, 0], col, lightAt([0, -1, 0], region), {});
 }
 
 // كورة/بيضة مبسطة
 function ball(cx, cy, cz, rx, ry, rz, col, opt) {
-  if (mmRuntime.TF) { const _q = mmRuntime.tfp(cx, cz); cx = _q[0]; cz = _q[1]; }
+    const { tfp, regionLight, lightAt } = mmRuntime;
+  if (mmRuntime.TF) { const _q = tfp(cx, cz); cx = _q[0]; cz = _q[1]; }
   opt = opt || {};
   const seg = Math.round((opt.seg || 9) * 1.7), rings = Math.round((opt.rings || 4) * 1.8);
   const lat0 = opt.lat0 === undefined ? -Math.PI / 2 : opt.lat0;
   const lat1 = opt.lat1 === undefined ? Math.PI / 2 : opt.lat1;
-  const region = opt.region === undefined ? mmRuntime.regionLight(cx) : opt.region;
+  const region = opt.region === undefined ? regionLight(cx) : opt.region;
   const pt = (i, j) => {
     const lon = (i / seg) * Math.PI * 2, lat = lat0 + (lat1 - lat0) * (j / rings);
     const cl = Math.cos(lat), sl = Math.sin(lat);
@@ -164,14 +167,15 @@ function ball(cx, cy, cz, rx, ry, rz, col, opt) {
       const a = pt(i, j), b = pt(i + 1, j), c = pt(i + 1, j + 1), d = pt(i, j + 1);
       const mid = [(a[0] + b[0] + c[0] + d[0]) / 4 - cx, (a[1] + b[1] + c[1] + d[1]) / 4 - cy, (a[2] + b[2] + c[2] + d[2]) / 4 - cz];
       const nn = mmRuntime.norm([mid[0] / (rx * rx), mid[1] / (ry * ry), mid[2] / (rz * rz)]);
-      pushFace([a, b, c, d], nn, col, mmRuntime.lightAt(nn, region), { grad: opt.grad, stroke: opt.stroke, emis: opt.emis, bias: opt.bias, noedge: opt.noedge });
+      pushFace([a, b, c, d], nn, col, lightAt(nn, region), { grad: opt.grad, stroke: opt.stroke, emis: opt.emis, bias: opt.bias, noedge: opt.noedge });
     }
   }
 }
 
 // ظل ناعم على الأرض (3 طبقات)
 function shadowEllipse(cx, cz, rx, rz, alpha) {
-  if (mmRuntime.TF) { const _q = mmRuntime.tfp(cx, cz); cx = _q[0]; cz = _q[1]; }
+    const { tfp } = mmRuntime;
+  if (mmRuntime.TF) { const _q = tfp(cx, cz); cx = _q[0]; cz = _q[1]; }
   const n = 20, ring = (k, a) => {
     const pts = [];
     for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; pts.push([cx + Math.cos(t) * rx * k, 0.012, cz + Math.sin(t) * rz * k]); }
@@ -188,33 +192,35 @@ function shadowEllipse(cx, cz, rx, rz, alpha) {
 
 // صندوق بأي زاوية (لما الأطراف تتلوى)
 function boxR(cx, cy, cz, sx, sy, sz, yaw, pitch, roll, col, opt) {
-  if (mmRuntime.TF) { const _q = mmRuntime.tfp(cx, cz); cx = _q[0]; cz = _q[1]; yaw = mmRuntime.tfa(yaw); }
+    const { tfp, tfa, regionLight, lightAt } = mmRuntime;
+  if (mmRuntime.TF) { const _q = tfp(cx, cz); cx = _q[0]; cz = _q[1]; yaw = tfa(yaw); }
   opt = opt || {};
   const hx = sx / 2, hy = sy / 2, hz = sz / 2, V = [];
   for (let i = 0; i < 8; i++) {
     const r = mmRuntime.rot([(i & 1 ? hx : -hx), (i & 2 ? hy : -hy), (i & 4 ? hz : -hz)], yaw || 0, pitch || 0, roll || 0);
     V.push([cx + r[0], cy + r[1], cz + r[2]]);
   }
-  const region = opt.region === undefined ? mmRuntime.regionLight(cx) : opt.region;
+  const region = opt.region === undefined ? regionLight(cx) : opt.region;
   for (const f of mmRuntime.BOX_FACES) {
     if (f.n[1] < 0 && !opt.bottom) continue;
     const wn = mmRuntime.rot(f.n, yaw || 0, pitch || 0, roll || 0);
-    pushFace([V[f.i[0]], V[f.i[1]], V[f.i[2]], V[f.i[3]]], wn, col, mmRuntime.lightAt(wn, region), { grad: opt.grad && Math.abs(f.n[1]) > 0.5, stroke: opt.stroke, alpha: opt.alpha, emis: opt.emis, bias: opt.bias, noedge: opt.noedge });
+    pushFace([V[f.i[0]], V[f.i[1]], V[f.i[2]], V[f.i[3]]], wn, col, lightAt(wn, region), { grad: opt.grad && Math.abs(f.n[1]) > 0.5, stroke: opt.stroke, alpha: opt.alpha, emis: opt.emis, bias: opt.bias, noedge: opt.noedge });
   }
 }
 
 // أسطوانة رأسية ناعمة (علب وزجاجات): ضلوع كتير + غطاء
 function cylY(cx, cy, cz, rb, rt, h, col, opt) {
-  if (mmRuntime.TF) { const _q = mmRuntime.tfp(cx, cz); cx = _q[0]; cz = _q[1]; }
+    const { tfp, regionLight, lightAt } = mmRuntime;
+  if (mmRuntime.TF) { const _q = tfp(cx, cz); cx = _q[0]; cz = _q[1]; }
   opt = opt || {};
-  const seg = opt.seg || 24, region = opt.region === undefined ? mmRuntime.regionLight(cx) : opt.region;
+  const seg = opt.seg || 24, region = opt.region === undefined ? regionLight(cx) : opt.region;
   const yb = cy, yt = cy + h;
   const P = (i, r, y) => { const a = i / seg * Math.PI * 2; return [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r]; };
   for (let i = 0; i < seg; i++) {
     const am = (i + 0.5) / seg * Math.PI * 2, nn = [Math.cos(am), 0.15 * (rb - rt) / Math.max(h, 1e-3) * 4, Math.sin(am)];
-    pushFace([P(i, rb, yb), P(i + 1, rb, yb), P(i + 1, rt, yt), P(i, rt, yt)], nn, col, mmRuntime.lightAt(nn, region), { grad: opt.grad, noedge: true, bias: opt.bias });
+    pushFace([P(i, rb, yb), P(i + 1, rb, yb), P(i + 1, rt, yt), P(i, rt, yt)], nn, col, lightAt(nn, region), { grad: opt.grad, noedge: true, bias: opt.bias });
   }
-  if (!opt.notop) { const top = []; for (let i = 0; i < seg; i++) top.push(P(i, rt, yt)); pushFace(top.reverse(), [0, 1, 0], opt.topCol || col, mmRuntime.lightAt([0, 1, 0], region), { bias: opt.bias }); }
+  if (!opt.notop) { const top = []; for (let i = 0; i < seg; i++) top.push(P(i, rt, yt)); pushFace(top.reverse(), [0, 1, 0], opt.topCol || col, lightAt([0, 1, 0], region), { bias: opt.bias }); }
 }
 
   return {

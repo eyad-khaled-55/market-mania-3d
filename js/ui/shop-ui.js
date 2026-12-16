@@ -12,48 +12,51 @@ export function install_shopUi(mmRuntime) {
   mmRuntime.closeShop = closeShop;
 
 function buyShelves(t, n) {
+    const { toast, snd, syncBays, unlockAch, writeSave, startShelfQueue } = mmRuntime;
     n = mmRuntime.cleanQty(n);
-    if (!mmRuntime.BAY_TYPES[t] || !n) { mmRuntime.toast('اكتب عدد رفوف أكبر من صفر', 2200); return false; }
+    if (!mmRuntime.BAY_TYPES[t] || !n) { toast('اكتب عدد رفوف أكبر من صفر', 2200); return false; }
     const tot = n * mmRuntime.BAY_TYPES[t].cost;
-    if (tot > mmRuntime.g.coins) { mmRuntime.toast('💸 فلوسك مش كفاية · ' + n + ' رف بـ ' + tot + ' ج ومعاك ' + mmRuntime.g.coins + ' ج · ما اتخصمش حاجة', 3800); mmRuntime.snd('angry', 0.35); return false; }
-    mmRuntime.syncBays(mmRuntime.g); mmRuntime.g.coins -= tot;
+    if (tot > mmRuntime.g.coins) { toast('💸 فلوسك مش كفاية · ' + n + ' رف بـ ' + tot + ' ج ومعاك ' + mmRuntime.g.coins + ' ج · ما اتخصمش حاجة', 3800); snd('angry', 0.35); return false; }
+    syncBays(mmRuntime.g); mmRuntime.g.coins -= tot;
     for (let k = 0; k < n; k++) {
       let b = mmRuntime.g.bays.indexOf(null);
       if (b < 0) { b = mmRuntime.g.bays.length; mmRuntime.g.bays.push(null); mmRuntime.g.slots.push(null, null); mmRuntime.g.bplace.push({ x: 0, z: 0, a: 0 }); }
       mmRuntime.g.bays[b] = t; mmRuntime.g.slots[b * 2] = null; mmRuntime.g.slots[b * 2 + 1] = null; mmRuntime.g.unplaced.push(b);
     }
-    mmRuntime.g.placementPaused = false; mmRuntime.syncBays(mmRuntime.g); mmRuntime.snd('coin', 0.8); mmRuntime.unlockAch('upgrade'); mmRuntime.writeSave();
-    if (mmRuntime.g.phase === 'playing' && mmRuntime.holdBay < 0 && !mmRuntime.player.carry) { closeShop(); mmRuntime.startShelfQueue(); }
-    else { mmRuntime.toast(mmRuntime.g.phase === 'playing' ? '🪵 الرفوف دخلت قائمة الوضع · خلّص اللي في إيدك أو كمّلها من تجهيز المحل' : '🪵 ' + n + ' رف مدفوع ومحفوظ · هيكونوا في إيدك أول اليوم الجاي ورا بعضهم', 3800); renderShop(); }
+    mmRuntime.g.placementPaused = false; syncBays(mmRuntime.g); snd('coin', 0.8); unlockAch('upgrade'); writeSave();
+    if (mmRuntime.g.phase === 'playing' && mmRuntime.holdBay < 0 && !mmRuntime.player.carry) { closeShop(); startShelfQueue(); }
+    else { toast(mmRuntime.g.phase === 'playing' ? '🪵 الرفوف دخلت قائمة الوضع · خلّص اللي في إيدك أو كمّلها من تجهيز المحل' : '🪵 ' + n + ' رف مدفوع ومحفوظ · هيكونوا في إيدك أول اليوم الجاي ورا بعضهم', 3800); renderShop(); }
     return true;
   }
 
 function fitAction(str) {
+    const { toast, startShelfQueue, syncBays, snd, writeSave, slotOf, slotItem } = mmRuntime;
     const p = str.split(':'), a = p[0];
     if (a === 'buy') { buyShelves(p[1], mmRuntime.ui.shelfQty[p[1]]); return; }
     if (a === 'resume') {
       if (mmRuntime.g.phase !== 'playing') return;
-      if (mmRuntime.player.carry) { mmRuntime.toast('سيب الكرتونة الأول وبعدين كمّل وضع الرفوف', 2600); return; }
-      mmRuntime.g.placementPaused = false; closeShop(); if (mmRuntime.holdBay < 0) mmRuntime.startShelfQueue(); return;
+      if (mmRuntime.player.carry) { toast('سيب الكرتونة الأول وبعدين كمّل وضع الرفوف', 2600); return; }
+      mmRuntime.g.placementPaused = false; closeShop(); if (mmRuntime.holdBay < 0) startShelfQueue(); return;
     }
     if (a === 'refund') {
-      mmRuntime.syncBays(mmRuntime.g);
+      syncBays(mmRuntime.g);
       const refund = mmRuntime.g.unplaced.reduce((x, b) => x + mmRuntime.BAY_TYPES[mmRuntime.g.bays[b]].cost, 0);
       mmRuntime.g.unplaced.forEach((b) => { mmRuntime.g.bays[b] = null; mmRuntime.g.slots[b * 2] = null; mmRuntime.g.slots[b * 2 + 1] = null; });
       mmRuntime.g.unplaced = []; mmRuntime.g.placementPaused = false;
       if (mmRuntime.holdNew) { mmRuntime.holdBay = -1; mmRuntime.holdNew = false; mmRuntime.g.hold = null; }
-      mmRuntime.g.coins += refund; mmRuntime.syncBays(mmRuntime.g); mmRuntime.NAV.ready = false; mmRuntime.snd('coin', 0.7);
-      mmRuntime.toast('↩️ رجعنا الرفوف غير الموضوعة بس · +' + refund + ' ج، والموضوع زي ما هو', 3400); mmRuntime.writeSave(); renderShop(); return;
+      mmRuntime.g.coins += refund; syncBays(mmRuntime.g); mmRuntime.NAV.ready = false; snd('coin', 0.7);
+      toast('↩️ رجعنا الرفوف غير الموضوعة بس · +' + refund + ' ج، والموضوع زي ما هو', 3400); writeSave(); renderShop(); return;
     }
     if (a === 'pick') mmRuntime.ui.pick = +p[1];
     else if (a === 'cancel') mmRuntime.ui.pick = -1;
-    else if (a === 'put') { const s2 = +p[1], id = p[2], it = mmRuntime.ITEMS[mmRuntime.IDX[id]]; if (!it || !mmRuntime.g.listed[id] || mmRuntime.g.slots[s2] || mmRuntime.slotOf(mmRuntime.g, id) >= 0 || !mmRuntime.bayPlaced(mmRuntime.g, s2 >> 1) || mmRuntime.BAY_TYPES[mmRuntime.g.bays[s2 >> 1]].cat !== it.cat) return; mmRuntime.g.slots[s2] = id; mmRuntime.ui.pick = -1; mmRuntime.snd('shelf', 0.6); }
-    else if (a === 'rm') { const s2 = +p[1], it = mmRuntime.slotItem(mmRuntime.g, s2); if (!it) return; if (mmRuntime.g.shelves[it.id].stock > 0) { mmRuntime.g.store[it.id] = (mmRuntime.g.store[it.id] || 0) + mmRuntime.g.shelves[it.id].stock; mmRuntime.g.shelves[it.id].stock = 0; } mmRuntime.g.slots[s2] = null; mmRuntime.snd('click', 0.5); }
-    if (mmRuntime.g.phase === 'dayEnd') mmRuntime.writeSave();
+    else if (a === 'put') { const s2 = +p[1], id = p[2], it = mmRuntime.ITEMS[mmRuntime.IDX[id]]; if (!it || !mmRuntime.g.listed[id] || mmRuntime.g.slots[s2] || slotOf(mmRuntime.g, id) >= 0 || !mmRuntime.bayPlaced(mmRuntime.g, s2 >> 1) || mmRuntime.BAY_TYPES[mmRuntime.g.bays[s2 >> 1]].cat !== it.cat) return; mmRuntime.g.slots[s2] = id; mmRuntime.ui.pick = -1; snd('shelf', 0.6); }
+    else if (a === 'rm') { const s2 = +p[1], it = slotItem(mmRuntime.g, s2); if (!it) return; if (mmRuntime.g.shelves[it.id].stock > 0) { mmRuntime.g.store[it.id] = (mmRuntime.g.store[it.id] || 0) + mmRuntime.g.shelves[it.id].stock; mmRuntime.g.shelves[it.id].stock = 0; } mmRuntime.g.slots[s2] = null; snd('click', 0.5); }
+    if (mmRuntime.g.phase === 'dayEnd') writeSave();
     renderShop();
   }
 
 function statsHTML() {
+    const { icoImg } = mmRuntime;
     const H = mmRuntime.g.hist || [];
     const all = mmRuntime.g.soldAll || {};
     const top = Object.keys(all).filter((k) => mmRuntime.IDX[k] != null).sort((a, b) => all[b] - all[a]).slice(0, 5);
@@ -67,7 +70,7 @@ function statsHTML() {
     const best = H.concat([{ d: mmRuntime.g.day, rev: mmRuntime.g.dayCoins || 0 }]).sort((a, b) => b.rev - a.rev)[0] || { d: mmRuntime.g.day, rev: 0 };
     const ps = mmRuntime.g.payStat || {};
     const pays = ['cash', 'card', 'wallet'].map((k) => '<div class="mm-or"><div class="mm-ce">' + mmRuntime.PAYN[k][1] + '</div><div class="mm-oi"><b>' + mmRuntime.PAYN[k][0] + '</b><small>' + ((ps[k] && ps[k].n) || 0) + ' عملية · ' + ((ps[k] && ps[k].s) || 0) + ' ج</small></div></div>').join('');
-    const tops = top.length ? top.map((k, i) => '<div class="mm-or"><div class="mm-ce">' + mmRuntime.icoImg(k) + '</div><div class="mm-oi"><b>' + (i + 1) + '. ' + mmRuntime.ITEMS[mmRuntime.IDX[k]].name + '</b><small>اتباع ' + all[k] + ' قطعة</small></div></div>').join('') : '<div class="mm-tip">لسه مفيش مبيعات</div>';
+    const tops = top.length ? top.map((k, i) => '<div class="mm-or"><div class="mm-ce">' + icoImg(k) + '</div><div class="mm-oi"><b>' + (i + 1) + '. ' + mmRuntime.ITEMS[mmRuntime.IDX[k]].name + '</b><small>اتباع ' + all[k] + ' قطعة</small></div></div>').join('') : '<div class="mm-tip">لسه مفيش مبيعات</div>';
     return '<div class="mm-tip">إجمالي المبيعات ' + totRev + ' ج · ' + totSrv + ' زبون · أحسن يوم: يوم ' + best.d + ' بـ ' + best.rev + ' ج</div>' +
       '<div class="mm-sec">مبيعات الأيام</div><div class="mm-grid">' + bars + '</div>' +
       '<div class="mm-sec">الأكثر مبيعًا</div><div class="mm-grid">' + tops + '</div>' +
@@ -75,9 +78,10 @@ function statsHTML() {
   }
 
 function priceHTML() {
+    const { rateOf, icoImg } = mmRuntime;
     const rows = mmRuntime.unlocked().map((it) => {
-      const p = mmRuntime.priceOf(it.id), mg = p - it.cost, rt = mmRuntime.rateOf(it.id), mx = Math.round(it.price * mmRuntime.E.priceMaxMul);
-      return '<div class="mm-or"><div class="mm-ce">' + mmRuntime.icoImg(it.id) + '</div>' +
+      const p = mmRuntime.priceOf(it.id), mg = p - it.cost, rt = rateOf(it.id), mx = Math.round(it.price * mmRuntime.E.priceMaxMul);
+      return '<div class="mm-or"><div class="mm-ce">' + icoImg(it.id) + '</div>' +
         '<div class="mm-oi"><b>' + it.name + '</b><small>تكلفتك ' + it.cost + ' · السعر العادي ' + it.price + '</small>' +
         '<small class="' + rt[1] + '">' + rt[0] + ' · ' + (mg < 0 ? 'بتخسر ' + (-mg) : mg === 0 ? 'من غير ربح' : 'ربح ' + mg) + '</small></div>' +
         '<div class="mm-step"><button data-p="' + it.id + '" data-d="-1"' + (p <= 1 ? ' disabled' : '') + '>-</button><span>' + p + ' ج</span><button data-p="' + it.id + '" data-d="1"' + (p >= mx ? ' disabled' : '') + '>+</button></div></div>';
@@ -98,15 +102,17 @@ function posHTML() {   // إعدادات وإحصاءات بس في الإدار
   }
 
 function homeHTML(night) {
-    const lowN = mmRuntime.lowItems().length, upN = mmRuntime.affordableCount();
+    const { affordableCount, ensureV2, debtSummary, pendingList } = mmRuntime;
+    const lowN = mmRuntime.lowItems().length, upN = affordableCount();
     const tiles = mmRuntime.APPS.map((a) => {
-      const bd = a.id === 'online' && mmRuntime.ensureV2(mmRuntime.g).online.length ? '<i>' + mmRuntime.ensureV2(mmRuntime.g).online.length + '</i>' : a.id === 'town' && mmRuntime.ensureV2(mmRuntime.g).dirt.length >= 3 ? '<i>!</i>' : a.id === 'order' && (mmRuntime.debtSummary().overdue || (lowN && !mmRuntime.cartCount())) ? '<i>!</i>' : a.id === 'pos' && mmRuntime.g.till && (mmRuntime.g.till.state === 'pay' || mmRuntime.g.till.state === 'change') ? '<i>!</i>' : (a.id === 'staff' || a.id === 'up') && mmRuntime.pendingList().length ? '<i>⏳</i>' : (a.id === 'up' || a.id === 'expand') && upN ? '<i>' + upN + '</i>' : '';
+      const bd = a.id === 'online' && ensureV2(mmRuntime.g).online.length ? '<i>' + ensureV2(mmRuntime.g).online.length + '</i>' : a.id === 'town' && ensureV2(mmRuntime.g).dirt.length >= 3 ? '<i>!</i>' : a.id === 'order' && (debtSummary().overdue || (lowN && !mmRuntime.cartCount())) ? '<i>!</i>' : a.id === 'pos' && mmRuntime.g.till && (mmRuntime.g.till.state === 'pay' || mmRuntime.g.till.state === 'change') ? '<i>!</i>' : (a.id === 'staff' || a.id === 'up') && pendingList().length ? '<i>⏳</i>' : (a.id === 'up' || a.id === 'expand') && upN ? '<i>' + upN + '</i>' : '';
       return '<button class="mm-app" data-tab="' + a.id + '" style="--c:' + a.col + '"><span class="ic">' + a.ico + bd + '</span><b>' + a.name + '</b></button>';
     }).join('');
     return '<div class="mm-desk">' + tiles + '</div>';
   }
 
 function renderShop(flash) {
+    const { accHTML, orderHTML, debtSummary, cartBarHTML, fitHTML, v2OnlineHTML, v2TownHTML, v2StyleHTML, staffHTML, wagesNow, upgradeCards, pendingHTML, tutTip, applyOrderFilter } = mmRuntime;
     const night = mmRuntime.ui.mode === 'night';
     if (flash) mmRuntime.ui.flash = flash;
     mmRuntime.ui.station = 'mgmt';
@@ -118,55 +124,56 @@ function renderShop(flash) {
       body = homeHTML(night);
       left = night ? (lowN && !mmRuntime.cartCount() && !mmRuntime.g.orders.length ? '<span class="mm-warnline">⚠️ فيه أصناف قربت تخلص · افتح المورد</span>' : '') : '<span style="opacity:.8">اختار تطبيق · أو كمّل اليوم</span>';
     } else if (mmRuntime.ui.tab === 'acc') {
-      body = mmRuntime.accHTML(night);
+      body = accHTML(night);
       left = night ? (lowN && !mmRuntime.cartCount() && !mmRuntime.g.orders.length ? '<span class="mm-warnline">⚠️ فيه أصناف قربت تخلص · اطلبها قبل اليوم الجاي</span>' : '') : '';
     } else if (mmRuntime.ui.tab === 'order') {
-      body = mmRuntime.orderHTML();
-      left = mmRuntime.ui.sub === 'cat' ? '<span style="opacity:.85">المنتج الجديد بيتضاف مرة واحدة بس</span>' : mmRuntime.ui.sub === 'suppliers' ? '<span>🧾 ديون <b>' + mmRuntime.debtSummary().total + ' ج</b>' + (mmRuntime.debtSummary().overdue ? ' · متأخر ' + mmRuntime.debtSummary().overdue + ' ج' : '') + '</span>' : mmRuntime.cartBarHTML(night);
+      body = orderHTML();
+      left = mmRuntime.ui.sub === 'cat' ? '<span style="opacity:.85">المنتج الجديد بيتضاف مرة واحدة بس</span>' : mmRuntime.ui.sub === 'suppliers' ? '<span>🧾 ديون <b>' + debtSummary().total + ' ج</b>' + (debtSummary().overdue ? ' · متأخر ' + debtSummary().overdue + ' ج' : '') + '</span>' : cartBarHTML(night);
     } else if (mmRuntime.ui.tab === 'price') {
       body = priceHTML();
       left = '<span style="opacity:.85">السعر العادي = الكل بيشتري · أغلى = ربح أكتر بس ناس هتمشي · أرخص = زباين أكتر وربح أقل</span>';
     } else if (mmRuntime.ui.tab === 'fit') {
-      body = mmRuntime.fitHTML();
+      body = fitHTML();
       left = '<span>🪙 ' + mmRuntime.g.coins + ' · رفوف بلا عدد محدود' + (mmRuntime.g.unplaced.length ? ' · مستنية الوضع ' + mmRuntime.g.unplaced.length : '') + '</span>';
     } else if (mmRuntime.ui.tab === 'stats') {
       body = statsHTML();
       left = '<span style="opacity:.85">أرقامك من أول يوم لحد النهاردة</span>';
     } else if (mmRuntime.ui.tab === 'online') {
-      body = mmRuntime.v2OnlineHTML(); left = '<span style="opacity:.85">🛵 طلبات بوقت ومكسب أكبر</span>';
+      body = v2OnlineHTML(); left = '<span style="opacity:.85">🛵 طلبات بوقت ومكسب أكبر</span>';
     } else if (mmRuntime.ui.tab === 'town') {
-      body = mmRuntime.v2TownHTML(); left = '<span style="opacity:.85">⭐ السمعة والطقس والمواسم والنضافة والصلاحية</span>';
+      body = v2TownHTML(); left = '<span style="opacity:.85">⭐ السمعة والطقس والمواسم والنضافة والصلاحية</span>';
     } else if (mmRuntime.ui.tab === 'style') {
-      body = mmRuntime.v2StyleHTML(); left = '<span style="opacity:.85">🎨 الاسم واليافطة والألوان والأرضية</span>';
+      body = v2StyleHTML(); left = '<span style="opacity:.85">🎨 الاسم واليافطة والألوان والأرضية</span>';
     } else if (mmRuntime.ui.tab === 'pos') {
       body = posHTML();
       left = '<span style="opacity:.85">🧾 قبول الدفع والإحصاءات · الحساب عند الكاونتر نفسه</span>';
     } else if (mmRuntime.ui.tab === 'staff') {
-      body = mmRuntime.staffHTML();
-      left = '<span>👷 مرتبات النهاردة <b>' + mmRuntime.wagesNow() + ' ج</b> · بكرة <b>' + mmRuntime.wagesProjected() + ' ج</b></span>';
+      body = staffHTML();
+      left = '<span>👷 مرتبات النهاردة <b>' + wagesNow() + ' ج</b> · بكرة <b>' + mmRuntime.wagesProjected() + ' ج</b></span>';
     } else {
-      body = '<div class="mm-ups">' + mmRuntime.upgradeCards(mmRuntime.ui.flash, mmRuntime.ui.tab) + '</div>';
+      body = '<div class="mm-ups">' + upgradeCards(mmRuntime.ui.flash, mmRuntime.ui.tab) + '</div>';
     }
     if (night && mmRuntime.runMode === 'story') body = (mmRuntime.dayEndSave === true
       ? '<div class="mm-autosave ok" id="mm-autosave">💾 اتحفظ تقدم اليوم ' + mmRuntime.g.day + ' تلقائيًا في نفس المتصفح والموقع</div>'
       : '<div class="mm-autosave bad" id="mm-autosave">⚠️ الحفظ التلقائي ما نجحش في المتصفح ده · التقدم لسه قدامك بس ما اتكتبش <button class="mm-btn2" data-act="retry-save">جرّب الحفظ تاني</button></div>') + body;
-    if (['home', 'staff', 'up'].includes(mmRuntime.ui.tab)) body = mmRuntime.pendingHTML() + body;
+    if (['home', 'staff', 'up'].includes(mmRuntime.ui.tab)) body = pendingHTML() + body;
     if (mmRuntime.runMode === 'daily' && (mmRuntime.ui.tab === 'staff' || mmRuntime.ui.tab === 'up')) body = '<div class="mm-tip">📅 التحدي يوم واحد · دي للتصفح بس هنا عشان مفيش يوم جديد يوصل فيه الشراء</div>' + body;
     const app = mmRuntime.APPS.find((a) => a.id === mmRuntime.ui.tab);
     mmRuntime.sp.innerHTML = '<div class="mm-sp-head"><div class="mm-tabs">' +
       (mmRuntime.ui.tab !== 'home' ? '<button class="mm-tab" data-tab="home" style="flex:0 0 auto;padding:7px 12px">🏠 سطح المكتب</button>' : '') +
       '<span class="mm-apptitle">' + (app ? app.ico + ' ' + app.name : '🛠️ كمبيوتر التطويرات والإدارة') + '</span>' +
       '</div><div class="mm-bank">🪙 ' + mmRuntime.g.coins + '</div></div>' +
-      '<div class="mm-sp-body">' + mmRuntime.tutTip() + body + '</div>' +
+      '<div class="mm-sp-body">' + tutTip() + body + '</div>' +
       '<div class="mm-sp-foot"><div class="mm-foot-l">' + left + '</div>' +
       '<button class="mm-btn" data-act="' + (night ? 'next' : 'close') + '">' + (night ? '▶ اليوم ' + (mmRuntime.g.day + 1) : '⏻ اقفل الإدارة') + '</button></div>';
     mmRuntime.sp.classList.add('on');
-    const nb = mmRuntime.sp.querySelector('.mm-sp-body'); if (nb) nb.scrollTop = sy; mmRuntime.applyOrderFilter();
+    const nb = mmRuntime.sp.querySelector('.mm-sp-body'); if (nb) nb.scrollTop = sy; applyOrderFilter();
   }
 
 function openShop(mode, tab, station) {
-    if (mode === 'day' && (station === 'pos')) { mmRuntime.enterTill(); return; }
-    mmRuntime.releasePointerLock();   // الإدارة محتاجة مؤشر
+    const { enterTill, releasePointerLock } = mmRuntime;
+    if (mode === 'day' && (station === 'pos')) { enterTill(); return; }
+    releasePointerLock();   // الإدارة محتاجة مؤشر
     mmRuntime.ui.station = 'mgmt';
     mmRuntime.ui.open = true; mmRuntime.ui.sub = 'order'; mmRuntime.ui.cf = 'all'; mmRuntime.ui.pick = -1; mmRuntime.ui.mode = mode;
     mmRuntime.ui.tab = tab ? tab : (mode === 'night' ? 'acc' : 'home'); mmRuntime.ui.flash = null;
@@ -179,6 +186,7 @@ function closeShop() { mmRuntime.ui.open = false; mmRuntime.sp.classList.remove(
 
   return {
     init() {
+    const { snd, v2OnlineAction, v2StyleAction, toast, writeSave, ensureV2, shortagePlan, ensureSupply, fireStaff, negotiateSupplier, acceptSupplierOffer, signContract, cancelContract, payInvoice, queueStaff, buy, placeOrder, nextDay, applyOrderFilter, refreshCartBar, refreshContractSummary } = mmRuntime;
 mmRuntime.ROOM_MAX = 4;
 mmRuntime.growCost = () => 500 + 200 * (((mmRuntime.g && mmRuntime.g.room && mmRuntime.g.room.w) || 0));
 mmRuntime.APPS = [
@@ -199,48 +207,48 @@ mmRuntime.PAYN = { cash: ['كاش', '💵'], card: ['كارت', '💳'], wallet:
 mmRuntime.sp.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const d = b.getAttribute('data-d') | 0;
-    if (b.hasAttribute('data-tab')) { mmRuntime.ui.tab = b.getAttribute('data-tab'); mmRuntime.snd('click', 0.4); renderShop(); return; }
-    if (b.hasAttribute('data-v2online')) { mmRuntime.v2OnlineAction(b.getAttribute('data-v2online')); return; }
-    if (b.hasAttribute('data-v2style')) { mmRuntime.v2StyleAction(b.getAttribute('data-v2style')); return; }
-    if (b.hasAttribute('data-v2discount')) { const id = b.getAttribute('data-v2discount'); mmRuntime.g.prices[id] = Math.max(1, Math.round(mmRuntime.refOf(id) * 0.8)); mmRuntime.toast('عملت خصم سريع على ' + mmRuntime.ITEMS[mmRuntime.IDX[id]].name, 2000); if (mmRuntime.g.phase === 'dayEnd') mmRuntime.writeSave(); renderShop(); return; }
-    if (b.hasAttribute('data-v2name')) { const inp = mmRuntime.sp.querySelector('#mm-v2name'), nm = inp ? inp.value.trim().slice(0, 24) : ''; if (nm) { mmRuntime.ensureV2(mmRuntime.g).custom.name = nm; mmRuntime.toast('🏪 اليافطة بقت: ' + nm, 2400); if (mmRuntime.g.phase === 'dayEnd') mmRuntime.writeSave(); } renderShop(); return; }
+    if (b.hasAttribute('data-tab')) { mmRuntime.ui.tab = b.getAttribute('data-tab'); snd('click', 0.4); renderShop(); return; }
+    if (b.hasAttribute('data-v2online')) { v2OnlineAction(b.getAttribute('data-v2online')); return; }
+    if (b.hasAttribute('data-v2style')) { v2StyleAction(b.getAttribute('data-v2style')); return; }
+    if (b.hasAttribute('data-v2discount')) { const id = b.getAttribute('data-v2discount'); mmRuntime.g.prices[id] = Math.max(1, Math.round(mmRuntime.refOf(id) * 0.8)); toast('عملت خصم سريع على ' + mmRuntime.ITEMS[mmRuntime.IDX[id]].name, 2000); if (mmRuntime.g.phase === 'dayEnd') writeSave(); renderShop(); return; }
+    if (b.hasAttribute('data-v2name')) { const inp = mmRuntime.sp.querySelector('#mm-v2name'), nm = inp ? inp.value.trim().slice(0, 24) : ''; if (nm) { ensureV2(mmRuntime.g).custom.name = nm; toast('🏪 اليافطة بقت: ' + nm, 2400); if (mmRuntime.g.phase === 'dayEnd') writeSave(); } renderShop(); return; }
     if (b.hasAttribute('data-sub')) { mmRuntime.ui.sub = b.getAttribute('data-sub'); renderShop(); return; }
     if (b.hasAttribute('data-cf')) { mmRuntime.ui.cf = b.getAttribute('data-cf'); renderShop(); return; }
     if (b.hasAttribute('data-fit')) { fitAction(b.getAttribute('data-fit')); return; }
-    if (b.hasAttribute('data-list')) { const id = b.getAttribute('data-list'), it = mmRuntime.ITEMS[mmRuntime.IDX[id]]; if (it && !mmRuntime.g.listed[id] && mmRuntime.g.coins >= it.list) { mmRuntime.g.coins -= it.list; mmRuntime.g.listed[id] = 1; mmRuntime.snd('coin', 0.8); mmRuntime.toast(it.name + ' اتضاف للكتالوج · حطه على رف من 🏪 تجهيز المحل', 2600); if (mmRuntime.g.phase === 'dayEnd') mmRuntime.writeSave(); renderShop(); } return; }
-    if (b.hasAttribute('data-pos')) { const m = b.getAttribute('data-pos'); const acc = mmRuntime.g.pos.accept; const onN = mmRuntime.CONFIG.pay.filter((x) => acc[x]).length; if (acc[m] && onN <= 1) { mmRuntime.toast('لازم طريقة دفع واحدة شغّالة على الأقل', 1800); return; } acc[m] = !acc[m]; mmRuntime.snd('click', 0.5); if (mmRuntime.g.phase === 'dayEnd') mmRuntime.writeSave(); renderShop(); return; }
-    if (b.hasAttribute('data-short')) { const _p = mmRuntime.shortagePlan(); mmRuntime.g.cart = Object.assign({}, _p.plan); mmRuntime.toast('🧾 السلة اتجهزت بـ ' + _p.total + ' ج · راجعها ودوس «اطلب» لو تمام', 3200); renderShop(); return; }
+    if (b.hasAttribute('data-list')) { const id = b.getAttribute('data-list'), it = mmRuntime.ITEMS[mmRuntime.IDX[id]]; if (it && !mmRuntime.g.listed[id] && mmRuntime.g.coins >= it.list) { mmRuntime.g.coins -= it.list; mmRuntime.g.listed[id] = 1; snd('coin', 0.8); toast(it.name + ' اتضاف للكتالوج · حطه على رف من 🏪 تجهيز المحل', 2600); if (mmRuntime.g.phase === 'dayEnd') writeSave(); renderShop(); } return; }
+    if (b.hasAttribute('data-pos')) { const m = b.getAttribute('data-pos'); const acc = mmRuntime.g.pos.accept; const onN = mmRuntime.CONFIG.pay.filter((x) => acc[x]).length; if (acc[m] && onN <= 1) { toast('لازم طريقة دفع واحدة شغّالة على الأقل', 1800); return; } acc[m] = !acc[m]; snd('click', 0.5); if (mmRuntime.g.phase === 'dayEnd') writeSave(); renderShop(); return; }
+    if (b.hasAttribute('data-short')) { const _p = shortagePlan(); mmRuntime.g.cart = Object.assign({}, _p.plan); toast('🧾 السلة اتجهزت بـ ' + _p.total + ' ج · راجعها ودوس «اطلب» لو تمام', 3200); renderShop(); return; }
     if (b.hasAttribute('data-ofilter')) { mmRuntime.ui.orderFilter = b.getAttribute('data-ofilter'); renderShop(); return; }
     if (b.hasAttribute('data-o')) { const id = b.getAttribute('data-o'); mmRuntime.g.cart[id] = mmRuntime.cleanQty(mmRuntime.cleanQty(mmRuntime.g.cart[id]) + d); renderShop(); return; }
     if (b.hasAttribute('data-oclear')) { mmRuntime.g.cart[b.getAttribute('data-oclear')] = 0; renderShop(); return; }
     if (b.hasAttribute('data-shelfstep')) { const k = b.getAttribute('data-shelfstep'); mmRuntime.ui.shelfQty[k] = mmRuntime.cleanQty(mmRuntime.cleanQty(mmRuntime.ui.shelfQty[k]) + d); renderShop(); return; }
-    if (b.hasAttribute('data-p')) { const id = b.getAttribute('data-p'); mmRuntime.g.prices[id] = mmRuntime.clamp(mmRuntime.priceOf(id) + d, 1, Math.round(mmRuntime.refOf(id) * mmRuntime.E.priceMaxMul)); if (mmRuntime.g.tut && mmRuntime.g.tut.step === 4) mmRuntime.g.tut.priced = true; if (mmRuntime.g.phase === 'dayEnd') mmRuntime.writeSave(); renderShop(); return; }
-    if (b.hasAttribute('data-supplier')) { mmRuntime.ensureSupply().selected = b.getAttribute('data-supplier'); mmRuntime.writeSave(); renderShop(); return; }
-    if (b.hasAttribute('data-fire')) { if (mmRuntime.fireStaff(+b.getAttribute('data-fire'))) renderShop(); return; }
-    if (b.hasAttribute('data-neg')) { const id = b.getAttribute('data-neg'), inp = mmRuntime.sp.querySelector('[data-negreq="' + id + '"]'); mmRuntime.negotiateSupplier(id, inp ? inp.value : mmRuntime.ui.negReq[id]); renderShop(); return; }
-    if (b.hasAttribute('data-offer')) { mmRuntime.acceptSupplierOffer(b.getAttribute('data-offer')); renderShop(); return; }
+    if (b.hasAttribute('data-p')) { const id = b.getAttribute('data-p'); mmRuntime.g.prices[id] = mmRuntime.clamp(mmRuntime.priceOf(id) + d, 1, Math.round(mmRuntime.refOf(id) * mmRuntime.E.priceMaxMul)); if (mmRuntime.g.tut && mmRuntime.g.tut.step === 4) mmRuntime.g.tut.priced = true; if (mmRuntime.g.phase === 'dayEnd') writeSave(); renderShop(); return; }
+    if (b.hasAttribute('data-supplier')) { ensureSupply().selected = b.getAttribute('data-supplier'); writeSave(); renderShop(); return; }
+    if (b.hasAttribute('data-fire')) { if (fireStaff(+b.getAttribute('data-fire'))) renderShop(); return; }
+    if (b.hasAttribute('data-neg')) { const id = b.getAttribute('data-neg'), inp = mmRuntime.sp.querySelector('[data-negreq="' + id + '"]'); negotiateSupplier(id, inp ? inp.value : mmRuntime.ui.negReq[id]); renderShop(); return; }
+    if (b.hasAttribute('data-offer')) { acceptSupplierOffer(b.getAttribute('data-offer')); renderShop(); return; }
     if (b.hasAttribute('data-c')) { const id = b.getAttribute('data-c'); mmRuntime.ui.contractQty[id] = mmRuntime.cleanQty(mmRuntime.cleanQty(mmRuntime.ui.contractQty[id]) + d); renderShop(); return; }
-    if (b.hasAttribute('data-sign')) { if (mmRuntime.signContract(mmRuntime.ensureSupply().selected, mmRuntime.ui.contractQty)) mmRuntime.ui.contractQty = {}; renderShop(); return; }
-    if (b.hasAttribute('data-cancel-contract')) { mmRuntime.cancelContract(+b.getAttribute('data-cancel-contract')); renderShop(); return; }
-    if (b.hasAttribute('data-payinv')) { const id = b.getAttribute('data-payinv'), inp = mmRuntime.sp.querySelector('[data-payamt="' + id + '"]'); if (mmRuntime.payInvoice(+id, inp ? inp.value : mmRuntime.ui.payAmt[id])) delete mmRuntime.ui.payAmt[id]; renderShop(); return; }
+    if (b.hasAttribute('data-sign')) { if (signContract(ensureSupply().selected, mmRuntime.ui.contractQty)) mmRuntime.ui.contractQty = {}; renderShop(); return; }
+    if (b.hasAttribute('data-cancel-contract')) { cancelContract(+b.getAttribute('data-cancel-contract')); renderShop(); return; }
+    if (b.hasAttribute('data-payinv')) { const id = b.getAttribute('data-payinv'), inp = mmRuntime.sp.querySelector('[data-payamt="' + id + '"]'); if (payInvoice(+id, inp ? inp.value : mmRuntime.ui.payAmt[id])) delete mmRuntime.ui.payAmt[id]; renderShop(); return; }
     if (b.hasAttribute('data-hire')) {
       const hp = b.getAttribute('data-hire').split(':');
-      if (mmRuntime.queueStaff(hp[0], +hp[1] || 0)) renderShop();
+      if (queueStaff(hp[0], +hp[1] || 0)) renderShop();
       return;
     }
-    if (b.hasAttribute('data-up')) { const id = b.getAttribute('data-up'); if (mmRuntime.buy(id)) { mmRuntime.ui.flash = id; renderShop(id); } return; }
+    if (b.hasAttribute('data-up')) { const id = b.getAttribute('data-up'); if (buy(id)) { mmRuntime.ui.flash = id; renderShop(id); } return; }
     const act = b.getAttribute('data-act');
-    if (act === 'place') { mmRuntime.placeOrder(); renderShop(); }
+    if (act === 'place') { placeOrder(); renderShop(); }
     else if (act === 'clear-cart') { mmRuntime.g.cart = {}; renderShop(); }
-    else if (act === 'retry-save') { mmRuntime.writeSave(); renderShop(); }
-    else if (act === 'next') { mmRuntime.nextDay(); }
+    else if (act === 'retry-save') { writeSave(); renderShop(); }
+    else if (act === 'next') { nextDay(); }
     else if (act === 'close') { closeShop(); }
   });
 mmRuntime.sp.addEventListener('input', (e) => {
     const el = e.target;
-    if (el.id === 'mm-order-search') { mmRuntime.ui.orderQ = el.value; mmRuntime.applyOrderFilter(); return; }
-    if (el.hasAttribute && el.hasAttribute('data-oqty')) { mmRuntime.g.cart[el.getAttribute('data-oqty')] = mmRuntime.cleanQty(el.value); mmRuntime.refreshCartBar(); return; }
-    if (el.hasAttribute && el.hasAttribute('data-cqty')) { mmRuntime.ui.contractQty[el.getAttribute('data-cqty')] = mmRuntime.cleanQty(el.value); mmRuntime.refreshContractSummary(); return; }
+    if (el.id === 'mm-order-search') { mmRuntime.ui.orderQ = el.value; applyOrderFilter(); return; }
+    if (el.hasAttribute && el.hasAttribute('data-oqty')) { mmRuntime.g.cart[el.getAttribute('data-oqty')] = mmRuntime.cleanQty(el.value); refreshCartBar(); return; }
+    if (el.hasAttribute && el.hasAttribute('data-cqty')) { mmRuntime.ui.contractQty[el.getAttribute('data-cqty')] = mmRuntime.cleanQty(el.value); refreshContractSummary(); return; }
     if (el.hasAttribute && el.hasAttribute('data-negreq')) { mmRuntime.ui.negReq[el.getAttribute('data-negreq')] = mmRuntime.cleanQty(el.value); return; }
     if (el.hasAttribute && el.hasAttribute('data-payamt')) { mmRuntime.ui.payAmt[el.getAttribute('data-payamt')] = mmRuntime.cleanQty(el.value); return; }
     if (el.hasAttribute && el.hasAttribute('data-shelfqty')) {

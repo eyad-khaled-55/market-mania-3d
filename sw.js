@@ -1,7 +1,7 @@
 // ماركت مانيا — service worker. All paths are relative to this file,
 // so the game works at a domain root OR any subpath (e.g. /market-mania/).
 // Bump CACHE on every release that changes index.html or the icons.
-const CACHE = 'market-mania-v2-11-free-shelves';
+const CACHE = 'market-mania-v2-12-management-ui';
 const PRECACHE = [
   './index.html',
   './manifest.webmanifest',

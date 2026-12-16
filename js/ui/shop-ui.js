@@ -112,11 +112,22 @@ function posHTML() {   // إعدادات وإحصاءات بس في الإدار
 function homeHTML(night) {
     const { affordableCount, ensureV2, debtSummary, pendingList } = mmRuntime;
     const lowN = mmRuntime.lowItems().length, upN = affordableCount();
-    const tiles = mmRuntime.APPS.map((a) => {
+    const tile = (id, cls) => {
+      const a = mmRuntime.APPS.find((x) => x.id === id);
       const bd = a.id === 'online' && ensureV2(mmRuntime.g).online.length ? '<i>' + ensureV2(mmRuntime.g).online.length + '</i>' : a.id === 'town' && ensureV2(mmRuntime.g).dirt.length >= 3 ? '<i>!</i>' : a.id === 'order' && (debtSummary().overdue || (lowN && !mmRuntime.cartCount())) ? '<i>!</i>' : a.id === 'pos' && mmRuntime.g.till && (mmRuntime.g.till.state === 'pay' || mmRuntime.g.till.state === 'change') ? '<i>!</i>' : (a.id === 'staff' || a.id === 'up') && pendingList().length ? '<i>⏳</i>' : (a.id === 'up' || a.id === 'expand') && upN ? '<i>' + upN + '</i>' : '';
-      return '<button class="mm-app" data-tab="' + a.id + '" style="--c:' + a.col + '"><span class="ic">' + a.ico + bd + '</span><b>' + a.name + '</b></button>';
-    }).join('');
-    return '<div class="mm-desk">' + tiles + '</div>';
+      return { bd: bd, html: '<button class="mm-app' + (cls ? ' ' + cls : '') + '" data-tab="' + a.id + '" style="--c:' + a.col + '"><span class="ic">' + a.ico + bd + '</span><b>' + a.name + '</b></button>' };
+    };
+    const group = (name, ids, cls) => {
+      const ts = ids.map((id) => tile(id, cls));
+      return { bd: ts.some((t) => t.bd), html: '<section class="mm-grp"><h3 class="mm-grp-h">' + name + '</h3><div class="mm-grp-b">' + ts.map((t) => t.html).join('') + '</div></section>' };
+    };
+    const stock = group('المخزون', ['order'], 'mm-big'), sell = group('البيع', ['price', 'fit', 'online']), people = group('الناس', ['staff']);
+    const dev = group('التطوير', ['up', 'expand', 'style']), money = group('الفلوس والمتابعة', ['acc', 'stats', 'town']);
+    const more = (gs) => '<details class="mm-more"><summary>باقي الإدارة' + (gs.some((g) => g.bd) ? '<i class="mm-dot"></i>' : '') + '</summary><div class="mm-more-b">' + gs.map((g) => g.html).join('') + '</div></details>';
+    // النهار: المخزون الأول وأكبر، ثم البيع والناس؛ الليل: المتابعة والتطوير الأول. الباقي على بعد لمسة واحدة، مفيش وصول اتشال.
+    const body = night ? money.html + dev.html + stock.html + more([sell, people])
+      : stock.html + sell.html + people.html + more([dev, money]);
+    return '<div class="mm-desk">' + '<div class="mm-posbar">' + tile('pos', 'mm-posfixed').html + '</div>' + body + '</div>';
   }
 
 function renderShop(flash) {
@@ -203,12 +214,12 @@ mmRuntime.APPS = [
     { id: 'pos', ico: '🧾', name: 'الكاشير', col: '#4f6bed' },
     { id: 'online', ico: '🛵', name: 'طلبات أونلاين', col: '#12877a' },
     { id: 'town', ico: '🌦️', name: 'الحي والسمعة', col: '#3a7ca5' },
-    { id: 'style', ico: '🎨', name: 'شكل المحل', col: '#a23b72' },
+    { id: 'style', ico: '🎨', name: 'ديكور المحل', col: '#a23b72' },
     { id: 'acc', ico: '📊', name: 'الحساب', col: '#8e5bd1' },
-    { id: 'fit', ico: '🏪', name: 'تجهيز المحل', col: '#7b4fd1' },
+    { id: 'fit', ico: '🏪', name: 'الرفوف', col: '#7b4fd1' },
     { id: 'stats', ico: '📈', name: 'إحصائيات', col: '#2a9d8f' },
     { id: 'staff', ico: '👥', name: 'التوظيف', col: '#d1495b' },
-    { id: 'expand', ico: '🏗️', name: 'التوسعة', col: '#c9702b' },
+    { id: 'expand', ico: '🏗️', name: 'توسعة المحل', col: '#c9702b' },
     { id: 'up', ico: '🛠️', name: 'الترقيات', col: '#3a7d44' },
   ];
 mmRuntime.PAYN = { cash: ['كاش', '💵'], card: ['كارت', '💳'], wallet: ['محفظة', '📱'] };

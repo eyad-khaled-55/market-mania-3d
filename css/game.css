@@ -198,3 +198,28 @@ html,body{margin:0;padding:0;height:100%;width:100%;background:#0b0908;overflow:
 .mm-worker{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}.mm-worker span{display:inline-flex;gap:5px;align-items:center;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:4px 8px;font-size:11.5px;font-weight:800}.mm-worker button{border:0;border-radius:999px;padding:3px 8px;font:900 11px inherit;cursor:pointer;background:#ff9a86;color:#431207}
 .mm-debt{border:1.5px solid #ffd166;background:rgba(84,53,10,.88);border-radius:12px;padding:8px 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}.mm-debt.bad{border-color:#ff7a66;background:rgba(95,25,18,.92)}
 .mm-inline{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.mm-inline input{width:72px;height:34px;box-sizing:border-box;text-align:center;border-radius:9px;border:1.5px solid rgba(255,209,102,.8);background:#17110d;color:#fff;font:900 14px inherit}
+/* قائمة الإدارة: مجموعات بدل 12 أيقونة في مستوى واحد (واجهة بس) */
+.mm-desk{flex-direction:column;flex-wrap:nowrap;align-content:stretch;justify-content:flex-start;gap:8px;padding:2px 2px 8px;width:100%;max-width:980px;margin:0 auto;box-sizing:border-box}
+.mm-posbar{position:sticky;top:0;z-index:3;background:linear-gradient(160deg,#102e50,#0a1a30);padding:2px 0 4px}
+.mm-app.mm-posfixed{width:100%;min-width:0;min-height:56px;flex-direction:row;justify-content:center;gap:10px;border:1.5px solid rgba(126,178,255,.75);background:rgba(79,107,237,.28);border-radius:14px;padding:5px 12px;box-sizing:border-box}
+.mm-app.mm-posfixed .ic{width:42px;height:42px;font-size:24px;border-radius:12px;flex:none}
+.mm-app.mm-posfixed b{font-size:16px}
+.mm-grp{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:15px;padding:6px 9px 8px}
+.mm-grp-h{margin:0 0 5px;font-size:13px;font-weight:900;color:#ffd166;text-align:right}
+.mm-grp-b{display:flex;flex-wrap:wrap;gap:7px}
+.mm-grp-b .mm-app{flex:1 1 100px;width:auto;min-width:94px;min-height:76px;justify-content:center;padding:5px 4px;border-radius:13px;background:rgba(255,255,255,.05);box-sizing:border-box}
+.mm-grp-b .mm-app .ic{width:48px;height:48px;font-size:26px}
+.mm-grp-b .mm-app.mm-big{min-height:88px;border:1.5px solid rgba(126,224,192,.8);background:rgba(42,157,143,.3)}
+.mm-grp-b .mm-app.mm-big .ic{width:58px;height:58px;font-size:32px}
+.mm-grp-b .mm-app.mm-big b{font-size:16px}
+.mm-more{border:1px dashed rgba(255,255,255,.3);border-radius:15px;padding:2px 6px 6px}
+.mm-more>summary{cursor:pointer;list-style:none;min-height:48px;display:flex;align-items:center;justify-content:center;gap:7px;font-weight:900;font-size:14px;color:#cfe6ff;touch-action:manipulation}
+.mm-more>summary::-webkit-details-marker{display:none}
+.mm-more>summary:after{content:"▾";color:#ffd166}
+.mm-more[open]>summary:after{content:"▴"}
+.mm-more:not([open]) .mm-more-b{display:none}
+.mm-more-b{display:flex;flex-direction:column;gap:8px}
+.mm-dot{width:10px;height:10px;border-radius:99px;background:#e5383b;border:1.5px solid #fff;flex:none}
+@media (max-height:460px),(orientation:portrait) and (min-height:700px){.mm-desk{gap:6px}.mm-grp{padding:4px 8px 6px}.mm-grp-h{font-size:12px;margin-bottom:3px}.mm-grp-b .mm-app{min-height:68px}.mm-grp-b .mm-app .ic{width:42px;height:42px;font-size:23px}.mm-grp-b .mm-app.mm-big{min-height:78px}.mm-grp-b .mm-app.mm-big .ic{width:50px;height:50px;font-size:28px}.mm-app.mm-posfixed{min-height:50px}}
+@media (max-width:520px){.mm-grp-b .mm-app{flex-basis:92px;min-width:88px}.mm-app b{font-size:12px}}
+@media (min-width:700px),(orientation:portrait) and (min-height:700px){.mm-desk{display:grid;grid-template-columns:1fr 1fr;align-content:start}.mm-posbar{grid-column:1/-1}.mm-more[open]{grid-column:1/-1}.mm-more-b{display:grid;grid-template-columns:1fr 1fr;align-items:start}.mm-more:not([open]) .mm-more-b{display:none}}

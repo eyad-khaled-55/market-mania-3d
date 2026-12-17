@@ -79,10 +79,11 @@ function statsHTML() {
     const ps = mmRuntime.g.payStat || {};
     const pays = ['cash', 'card', 'wallet'].map((k) => '<div class="mm-or"><div class="mm-ce">' + mmRuntime.PAYN[k][1] + '</div><div class="mm-oi"><b>' + mmRuntime.PAYN[k][0] + '</b><small>' + ((ps[k] && ps[k].n) || 0) + ' عملية · ' + ((ps[k] && ps[k].s) || 0) + ' ج</small></div></div>').join('');
     const tops = top.length ? top.map((k, i) => '<div class="mm-or"><div class="mm-ce">' + icoImg(k) + '</div><div class="mm-oi"><b>' + (i + 1) + '. ' + mmRuntime.ITEMS[mmRuntime.IDX[k]].name + '</b><small>اتباع ' + all[k] + ' قطعة</small></div></div>').join('') : '<div class="mm-tip">لسه مفيش مبيعات</div>';
-    return '<div class="mm-tip">إجمالي المبيعات ' + totRev + ' ج · ' + totSrv + ' زبون · أحسن يوم: يوم ' + best.d + ' بـ ' + best.rev + ' ج</div>' +
-      '<div class="mm-sec">مبيعات الأيام</div><div class="mm-grid">' + bars + '</div>' +
+    return mmRuntime.simpleHead('📊 إحصائيات المحل', 'شوف المحل ماشي إزاي من غير حسابات.', [
+      ['كل المبيعات', totRev + ' ج', 'good'], ['كل الزباين', totSrv, ''], ['أحسن يوم', 'يوم ' + best.d + ' · ' + best.rev + ' ج', '']]) +
+      '<div class="mm-sec">مبيعات كل يوم</div><div class="mm-grid">' + bars + '</div>' +
       '<div class="mm-sec">الأكثر مبيعًا</div><div class="mm-grid">' + tops + '</div>' +
-      '<div class="mm-sec">طرق الدفع</div><div class="mm-grid">' + pays + '</div>';
+      mmRuntime.simpleFold('التفاصيل: الزباين دفعوا إزاي؟', '<div class="mm-grid">' + pays + '</div>');
   }
 
 function priceHTML() {
@@ -90,11 +91,13 @@ function priceHTML() {
     const rows = mmRuntime.listedItems(mmRuntime.g).map((it) => {   // سعر عام واحد للصنف مهما كترت أقسامه
       const p = mmRuntime.priceOf(it.id), mg = p - it.cost, rt = rateOf(it.id), mx = Math.round(it.price * mmRuntime.E.priceMaxMul);
       return '<div class="mm-or"><div class="mm-ce">' + icoImg(it.id) + '</div>' +
-        '<div class="mm-oi"><b>' + it.name + '</b><small>تكلفتك ' + it.cost + ' · السعر العادي ' + it.price + '</small>' +
-        '<small class="' + rt[1] + '">' + rt[0] + ' · ' + (mg < 0 ? 'بتخسر ' + (-mg) : mg === 0 ? 'من غير ربح' : 'ربح ' + mg) + '</small></div>' +
+        '<div class="mm-oi"><b>' + it.name + '</b><small class="' + rt[1] + '">' + rt[0] + '</small>' +
+        '<small>' + (mg < 0 ? 'بتخسر ' + (-mg) + ' ج في القطعة' : mg === 0 ? 'من غير ربح' : 'ربحك ' + mg + ' ج في القطعة') + ' · تكلفتك ' + it.cost + ' ج</small></div>' +
         '<div class="mm-step"><button data-p="' + it.id + '" data-d="-1"' + (p <= 1 ? ' disabled' : '') + '>-</button><span>' + p + ' ج</span><button data-p="' + it.id + '" data-d="1"' + (p >= mx ? ' disabled' : '') + '>+</button></div></div>';
     }).join('');
-    return '<div class="mm-grid">' + rows + '</div>';
+    const dear = mmRuntime.listedItems(mmRuntime.g).filter((it) => rateOf(it.id)[0].indexOf('غالي') === 0).length;
+    return mmRuntime.simpleHead('🏷️ الأسعار', 'زوّد أو قلّل سعر كل منتج. الغالي بيطفّش الزباين.', [
+      ['منتجاتك', mmRuntime.listedItems(mmRuntime.g).length, ''], ['أسعار غالية', dear, dear ? 'bad' : 'good']]) + '<div class="mm-grid">' + rows + '</div>';
   }
 
 function posHTML() {   // إعدادات وإحصاءات بس في الإدارة؛ الحساب نفسه فيزيائي عند الكاونتر
@@ -103,10 +106,11 @@ function posHTML() {   // إعدادات وإحصاءات بس في الإدار
     const tog = mmRuntime.CONFIG.pay.map((m) => '<button class="mm-pm' + (acc[m] ? ' on' : '') + '" data-pos="' + m + '"><span>' + mmRuntime.PAYN[m][1] + '</span><b>' + mmRuntime.PAYN[m][0] + '</b><small>' + (acc[m] ? 'شغّال ✓' : 'واقف') + '</small></button>').join('');
     const rows = mmRuntime.CONFIG.pay.map((m) => '<div class="mm-pr"><span>' + mmRuntime.PAYN[m][1] + ' ' + mmRuntime.PAYN[m][0] + '</span><b>' + st[m].n + ' عملية · ' + st[m].s + ' ج</b></div>').join('');
     const last = (mmRuntime.g.salesLog || []).slice(-5).reverse().map((x) => '<div class="mm-pr sub"><span>' + mmRuntime.PAYN[x.m][1] + ' ' + mmRuntime.PAYN[x.m][0] + ' · ' + x.n + ' قطعة</span><b class="mm-pos">+' + x.t + '</b></div>').join('');
-    return '<div class="mm-tip">🧾 الحساب نفسه عند الكاشير الفيزيائي (F عنده): دوس المنتجات على السير وأزرار شاشته. هنا إعدادات قبول الدفع والإحصاءات بس.</div>' + '<div class="mm-tip">الزبون هو اللي بيختار يدفع إزاي من الطرق اللي انت مشغّلها · لازم تسيب طريقة واحدة على الأقل</div>' +
-      '<div class="mm-pms">' + tog + '</div>' +
-      '<div class="mm-acc"><div class="mm-pnl"><div class="mm-pr sub"><span>🧾 مبيعات اليوم على الكاشير</span><b class="mm-pos">+' + mmRuntime.g.dayCoins + ' ج</b></div>' + rows + '</div>' +
-      '<div class="mm-pnl"><div class="mm-pr sub"><span>آخر العمليات</span></div>' + (last || '<div class="mm-pr"><span>لسه مفيش عمليات</span></div>') + '</div></div>';
+    return mmRuntime.simpleHead('🧾 الكاشير', 'شغّل طرق الدفع اللي تقبلها. الحساب نفسه عند الكاونتر.', [
+      ['مبيعات النهاردة', mmRuntime.g.dayCoins + ' ج', 'good'], ['طرق شغالة', mmRuntime.CONFIG.pay.filter((m) => acc[m]).length + ' من ' + mmRuntime.CONFIG.pay.length, '']]) +
+      '<div class="mm-pms">' + tog + '</div><div class="mm-tip">لازم تسيب طريقة دفع واحدة شغالة على الأقل.</div>' +
+      mmRuntime.simpleFold('التفاصيل: مبيعات وآخر عمليات', '<div class="mm-acc"><div class="mm-pnl">' + rows + '</div>' +
+      '<div class="mm-pnl"><div class="mm-pr sub"><span>آخر العمليات</span></div>' + (last || '<div class="mm-pr"><span>لسه مفيش عمليات</span></div>') + '</div></div>');
   }
 
 function homeHTML(night) {
@@ -131,7 +135,7 @@ function homeHTML(night) {
   }
 
 function renderShop(flash) {
-    const { accHTML, orderHTML, debtSummary, cartBarHTML, fitHTML, v2OnlineHTML, v2TownHTML, v2StyleHTML, staffHTML, wagesNow, upgradeCards, pendingHTML, tutTip, applyOrderFilter } = mmRuntime;
+    const { accHTML, orderHTML, debtSummary, affordableCount, cartBarHTML, fitHTML, v2OnlineHTML, v2TownHTML, v2StyleHTML, staffHTML, wagesNow, upgradeCards, pendingHTML, tutTip, applyOrderFilter } = mmRuntime;
     const night = mmRuntime.ui.mode === 'night';
     if (flash) mmRuntime.ui.flash = flash;
     mmRuntime.ui.station = 'mgmt';
@@ -150,27 +154,30 @@ function renderShop(flash) {
       left = mmRuntime.ui.sub === 'cat' ? '<span style="opacity:.85">المنتج الجديد بيتضاف مرة واحدة بس</span>' : mmRuntime.ui.sub === 'suppliers' ? '<span>🧾 ديون <b>' + debtSummary().total + ' ج</b>' + (debtSummary().overdue ? ' · متأخر ' + debtSummary().overdue + ' ج' : '') + '</span>' : cartBarHTML(night);
     } else if (mmRuntime.ui.tab === 'price') {
       body = priceHTML();
-      left = '<span style="opacity:.85">السعر العادي = الكل بيشتري · أغلى = ربح أكتر بس ناس هتمشي · أرخص = زباين أكتر وربح أقل</span>';
+      left = '<span style="opacity:.85">الغالي بيطفّش الزباين</span>';
     } else if (mmRuntime.ui.tab === 'fit') {
       body = fitHTML();
-      left = '<span>🪙 ' + mmRuntime.g.coins + ' · رفوف بلا عدد محدود' + (mmRuntime.g.unplaced.length ? ' · مستنية الوضع ' + mmRuntime.g.unplaced.length : '') + '</span>';
+      left = '<span>🪙 ' + mmRuntime.g.coins + '' + (mmRuntime.g.unplaced.length ? ' · مستنية الوضع ' + mmRuntime.g.unplaced.length : '') + '</span>';
     } else if (mmRuntime.ui.tab === 'stats') {
       body = statsHTML();
-      left = '<span style="opacity:.85">أرقامك من أول يوم لحد النهاردة</span>';
+      left = '<span style="opacity:.85">أرقام المحل كلها</span>';
     } else if (mmRuntime.ui.tab === 'online') {
-      body = v2OnlineHTML(); left = '<span style="opacity:.85">🛵 طلبات بوقت ومكسب أكبر</span>';
+      body = v2OnlineHTML(); left = '<span style="opacity:.85">🛵 اجمع وسلّم للمندوب</span>';
     } else if (mmRuntime.ui.tab === 'town') {
-      body = v2TownHTML(); left = '<span style="opacity:.85">⭐ السمعة والطقس والمواسم والنضافة والصلاحية</span>';
+      body = v2TownHTML(); left = '<span style="opacity:.85">⭐ سمعتك بتجيب زباين</span>';
     } else if (mmRuntime.ui.tab === 'style') {
-      body = v2StyleHTML(); left = '<span style="opacity:.85">🎨 الاسم واليافطة والألوان والأرضية</span>';
+      body = v2StyleHTML(); left = '<span style="opacity:.85">🎨 شكّل محلك</span>';
     } else if (mmRuntime.ui.tab === 'pos') {
       body = posHTML();
-      left = '<span style="opacity:.85">🧾 قبول الدفع والإحصاءات · الحساب عند الكاونتر نفسه</span>';
+      left = '<span style="opacity:.85">🧾 الحساب عند الكاونتر</span>';
     } else if (mmRuntime.ui.tab === 'staff') {
       body = staffHTML();
       left = '<span>👷 مرتبات النهاردة <b>' + wagesNow() + ' ج</b> · بكرة <b>' + mmRuntime.wagesProjected() + ' ج</b></span>';
     } else {
-      body = '<div class="mm-ups">' + upgradeCards(mmRuntime.ui.flash, mmRuntime.ui.tab) + '</div>';
+      const isExpand = mmRuntime.ui.tab === 'expand';
+      body = mmRuntime.simpleHead(isExpand ? '🏗️ توسعة المحل' : '🛠️ الترقيات', isExpand ? 'كبّر المحل والمخزن عشان زباين وموظفين أكتر.' : 'طوّر الرفوف والسرعة عشان الشغل يمشي أسرع.', [
+        ['فلوسك', mmRuntime.g.coins + ' ج', ''], ['تقدر تشتري', affordableCount() + ' حاجة', affordableCount() ? 'good' : '']]) +
+        '<div class="mm-ups" style="flex-wrap:wrap">' + upgradeCards(mmRuntime.ui.flash, mmRuntime.ui.tab) + '</div>';
     }
     if (night && mmRuntime.runMode === 'story') body = (mmRuntime.dayEndSave === true
       ? '<div class="mm-autosave ok" id="mm-autosave">💾 اتحفظ تقدم اليوم ' + mmRuntime.g.day + ' تلقائيًا في نفس المتصفح والموقع</div>'

@@ -17,9 +17,8 @@ function shortagePlan() {
 function cartBarHTML(night) {
     const { etaNow } = mmRuntime;
     const q = mmRuntime.cartQuote(), x = mmRuntime.supplierById(q.supplier);
-    return '<div class="mm-cartbar" id="mm-cartbar"><span>' + x.ico + ' ' + x.short + ' · 🧺 <b>' + q.kinds + '</b> صنف · <b>' + q.cartons + '</b> كرتونة · قبل الخصم ' + q.subtotal + ' ج' +
-      (q.qtyPct ? ' · كمية -' + q.qtyPct + '% (' + q.qtyOff + ' ج)' : '') + (q.negPct ? ' · تفاوض -' + q.negPct + '% (' + q.negOff + ' ج)' : '') +
-      ' · الإجمالي <b>' + q.total + ' ج</b> · معاك ' + mmRuntime.g.coins + ' ج</span>' +
+    const saved = (q.qtyOff || 0) + (q.negOff || 0);
+    return '<div class="mm-cartbar" id="mm-cartbar"><span>' + x.ico + ' ' + x.short + ' · 🧺 <b>' + q.cartons + '</b> كرتونة · الإجمالي <b>' + q.total + ' ج</b>' + (saved ? ' · وفّرت ' + saved + ' ج' : '') + ' · معاك ' + mmRuntime.g.coins + ' ج</span>' +
       (q.total > mmRuntime.g.coins ? '<span class="mm-warnline">فلوسك مش كفاية · السلة محفوظة</span>' : '') +
       '<button class="mm-btn2" data-act="clear-cart"' + (q.cartons ? '' : ' disabled') + '>مسح السلة</button>' +
       '<button class="mm-btn2" data-act="place"' + (!q.cartons ? ' disabled' : '') + ' style="' + (!q.cartons ? 'opacity:.5' : 'background:#2a9d8f;border-color:#7ee0c0;font-weight:900') + '">اطلب وادفع 🚚 · ' + (night ? 'أول اليوم' : 'بعد ' + etaNow() + ' ث') + '</button></div>';
@@ -45,14 +44,18 @@ function orderHTML() {
     const subs = '<div class="mm-subs"><button class="mm-sub' + (mmRuntime.ui.sub === 'order' ? ' on' : '') + '" data-sub="order">📦 طلب بضاعة</button><button class="mm-sub' + (mmRuntime.ui.sub === 'suppliers' ? ' on' : '') + '" data-sub="suppliers">🤝 الموردين والعقود' + (debtSummary().overdue ? ' ⛔' : '') + '</button><button class="mm-sub' + (mmRuntime.ui.sub === 'cat' ? ' on' : '') + '" data-sub="cat">📖 الكتالوج</button></div>';
     if (mmRuntime.ui.sub === 'cat') return subs + catalogHTML();
     if (mmRuntime.ui.sub === 'suppliers') return subs + suppliersHTML();
+    const q0 = mmRuntime.cartQuote(), x0 = mmRuntime.supplierById(q0.supplier), d0 = debtSummary();
+    const head = mmRuntime.simpleHead('📦 اطلب بضاعة', 'اختار الكراتين، وادفع دلوقتي، والبضاعة توصلك على طول.', [
+      ['المورد', x0.ico + ' ' + x0.short, ''], ['في السلة', q0.cartons + ' كرتونة', ''], ['الإجمالي', q0.total + ' ج', ''], ['التوصيل', mmRuntime.ui.mode === 'night' ? 'أول اليوم' : 'بعد ' + mmRuntime.etaNow() + ' ث', 'good']]) +
+      (d0.overdue ? '<div class="mm-alert">⛔ فيه فواتير متأخرة بـ ' + d0.overdue + ' ج. <button class="mm-buy" data-sub="suppliers">شوفها وادفع</button></div>' : '');
     const list = mmRuntime.listedItems(mmRuntime.g);   // الكتالوج كله ينطلب، معروض أو لسه مالوش قسم
-    if (!list.length) return subs + '<div class="mm-tip">مفيش منتجات في الكتالوج · ضيف من 📖 الكتالوج</div>';
+    if (!list.length) return subs + head + '<div class="mm-tip">مفيش منتجات في الكتالوج · ضيف من 📖 الكتالوج</div>';
     const rows = list.map((it) => {
       const n = mmRuntime.cleanQty(mmRuntime.g.cart[it.id]), sh = mmRuntime.shelfStock(mmRuntime.g, it.id), nSec = mmRuntime.sectionsOf(mmRuntime.g, it.id).length, st = mmRuntime.g.store[it.id] || 0, dr = mmRuntime.g.door[it.id] || 0, inc = mmRuntime.incoming(it.id);
       const low = mmRuntime.unitsAll(it.id) < mmRuntime.carton;
       return '<div class="mm-or' + (low ? ' low' : '') + '" data-order-row data-cat="' + it.cat + '" data-low="' + (low ? 1 : 0) + '" data-search="' + mmRuntime.v2Esc((it.name + ' ' + it.id).toLowerCase()) + '"><div class="mm-ce">' + icoImg(it.id) + '</div>' +
-        '<div class="mm-oi"><b>' + it.name + '</b><small>' + mmRuntime.supplierById(ensureSupply().selected).short + ': كرتونة ' + mmRuntime.carton + ' = ' + supplierCartonPrice(ensureSupply().selected,it) + ' ج' + (mmRuntime.g.costMul > 1 ? ' 📈 غلاء النهاردة' : '') + ' · ' + mmRuntime.SUPPLIERS.map((x)=>x.short+' '+supplierCartonPrice(x.id,it)).join(' · ') + ' · الأرخص ' + mmRuntime.SUPPLIERS.slice().sort((a,b)=>supplierCartonPrice(a.id,it)-supplierCartonPrice(b.id,it))[0].short + '</small>' +
-        '<small>الموجود ' + mmRuntime.unitsAll(it.id) + ' · رفوف ' + sh + '/' + (nSec * mmRuntime.capOf(mmRuntime.g)) + (nSec ? ' (' + nSec + ' قسم)' : ' (مش معروض)') + ' · مخزن ' + st + (dr ? ' · باب ' + dr : '') + (inc ? ' · جاي ' + inc : '') + '</small></div>' +
+        '<div class="mm-oi"><b>' + it.name + '</b><small>كرتونة ' + mmRuntime.carton + ' بـ ' + supplierCartonPrice(ensureSupply().selected,it) + ' ج' + (mmRuntime.g.costMul > 1 ? ' · غلاء النهاردة 📈' : '') + (() => { const cheap = mmRuntime.SUPPLIERS.slice().sort((a,b)=>supplierCartonPrice(a.id,it)-supplierCartonPrice(b.id,it))[0]; return cheap.id === ensureSupply().selected ? ' · ده الأرخص هنا 💰' : ' · الأرخص عند ' + cheap.short + ' بـ ' + supplierCartonPrice(cheap.id,it) + ' ج'; })() + '</small>' +
+        '<small>عندك ' + mmRuntime.unitsAll(it.id) + ' · على الرف ' + sh + (nSec ? '' : ' (مش معروض)') + ' · في المخزن ' + st + (dr ? ' · عند الباب ' + dr : '') + (inc ? ' · جاي ' + inc : '') + '</small></div>' +
         '<div class="mm-qty"><button data-o="' + it.id + '" data-d="-1" aria-label="نقص كرتونة">−</button>' +
         '<input data-oqty="' + it.id + '" inputmode="numeric" autocomplete="off" aria-label="كراتين ' + it.name + '" value="' + n + '">' +
         '<button data-o="' + it.id + '" data-d="1">+</button><button class="alt" data-o="' + it.id + '" data-d="5">+5</button><button class="alt" data-o="' + it.id + '" data-d="10">+10</button>' +
@@ -61,12 +64,12 @@ function orderHTML() {
     const filters = [['all','الكل'],['low','النواقص'],['dry','ناشف'],['drink','مشروبات'],['meat','لحوم وجبن']];
     const tools = '<div class="mm-ordertools"><input class="mm-search" id="mm-order-search" type="search" placeholder="🔎 ابحث باسم الصنف" value="' + mmRuntime.v2Esc(mmRuntime.ui.orderQ || '') + '">' +
       '<div class="mm-ofilters">' + filters.map((f) => '<button data-ofilter="' + f[0] + '" class="' + (mmRuntime.ui.orderFilter === f[0] ? 'on' : '') + '">' + f[1] + '</button>').join('') + '</div></div>' +
-      '<div class="mm-tip">الطلب الفوري مدفوع دلوقتي، والعقود آجلة · أي كمية تقدر تدفعها، بلا حد كراتين أو سعة مخزن أو ائتمان</div>';
+'';
     const pend = mmRuntime.g.orders.length ? '<div class="mm-chip">🚚 طلبية جاية' + (mmRuntime.g.phase === 'playing' ? ' بعد ' + Math.ceil(Math.min.apply(null, mmRuntime.g.orders.map((o) => o.eta))) + ' ث' : ' أول اليوم') + '</div>' : '';
     const _sp = shortagePlan();
-    const _sh = '<div class="mm-pnl" style="flex:none"><div class="mm-pr"><span>🧾 مساعد النواقص</span><b>' + (_sp.rows.length ? _sp.rows.map((r) => r.it.name + ' (' + (r.all === 0 ? 'نافد' : r.all) + ')').join('، ') : 'مفيش نواقص ✓') + '</b></div>' +
-      (_sp.total ? '<div class="mm-pr sub"><span>طلب مقترح بـ ' + _sp.total + ' ج جوه فلوسك · تقدر تزود أي كمية بعده، ومفيش شراء لحد ما تدوس «اطلب»</span><button class="mm-buy" data-short="1">جهّز طلب النواقص</button></div>' : '<div class="mm-pr sub"><span>' + (_sp.rows.length ? 'الفلوس مش سامحة بطلب مقترح دلوقتي' : 'كل الأصناف فوق حد الأمان') + '</span></div>') + '</div>';
-    return subs + supplierSelectorHTML() + tools + _sh + pend + '<div class="mm-grid">' + rows + '</div><div class="mm-tip" id="mm-order-empty" style="display:none">مفيش صنف مطابق للبحث أو الفلتر</div>';
+    const _sh = '<div class="mm-pnl" style="flex:none"><div class="mm-pr"><span>⚠️ قرب يخلص</span><b>' + (_sp.rows.length ? _sp.rows.map((r) => r.it.name + ' (' + (r.all === 0 ? 'خلص' : r.all) + ')').join('، ') : 'مفيش نواقص ✓') + '</b></div>' +
+      (_sp.total ? '<div class="mm-pr sub"><span>نجهزلك طلب بـ ' + _sp.total + ' ج؟ تقدر تعدّله قبل ما تطلب.</span><button class="mm-buy" data-short="1">جهّز الطلب</button></div>' : '') + '</div>';
+    return subs + head + supplierSelectorHTML() + tools + _sh + pend + '<div class="mm-grid">' + rows + '</div><div class="mm-tip" id="mm-order-empty" style="display:none">مفيش صنف مطابق للبحث أو الفلتر</div>';
   }
 
   return { shortagePlan, cartBarHTML, refreshCartBar, applyOrderFilter, orderHTML };

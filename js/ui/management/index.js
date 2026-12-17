@@ -7,6 +7,10 @@ import { catalogPanel } from './catalog.js';
 import { shelvesPanel } from './shelves.js';
 
 export function install_management(mmRuntime) {
+  // عرض مبسط مشترك للقوائم الداخلية: عنوان وسطر فايدة وملخص، وتفاصيل مطوية.
+  mmRuntime.simpleHead = (title, line, cards) => '<section class="mm-simple-head"><h2>' + title + '</h2><p>' + line + '</p>' +
+    (cards && cards.length ? '<div class="mm-sumgrid">' + cards.map((c) => '<div class="mm-sumcard ' + (c[2] || '') + '"><small>' + c[0] + '</small><b>' + c[1] + '</b></div>').join('') + '</div>' : '') + '</section>';
+  mmRuntime.simpleFold = (title, body, cls) => '<details class="mm-fold ' + (cls || '') + '"><summary>' + title + '</summary><div class="mm-fold-b">' + body + '</div></details>';
   const accounts = accountsPanel(mmRuntime);
   const workers = workersPanel(mmRuntime);
   const ordering = orderingPanel(mmRuntime);

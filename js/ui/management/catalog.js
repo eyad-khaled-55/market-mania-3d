@@ -3,7 +3,7 @@
 export function catalogPanel(mmRuntime) {
 function whereIs(id) {
     const ss = mmRuntime.sectionsOf(mmRuntime.g, id);
-    return !ss.length ? 'مش معروض · اطلبه وحط كرتونته بإيدك في أي قسم مناسب، أو من 🏪 تجهيز المحل'
+    return !ss.length ? 'مش معروض لسه · اطلبه وحط كرتونته في قسم مناسب'
       : 'معروض في ' + ss.length + (ss.length === 1 ? ' قسم' : ' أقسام') + ' · على الرفوف ' + mmRuntime.shelfStock(mmRuntime.g, id); }
 
 function catalogHTML() {
@@ -16,7 +16,7 @@ function catalogHTML() {
         (has ? '<div class="mm-step"><span style="font-size:20px">✓</span></div>' : '<div class="mm-step"><button class="mm-buy" data-list="' + it.id + '"' + (mmRuntime.g.coins >= it.list ? '' : ' disabled') + '>🪙 ' + it.list + '</button></div>') + '</div>';
     }).join('');
     const cnt = mmRuntime.ITEMS.filter((it) => mmRuntime.g.listed[it.id]).length;
-    return chips + '<div class="mm-tip">' + cnt + ' من ' + mmRuntime.ITEMS.length + ' منتج في كتالوجك · المنتج لازم يتضاف هنا الأول، وبعدين ينطلب على طول وتتحط كرتونته بإيدك في أي قسم مناسب فاضي، أو من تجهيز المحل</div><div class="mm-grid">' + rows + '</div>';
+    return mmRuntime.simpleHead('📖 الكتالوج', 'ضيف المنتج هنا الأول، وبعدين اطلبه من المورد.', [['منتجاتك', cnt + ' من ' + mmRuntime.ITEMS.length, '']]) + chips + '<div class="mm-grid">' + rows + '</div>';
   }
 
   return { whereIs, catalogHTML };

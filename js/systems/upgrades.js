@@ -70,6 +70,7 @@ function queueStaff(k, lv) {
     if (!mmRuntime.CONFIG.staff[k] || lv < 1 || lv > 3) return false;
     if (mmRuntime.runMode === 'daily') { toast('📅 التحدي يوم واحد · التوظيف والترقيات للتصفح بس هنا عشان مفيش بكرة', 3400); return false; }
     const proj = mmRuntime.runMode === 'sandbox' ? mmRuntime.workers() : projectedRoster();
+    if (mmRuntime.stageOf(mmRuntime.g) < 1 && proj.filter((w) => w.role === k).length >= 1) { toast('وسع المحل الأول عشان تزود من نفس النوع', 3200); return false; }
     if (proj.length >= staffCap()) { toast('سعة الموظفين ' + staffCap() + ' على قد المرحلة (بالمعلقين) · وسّع المحل', 3200); return false; }
     if (k === 'cashier' && proj.filter((w) => w.role === k).length >= cashierStations()) {
       toast('🧾 الكاشيرين على قد المحطات الحقيقية: ' + cashierStations() + (mmRuntime.lvl(mmRuntime.g,'till2') ? ' (رئيسي + تاني)' : ' (رئيسي بس لحد ما تشتري التاني)'), 4200); return false;

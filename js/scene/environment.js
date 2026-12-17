@@ -184,33 +184,17 @@ function drawEnvironment(g, carrying) {
   // اللوحات بتترسم بعد الأساس (المرور الأساسي للنص كان بيقصّها)
   for (const q of PEND_LBL) label3([q[0], q[1], q[2]], q[3], q[4], '#ffffff', { plane:true, yaw:q[5]||0, w:q[6]||2, h:q[7]||0.5 });
 
-  // فواصل المرحلة: شرقي و/أو جنوبي، ديناميكية مقطعة بعمق حقيقي من جدول واحد
+  // فواصل المرحلة: حيطة عادية نضيفة شبه حيطان المحل، من غير خشب ولا يافطة ولا كتابة.
+  // معلومات التوسعة في قائمة الإدارة بس. التصادم والمنطق من stageRect زي ما هم.
   {
-    const R = stageRect(g), next = R.stage < 10 ? mmRuntime.CONFIG.upgrades.find((u) => u.id === 'floor').costs[R.stage] : 0;
-    const signTxt = '🧱 مرحلة ' + (R.stage + 1) + ' · ' + next + ' ج';
+    const R = stageRect(g);
     if (R.x1 < mmRuntime.X1 - 0.001) {
-      for (let z = mmRuntime.Z0; z < R.z1 - 0.001; z += 0.75) {
-        const z1 = Math.min(R.z1, z + 0.75), mid = (z + z1) / 2;
-        mmRuntime.boxShape(R.x1, mmRuntime.WALL_H / 2, mid, 0.18, mmRuntime.WALL_H, z1 - z, 0, (Math.round(z * 2) & 1) ? '#e6e0d2' : '#ded5c4', { grad: true });
-        mmRuntime.boxShape(R.x1 - 0.12, 1.35, mid, 0.05, 2.7, z1 - z - 0.04, 0, (Math.round(z * 2) & 1) ? '#b9824a' : '#a9713d', { grad: true });
-      }
-      for (let z = mmRuntime.Z0 + 0.4; z < R.z1; z += 1.5) mmRuntime.boxShape(R.x1 - 0.17, 1.35, z, 0.07, 2.85, 0.09, 0, '#68401d', {});
-      const sz = (mmRuntime.Z0 + R.z1) / 2;
-      mmRuntime.boxShape(R.x1 - 0.22, 2.05, sz, 0.06, 0.86, 2.6, 0, '#173d5c', { grad: true });
-      label3([R.x1 - 0.27, 2.22, sz], '🧱 توسعة المحل', 0.28, '#ffffff', { plane: true, yaw: -Math.PI / 2, w: 2.4, h: 0.38 });
-      label3([R.x1 - 0.27, 1.82, sz], signTxt + ' من الإدارة', 0.16, '#ffd166', { plane: true, yaw: -Math.PI / 2, w: 2.4, h: 0.26 });
+      mmRuntime.boxShape(R.x1, mmRuntime.WALL_H / 2, (mmRuntime.Z0 + R.z1) / 2, 0.18, mmRuntime.WALL_H, R.z1 - mmRuntime.Z0, 0, mmRuntime.C_WALL2, { grad: true, noedge: true });
+      mmRuntime.boxShape(R.x1 - 0.10, 0.475, (mmRuntime.Z0 + R.z1) / 2, 0.02, 0.95, R.z1 - mmRuntime.Z0, 0, mmRuntime.C_WAIN, { noedge: true });
     }
     if (R.z1 < mmRuntime.Z1 - 0.001) {
-      for (let x = mmRuntime.X0; x < R.x1 - 0.001; x += 0.75) {
-        const x1 = Math.min(R.x1, x + 0.75), mid = (x + x1) / 2;
-        mmRuntime.boxShape(mid, mmRuntime.WALL_H / 2, R.z1, x1 - x, mmRuntime.WALL_H, 0.18, 0, (Math.round(x * 2) & 1) ? '#e6e0d2' : '#ded5c4', { grad: true });
-        mmRuntime.boxShape(mid, 1.35, R.z1 - 0.12, x1 - x - 0.04, 2.7, 0.05, 0, (Math.round(x * 2) & 1) ? '#b9824a' : '#a9713d', { grad: true });
-      }
-      for (let x = mmRuntime.X0 + 0.4; x < R.x1; x += 1.5) mmRuntime.boxShape(x, 1.35, R.z1 - 0.17, 0.09, 2.85, 0.07, 0, '#68401d', {});
-      const sx2 = -8.5;
-      mmRuntime.boxShape(sx2, 2.05, R.z1 - 0.22, 2.6, 0.86, 0.06, 0, '#173d5c', { grad: true });
-      label3([sx2, 2.22, R.z1 - 0.27], '🧱 توسعة المحل', 0.28, '#ffffff', { plane: true, yaw: Math.PI, w: 2.4, h: 0.38 });
-      label3([sx2, 1.82, R.z1 - 0.27], signTxt + ' من الإدارة', 0.16, '#ffd166', { plane: true, yaw: Math.PI, w: 2.4, h: 0.26 });
+      mmRuntime.boxShape((mmRuntime.X0 + R.x1) / 2, mmRuntime.WALL_H / 2, R.z1, R.x1 - mmRuntime.X0, mmRuntime.WALL_H, 0.18, 0, mmRuntime.C_WALL2, { grad: true, noedge: true });
+      mmRuntime.boxShape((mmRuntime.X0 + R.x1) / 2, 0.475, R.z1 - 0.10, R.x1 - mmRuntime.X0, 0.95, 0.02, 0, mmRuntime.C_WAIN, { noedge: true });
     }
   }
   // الرفوف والتلاجات (كل وحدة = منتجين، ومكانها حر)

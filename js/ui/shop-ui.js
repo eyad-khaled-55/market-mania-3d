@@ -134,6 +134,7 @@ function homeHTML(night) {
     return '<div class="mm-desk">' + '<div class="mm-posbar">' + tile('pos', 'mm-posfixed').html + '</div>' + body + '</div>';
   }
 
+let lastShopKey = null;
 function renderShop(flash) {
     const { accHTML, orderHTML, debtSummary, affordableCount, cartBarHTML, fitHTML, v2OnlineHTML, v2TownHTML, v2StyleHTML, staffHTML, wagesNow, upgradeCards, pendingHTML, tutTip, applyOrderFilter } = mmRuntime;
     const night = mmRuntime.ui.mode === 'night';
@@ -142,6 +143,12 @@ function renderShop(flash) {
     if (mmRuntime.ui.tab !== 'home' && !mmRuntime.APPS.some((a) => a.id === mmRuntime.ui.tab)) mmRuntime.ui.tab = 'home';
     const lowN = mmRuntime.lowItems().length;
     const old = mmRuntime.sp.querySelector('.mm-sp-body'); const sy = old ? old.scrollTop : 0;
+    // إعادة الرسم بعد فعل جوه نفس القائمة ما تقفلش الأقسام المطوية المفتوحة ولا تنط بالتمرير.
+    // التنقل لقائمة/قسم تاني يبدأ مقفول زي ما كان.
+    const shopKey = mmRuntime.ui.tab + '|' + (mmRuntime.ui.sub || '') + '|' + mmRuntime.ui.mode;
+    const openFolds = shopKey === lastShopKey
+      ? Array.from(mmRuntime.sp.querySelectorAll('details.mm-fold[open],details.mm-more[open]')).map((d) => { const s = d.querySelector('summary'); return s ? s.textContent.trim() : ''; })
+      : [];
     let body = '', left = '';
     if (mmRuntime.ui.tab === 'home') {
       body = homeHTML(night);
@@ -193,6 +200,8 @@ function renderShop(flash) {
       '<div class="mm-sp-foot"><div class="mm-foot-l">' + left + '</div>' +
       '<button class="mm-btn" data-act="' + (night ? 'next' : 'close') + '">' + (night ? '▶ اليوم ' + (mmRuntime.g.day + 1) : '⏻ اقفل الإدارة') + '</button></div>';
     mmRuntime.sp.classList.add('on');
+    if (openFolds.length) mmRuntime.sp.querySelectorAll('details.mm-fold,details.mm-more').forEach((d) => { const s = d.querySelector('summary'); if (s && openFolds.includes(s.textContent.trim())) d.open = true; });
+    lastShopKey = shopKey;
     const nb = mmRuntime.sp.querySelector('.mm-sp-body'); if (nb) nb.scrollTop = sy; applyOrderFilter();
   }
 
@@ -212,7 +221,7 @@ function closeShop() { mmRuntime.ui.open = false; mmRuntime.sp.classList.remove(
 
   return {
     init() {
-    const { snd, v2OnlineAction, v2StyleAction, toast, writeSave, ensureV2, shortagePlan, ensureSupply, fireStaff, negotiateSupplier, acceptSupplierOffer, signContract, cancelContract, payInvoice, queueStaff, buy, placeOrder, nextDay, applyOrderFilter, refreshCartBar, refreshContractSummary } = mmRuntime;
+    const { snd, v2OnlineAction, v2StyleAction, toast, writeSave, ensureV2, shortagePlan, ensureSupply, fireStaff, signContract, cancelContract, payInvoice, queueStaff, buy, placeOrder, nextDay, applyOrderFilter, refreshCartBar, refreshContractSummary } = mmRuntime;
 mmRuntime.ROOM_MAX = 4;
 mmRuntime.growCost = () => 500 + 200 * (((mmRuntime.g && mmRuntime.g.room && mmRuntime.g.room.w) || 0));
 mmRuntime.APPS = [
@@ -251,8 +260,6 @@ mmRuntime.sp.addEventListener('click', (e) => {
     if (b.hasAttribute('data-p')) { const id = b.getAttribute('data-p'); mmRuntime.g.prices[id] = mmRuntime.clamp(mmRuntime.priceOf(id) + d, 1, Math.round(mmRuntime.refOf(id) * mmRuntime.E.priceMaxMul)); if (mmRuntime.g.tut && mmRuntime.g.tut.step === 4) mmRuntime.g.tut.priced = true; if (mmRuntime.g.phase === 'dayEnd') writeSave(); renderShop(); return; }
     if (b.hasAttribute('data-supplier')) { ensureSupply().selected = b.getAttribute('data-supplier'); writeSave(); renderShop(); return; }
     if (b.hasAttribute('data-fire')) { if (fireStaff(+b.getAttribute('data-fire'))) renderShop(); return; }
-    if (b.hasAttribute('data-neg')) { const id = b.getAttribute('data-neg'), inp = mmRuntime.sp.querySelector('[data-negreq="' + id + '"]'); negotiateSupplier(id, inp ? inp.value : mmRuntime.ui.negReq[id]); renderShop(); return; }
-    if (b.hasAttribute('data-offer')) { acceptSupplierOffer(b.getAttribute('data-offer')); renderShop(); return; }
     if (b.hasAttribute('data-c')) { const id = b.getAttribute('data-c'); mmRuntime.ui.contractQty[id] = mmRuntime.cleanQty(mmRuntime.cleanQty(mmRuntime.ui.contractQty[id]) + d); renderShop(); return; }
     if (b.hasAttribute('data-sign')) { if (signContract(ensureSupply().selected, mmRuntime.ui.contractQty)) mmRuntime.ui.contractQty = {}; renderShop(); return; }
     if (b.hasAttribute('data-cancel-contract')) { cancelContract(+b.getAttribute('data-cancel-contract')); renderShop(); return; }
@@ -275,7 +282,6 @@ mmRuntime.sp.addEventListener('input', (e) => {
     if (el.id === 'mm-order-search') { mmRuntime.ui.orderQ = el.value; applyOrderFilter(); return; }
     if (el.hasAttribute && el.hasAttribute('data-oqty')) { mmRuntime.g.cart[el.getAttribute('data-oqty')] = mmRuntime.cleanQty(el.value); refreshCartBar(); return; }
     if (el.hasAttribute && el.hasAttribute('data-cqty')) { mmRuntime.ui.contractQty[el.getAttribute('data-cqty')] = mmRuntime.cleanQty(el.value); refreshContractSummary(); return; }
-    if (el.hasAttribute && el.hasAttribute('data-negreq')) { mmRuntime.ui.negReq[el.getAttribute('data-negreq')] = mmRuntime.cleanQty(el.value); return; }
     if (el.hasAttribute && el.hasAttribute('data-payamt')) { mmRuntime.ui.payAmt[el.getAttribute('data-payamt')] = mmRuntime.cleanQty(el.value); return; }
     if (el.hasAttribute && el.hasAttribute('data-shelfqty')) {
       const k = el.getAttribute('data-shelfqty'), n = mmRuntime.cleanQty(el.value); mmRuntime.ui.shelfQty[k] = n;
@@ -285,7 +291,7 @@ mmRuntime.sp.addEventListener('input', (e) => {
   });
 mmRuntime.sp.addEventListener('change', (e) => {
     const el = e.target;
-    if (el.hasAttribute && (el.hasAttribute('data-oqty') || el.hasAttribute('data-shelfqty') || el.hasAttribute('data-cqty') || el.hasAttribute('data-negreq') || el.hasAttribute('data-payamt'))) el.value = mmRuntime.cleanQty(el.value);
+    if (el.hasAttribute && (el.hasAttribute('data-oqty') || el.hasAttribute('data-shelfqty') || el.hasAttribute('data-cqty') || el.hasAttribute('data-payamt'))) el.value = mmRuntime.cleanQty(el.value);
   });
     },
   };

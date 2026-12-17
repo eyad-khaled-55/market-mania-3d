@@ -1,4 +1,4 @@
-// الموردون والتفاوض والعقود والفواتير والديون.
+// الموردون والعقود والفواتير والديون. كل مورد بسعره الثابت، وخصم الكمية بس.
 // نُقل ميكانيكيًا من v2-8: نفس المنطق والأرقام وترتيب التهيئة؛ الحالة المشتركة عبر mmRuntime.
 export function install_suppliers(mmRuntime) {
   mmRuntime.supplyFresh = supplyFresh;
@@ -8,9 +8,6 @@ export function install_suppliers(mmRuntime) {
   mmRuntime.quoteSupply = quoteSupply;
   mmRuntime.markLateInvoices = markLateInvoices;
   mmRuntime.debtSummary = debtSummary;
-  mmRuntime.negotiationAllowed = negotiationAllowed;
-  mmRuntime.negotiateSupplier = negotiateSupplier;
-  mmRuntime.acceptSupplierOffer = acceptSupplierOffer;
   mmRuntime.signContract = signContract;
   mmRuntime.cancelContract = cancelContract;
   mmRuntime.processSupplyDay = processSupplyDay;
@@ -31,6 +28,9 @@ function ensureSupply() {
     q.invoices = Array.isArray(q.invoices) ? q.invoices.filter((v) => v && mmRuntime.SUPPLIERS.some((x) => x.id === v.supplier)) : [];
     q.rel = q.rel && typeof q.rel === 'object' ? q.rel : {};
     mmRuntime.SUPPLIERS.forEach((x) => { if (!q.rel[x.id] || typeof q.rel[x.id] !== 'object') q.rel[x.id] = f.rel[x.id]; else Object.keys(f.rel[x.id]).forEach((k) => { if (q.rel[x.id][k] == null && k !== 'offer') q.rel[x.id][k] = f.rel[x.id][k]; }); });
+    // التفاوض اتشال: أي خصم متفاوض عليه في حفظ قديم يتلغي، والسعر يرجع لسعر المورد.
+    mmRuntime.SUPPLIERS.forEach((x) => { q.rel[x.id].disc = 0; q.rel[x.id].offer = null; q.rel[x.id].lastNegDay = 0; });
+    q.contracts.forEach((c) => { if (c.negPct) { c.negPct = 0; if (Number.isFinite(+c.subtotal)) { c.total = Math.round(+c.subtotal) - Math.round(+c.subtotal * (+c.qtyPct || 0) / 100); c.extra = c.total - (+c.base || 0); } } });
     q.seq = Math.max(q.seq, q.contracts.concat(q.invoices).reduce((m, x) => Math.max(m, (+x.id || 0) + 1), 1));
     return q;
   }
@@ -53,10 +53,9 @@ function quoteSupply(sid, cartons, opts) {
       items[id] = q; prices[id] = price; n += q; subtotal += q * price; base += q * mmRuntime.E.cartonSize * it.cost;
     });
     const qtyPct = opts.qtyPct != null ? +opts.qtyPct : quantityPct(x.id, n);
-    const negPct = opts.negPct != null ? +opts.negPct : mmRuntime.supplyRel(x.id).disc;
-    const qtyOff = Math.round(subtotal * qtyPct / 100), negOff = Math.round((subtotal - qtyOff) * negPct / 100);
-    const total = subtotal - qtyOff - negOff;
-    return { supplier:x.id, items:items, prices:prices, cartons:n, kinds:Object.keys(items).length, subtotal:subtotal, qtyPct:qtyPct, qtyOff:qtyOff, negPct:negPct, negOff:negOff, total:total, base:base, extra:total - base, eta:x.eta, terms:x.terms };
+    const qtyOff = Math.round(subtotal * qtyPct / 100);
+    const total = subtotal - qtyOff;   // سعر المورد الثابت، وخصم الكمية بس
+    return { supplier:x.id, items:items, prices:prices, cartons:n, kinds:Object.keys(items).length, subtotal:subtotal, qtyPct:qtyPct, qtyOff:qtyOff, negPct:0, negOff:0, total:total, base:base, extra:total - base, eta:x.eta, terms:x.terms };
   }
 
 function markLateInvoices() {
@@ -69,31 +68,6 @@ function debtSummary() {
     markLateInvoices(); const vs = ensureSupply().invoices.filter((v) => mmRuntime.invoiceBalance(v) > 0);
     return { total:vs.reduce((a,v)=>a+mmRuntime.invoiceBalance(v),0), overdue:vs.filter((v)=>mmRuntime.g.day>v.dueDay).reduce((a,v)=>a+mmRuntime.invoiceBalance(v),0),
       soon:vs.filter((v)=>mmRuntime.g.day<=v.dueDay && v.dueDay-mmRuntime.g.day<=1).reduce((a,v)=>a+mmRuntime.invoiceBalance(v),0), invoices:vs };
-  }
-
-function negotiationAllowed(sid) {
-    const x = mmRuntime.supplierById(sid), r = mmRuntime.supplyRel(sid), active = ensureSupply().contracts.filter((c) => c.supplier === sid && c.active).length;
-    return Math.max(0, Math.min(x.maxDisc, 2 + Math.min(3, Math.floor((r.spent || 0) / 700)) + Math.min(2, active) + Math.min(2, r.paidOnTime || 0) - Math.min(4, (r.late || 0) * 2)));
-  }
-
-function negotiateSupplier(sid, req) {
-    const { toast, snd, writeSave } = mmRuntime;
-    if (mmRuntime.runMode !== 'story') { toast('العقود والتفاوض في القصة بس', 2600); return false; }
-    markLateInvoices(); const x = mmRuntime.supplierById(sid), r = mmRuntime.supplyRel(sid);
-    if (r.lastNegDay === mmRuntime.g.day) { toast('فاوضت ' + x.name + ' النهاردة خلاص · محاولة واحدة في اليوم', 3200); return false; }
-    req = Math.max(1, Math.min(x.maxDisc, Math.floor(+req) || 1)); r.lastNegDay = mmRuntime.g.day; r.offer = null;
-    const allowed = negotiationAllowed(sid);
-    if (req <= r.disc) toast('عندك أصلًا خصم متفاوض عليه ' + r.disc + '% من ' + x.short, 3000);
-    else if (req <= allowed) { r.disc = req; snd('goal', .7); toast('🤝 ' + x.name + ' وافق على خصم ' + req + '% دائم', 4200); }
-    else if (allowed > r.disc) { r.offer = allowed; toast('🤝 ' + x.short + ' رفض ' + req + '% وعرض ' + allowed + '% · اقبل العرض من كرته', 4600); }
-    else toast('🙅 ' + x.short + ' رفض دلوقتي · كبّر التعامل وسدّد في الميعاد وجرّب يوم تاني', 4200);
-    writeSave(); return true;
-  }
-
-function acceptSupplierOffer(sid) {
-    const { snd, writeSave } = mmRuntime;
-    const r = mmRuntime.supplyRel(sid); if (!r.offer) return false;
-    r.disc = Math.max(r.disc, r.offer); r.offer = null; snd('goal', .7); writeSave(); return true;
   }
 
 function signContract(sid, cartons) {

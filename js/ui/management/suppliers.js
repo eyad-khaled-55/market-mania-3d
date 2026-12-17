@@ -12,7 +12,7 @@ function supplierSelectorHTML() {
       return '<button data-supplier="' + x.id + '" class="' + (sel === x.id ? 'on' : '') + '">' + x.ico + ' <b>' + x.name + '</b>' + (mmRuntime.supplierBlocked(x.id) ? ' · ⛔ عقوده واقفة' : '') +
       '<small>يوصّل في ' + x.eta + ' ث · تدفع العقود بعد ' + x.terms + ' أيام</small>' + (tags ? '<small><b>' + tags + '</b></small>' : '') + '</button>';
     }).join('') + '</div>';
-    return cards + mmRuntime.simpleFold('ليه تختار مورد عن التاني؟', mmRuntime.SUPPLIERS.map((x) => '<div class="mm-chip"><b>' + x.ico + ' ' + x.name + '</b> · ' + x.note + '<br>خصم الكمية: ' + x.tiers.map((t)=>t[0]+' كرتونة أو أكتر = ' + t[1]+'%').join(' · ') + ' · خصم التفاوض الحالي ' + mmRuntime.supplyRel(x.id).disc + '%</div>').join(''));
+    return cards + mmRuntime.simpleFold('ليه تختار مورد عن التاني؟', mmRuntime.SUPPLIERS.map((x) => '<div class="mm-chip"><b>' + x.ico + ' ' + x.name + '</b> · ' + x.note + '<br>خصم الكمية: ' + x.tiers.map((t)=>t[0]+' كرتونة أو أكتر = ' + t[1]+'%').join(' · ') + '</div>').join(''));
   }
 
 function contractSummaryHTML() {
@@ -30,21 +30,14 @@ function refreshContractSummary() {
 
 function suppliersHTML() {
     const { debtSummary, ensureSupply, icoImg, supplierCartonPrice } = mmRuntime;
-    if (mmRuntime.runMode !== 'story') return mmRuntime.simpleHead('🤝 الموردين', 'اختار مين يوصّلك البضاعة.', []) + supplierSelectorHTML() + '<div class="mm-tip">العقود والفواتير والتفاوض موجودين في وضع القصة.</div>';
+    if (mmRuntime.runMode !== 'story') return mmRuntime.simpleHead('🤝 الموردين', 'اختار مين يوصّلك البضاعة.', []) + supplierSelectorHTML() + '<div class="mm-tip">العقود والفواتير موجودين في وضع القصة.</div>';
     const d = debtSummary(), sel = ensureSupply().selected;
     const activeContracts = ensureSupply().contracts.filter((c) => c.active).length;
     const firstLate = ensureSupply().invoices.find((v) => mmRuntime.invoiceBalance(v) > 0 && mmRuntime.g.day > v.dueDay);
     let h = mmRuntime.simpleHead('🤝 الموردين والعقود', 'العقد يعني بضاعة توصلك كل يوم، وتدفع بعدين.', [
       ['عليك للموردين', d.total + ' ج', d.total ? 'bad' : 'good'], ['متأخر', d.overdue + ' ج', d.overdue ? 'bad' : 'good'], ['عقود شغالة', activeContracts, '']]) +
       (d.overdue ? '<div class="mm-alert">⛔ فيه ' + d.overdue + ' ج متأخرة، وعقود المورد ده واقفة لحد ما تدفع. ' + (firstLate ? '<button class="mm-buy" data-payinv="' + firstLate.id + '">ادفع المتأخر</button>' : '') + '</div>' : '<div class="mm-okline">✅ مفيش فواتير متأخرة.</div>') + supplierSelectorHTML();
-    let extra = '<div class="mm-sec">🤝 التفاوض</div><div class="mm-grid">' + mmRuntime.SUPPLIERS.map((x) => {
-      const r = mmRuntime.supplyRel(x.id), req = mmRuntime.ui.negReq[x.id] != null ? mmRuntime.ui.negReq[x.id] : Math.min(x.maxDisc, r.disc + 3);
-      return '<div class="mm-or" style="flex-wrap:wrap"><div class="mm-ce">' + x.ico + '</div><div class="mm-oi"><b>' + x.name + (mmRuntime.supplierBlocked(x.id) ? ' · ⛔ واقف' : '') + '</b>' +
-        '<small>خصمك الحالي ' + r.disc + '% · تقدر تحاول مرة كل يوم</small></div><div class="mm-inline">' +
-        (r.offer ? '<button class="mm-buy" data-offer="' + x.id + '">اقبل عرضه ' + r.offer + '%</button>' : '') +
-        '<input data-negreq="' + x.id + '" inputmode="numeric" value="' + req + '" aria-label="نسبة الخصم المطلوبة"><span>%</span>' +
-        '<button class="mm-buy" data-neg="' + x.id + '"' + (r.lastNegDay === mmRuntime.g.day ? ' disabled' : '') + '>' + (r.lastNegDay === mmRuntime.g.day ? 'فاوضته النهاردة' : 'فاوض') + '</button></div></div>';
-    }).join('') + '</div>';
+    let extra = '';
     const list = mmRuntime.listedItems(mmRuntime.g);   // عقود لأي صنف في الكتالوج، معروض أو لأ
     extra += '<div class="mm-sec">📝 عقد يومي جديد مع ' + mmRuntime.supplierById(sel).name + '</div><div class="mm-tip">اختار اللي يوصلك كل يوم. السعر بيثبت من يوم الإمضاء.</div>';
     extra += list.length ? '<div class="mm-grid">' + list.map((it) => '<div class="mm-or"><div class="mm-ce">' + icoImg(it.id) + '</div><div class="mm-oi"><b>' + it.name + '</b><small>كرتونة مقفولة ' + supplierCartonPrice(sel,it,false) + ' ج · الموجود ' + mmRuntime.unitsAll(it.id) + '</small></div>' +
@@ -66,7 +59,7 @@ function suppliersHTML() {
         '<small>' + Object.entries(v.items || {}).map(([id,n]) => mmRuntime.ITEMS[mmRuntime.IDX[id]].name + ' ×' + n).join(' · ') + ((v.paid||0) ? ' · دفعت منها ' + v.paid + ' ج' : '') + '</small></div>' +
         (bal ? '<div class="mm-inline"><input data-payamt="' + v.id + '" inputmode="numeric" value="' + (mmRuntime.ui.payAmt[v.id] != null ? mmRuntime.ui.payAmt[v.id] : bal) + '"><button class="mm-buy" data-payinv="' + v.id + '">ادفع</button></div>' : '') + '</div>';
     }).join('') : '<div class="mm-tip">مفيش فواتير لسه · توصيلة العقد هي اللي تعمل فاتورة آجلة</div>');
-    return h + mmRuntime.simpleFold('اختيارات زيادة: التفاوض والعقود والفواتير', extra);
+    return h + mmRuntime.simpleFold('اختيارات زيادة: العقود والفواتير', extra);
   }
 
   return { supplierSelectorHTML, contractSummaryHTML, refreshContractSummary, suppliersHTML };

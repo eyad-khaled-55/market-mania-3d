@@ -12,7 +12,7 @@ function icoImg(id) {
   return {
     init() {
 // ---------- المورد / الأسعار / الحساب ----------
-mmRuntime.ui = { open: false, mode: 'day', tab: 'order', flash: null, sub: 'order', pick: -1, station: 'mgmt', orderQ: '', orderFilter: 'all', shelfQty: { shelf: 1, juice: 1, meat: 1 }, contractQty: {}, negReq: {}, payAmt: {} };
+mmRuntime.ui = { open: false, mode: 'day', tab: 'order', flash: null, sub: 'order', pick: -1, station: 'mgmt', orderQ: '', orderFilter: 'all', shelfQty: { shelf: 1, juice: 1, meat: 1 }, contractQty: {}, payAmt: {} };
 mmRuntime.sp = mmRuntime.box.querySelector('#mm-sp');
 mmRuntime.pbtn = mmRuntime.box.querySelector('#mm-pb');
 mmRuntime.abtn = mmRuntime.box.querySelector('#mm-act');

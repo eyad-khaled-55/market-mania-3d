@@ -18,8 +18,10 @@ function tillUnitLayout(g) {   // مصدر واحد للرسم وشعاع الل
   const cols = n <= 6 ? 3 : n <= 12 ? 4 : n <= 20 ? 5 : 6, rows = Math.ceil(n / cols);
   const x0 = mmRuntime.BELT_X0 + 0.08, x1 = mmRuntime.BELT_X1 - 0.08, z0 = mmRuntime.TILL_Z - 0.40, z1 = mmRuntime.TILL_Z + 0.44;
   const cw = (x1 - x0) / cols, cd = (z1 - z0) / rows;
+  // نفس مقياس نموذج الرف (k=1) تقريبًا، ويصغر موحّدًا مع الزحمة حتى لا تتداخل المنتجات.
+  const scale = Math.max(0.62, Math.min(1.15, cw / 0.30, cd / 0.24));
   return units.map((u, i) => { const c = i % cols, r = Math.floor(i / cols);
-    return { i: i, unit: u, x: x0 + (c + 0.5) * cw, z: z0 + (r + 0.5) * cd, y: 1.19, w: Math.min(0.26, cw * 0.80), d: Math.min(0.24, cd * 0.80), h: 0.20, cw: cw, cd: cd }; });
+    return { i: i, unit: u, x: x0 + (c + 0.5) * cw, z: z0 + (r + 0.5) * cd, y: 1.19, baseY: 1.09, scale: scale, w: Math.min(0.26, cw * 0.80), d: Math.min(0.24, cd * 0.80), h: 0.20, cw: cw, cd: cd }; });
 }
 
 function posButtons(g) {   // مستطيلات منطقية ٣٢٠×٢٠٠ واحدة لرسم الشاشة الفيزيائية ولمسها
@@ -73,7 +75,7 @@ function drawManagement(g) {
 }
 
 function drawTill(g) {
-    const { shadowEllipse, label3, boxR, pushFace } = mmRuntime;
+    const { shadowEllipse, label3, boxR, pushFace, drawProduct, tfOn, tfOff } = mmRuntime;
   const T = g.till, tx = mmRuntime.TILL_X, tz = mmRuntime.TILL_Z, fz = tz + mmRuntime.TILL_D / 2, bz = tz - mmRuntime.TILL_D / 2;
   const xr = mmRuntime.REG_X;
   // كاونتر كاشير واحد واضح: الزبون جنوبه والكاشير شماله
@@ -92,14 +94,14 @@ function drawTill(g) {
   if (g.maint && g.maint.belt) { mmRuntime.boxShape(bcx, 1.10, beltZ - 0.53, 0.7, 0.16, 0.03, 0, '#8a2b20', {}); label3([bcx, 1.10, beltZ - 0.552], 'سير بطيء', 0.11, '#ffffff', { plane: true, yaw: Math.PI, w: 0.64, h: 0.14 }); }
   if (T.cust && ['scan', 'pay', 'change', 'paying'].includes(T.state)) {
     for (const q of tillUnitLayout(g)) {
-      const it = mmRuntime.ITEMS[mmRuntime.IDX[q.unit.id]], slide = q.unit.scanned && T.lastScan === q.i && T.beam > 0 ? (0.55 - T.beam) * 0.10 : 0;
+      const slide = q.unit.scanned && T.lastScan === q.i && T.beam > 0 ? (0.55 - T.beam) * 0.10 : 0;
       const px = q.x + slide;
-      mmRuntime.boxShape(px, q.y, q.z, q.w, q.h, q.d, 0, it.color, { grad: true });
-      mmRuntime.boxShape(px, q.y + q.h / 2 + 0.004, q.z, q.w * 0.72, 0.008, q.d * 0.72, 0, q.unit.scanned ? '#2f9e5f' : '#ffffff', { noedge: true });
-      mmRuntime.boxShape(px, q.y, q.z - q.d / 2 - 0.005, Math.min(0.11, q.w * 0.55), 0.11, 0.008, 0, '#ffffff', { noedge: true });
-      mmRuntime.boxShape(px, q.y, q.z - q.d / 2 - 0.011, Math.min(0.075, q.w * 0.38), 0.075, 0.006, 0, '#151515', { noedge: true });
-      label3([px, q.y + 0.015, q.z - q.d / 2 - 0.02], q.unit.id, 0.085, '#fff', { kind: 'icon', plane: true, yaw: Math.PI, w: 0.13, h: 0.13 });
-      if (q.unit.scanned) mmRuntime.boxShape(px, q.y - 0.055, q.z - q.d / 2 - 0.014, q.w * 0.8, 0.025, 0.008, 0, '#35d07f', { emis: 0.35, noedge: true });
+      // علامة المسح قاعدة خضراء رفيعة تحت المنتج، من غير ما تغطي شكله الحقيقي.
+      if (q.unit.scanned) mmRuntime.boxShape(px, q.baseY + 0.004, q.z, q.w * 0.94, 0.008, q.d * 0.94, 0, '#2f9e5f', { emis: 0.22, noedge: true });
+      // نفس drawProduct بتاع الرفوف بالظبط، واقف على سطح السير ووشه للكاشير.
+      tfOn(px, q.z, Math.PI, 0, 0);
+      drawProduct(mmRuntime.IDX[q.unit.id], px, q.baseY, q.z, q.scale, 1);
+      tfOff();
     }
   }
   // جهاز QR/باركود ثابت على قاعدة + قارئ يدوي في حامل، وكلاهما على الكاونتر

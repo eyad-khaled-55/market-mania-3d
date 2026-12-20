@@ -105,12 +105,24 @@ function secOf(g, s) { return (g && g.sec && g.sec[s]) || { stock: 0, fresh: 100
 
 function sectionsOf(g, id) { const r = []; for (let s = 0; s < (g.slots || []).length; s++) if (g.slots[s] === id && slotItem(g, s)) r.push(s); return r; }
 
+// المعروض فعلًا في مرة واحدة على الأقسام، بدل sectionsOf لكل صنف
+// (كانت ١٠٠ صنف × كل الأقسام في كل استدعاء pileItems/listedItems).
+function displayedIds(g) {
+  const r = new Set();
+  for (let s = 0; s < (g.slots || []).length; s++) {
+    const id = g.slots[s];
+    if (!id || (g.listed && g.listed[id]) || r.has(id)) continue;   // المعروف في الكتالوج ما يحتاجش فحص عرض
+    const it = slotItem(g, s); if (it) r.add(it.id);
+  }
+  return r;
+}
+
 // اللي في الكتالوج (والمعروض فعلًا حتى لو حفظ قديم ناسي يعلم عليه): ده اللي
 // ينطلب ويتعاقد عليه ويتسعّر، سواء معروض أو لسه في كرتونة.
-function listedItems(g) { return mmRuntime.ITEMS.filter((it) => (g.listed && g.listed[it.id]) || sectionsOf(g, it.id).length); }
+function listedItems(g) { const d = displayedIds(g); return mmRuntime.ITEMS.filter((it) => (g.listed && g.listed[it.id]) || d.has(it.id)); }
 
 // اللي له خانة رف مخزن فيزيائية: الكتالوج كله + أي صنف له بضاعة في المخزن
-function pileItems(g) { return mmRuntime.ITEMS.filter((it) => (g.listed && g.listed[it.id]) || sectionsOf(g, it.id).length || (g.store && g.store[it.id] > 0)); }
+function pileItems(g) { const d = displayedIds(g); return mmRuntime.ITEMS.filter((it) => (g.listed && g.listed[it.id]) || d.has(it.id) || (g.store && g.store[it.id] > 0)); }
 
 function shelfStock(g, id) { return sectionsOf(g, id).reduce((a, s) => a + secOf(g, s).stock, 0); }
 

@@ -34,6 +34,23 @@ function loadSave() {
       // والغلط (ناقص/نصي/سالب/ضخم) يرجع افتراضي أو يتفلتر بدل ما يكسّر الواجهة.
       const num = (v) => typeof v === 'number' && Number.isFinite(v) ? v : null;
       const QTY = 1e12;
+      // مستويات الترقيات: قائمة بيضاء من CONFIG وحصر بعدد التكاليف،
+      // فحفظ تالف (shelf=3) ما يخليش capOf undefined ولا السرعات NaN.
+      sd.up = Object.fromEntries((mmRuntime.CONFIG.upgrades || []).map((u) => {
+        const v = num(sd.up && sd.up[u.id]);
+        return [u.id, v == null ? 0 : mmRuntime.clamp(Math.floor(v), 0, u.costs.length)];
+      }).filter(([, v]) => v > 0));
+      sd.day = Math.min(sd.day, 100000); sd.coins = mmRuntime.clamp(sd.coins, -1e12, 1e12);
+      ['loss', 'extra', 'thefts', 'caught', 'tips', 'dayCoins', 'served'].forEach((k) => { sd[k] = mmRuntime.clamp(sd[k] || 0, -1e12, 1e12); });
+      // حدث اليوم والتعليم: يتحفظوا ويتنقوا بدل ما إعادة التحميل تلغيهم
+      const evOk = (e) => e && typeof e === 'object' && ['hike', 'promo', 'fridge'].includes(e.type);
+      sd.evPlan = evOk(sd.evPlan) && num(sd.evPlan.at) != null
+        ? { type: sd.evPlan.type, at: mmRuntime.clamp(sd.evPlan.at, 0, mmRuntime.CONFIG.daySeconds), fired: sd.evPlan.fired === true } : null;
+      sd.ev = evOk(sd.ev) ? { type: sd.ev.type, left: Math.max(0, num(sd.ev.left) || 0), fix: Math.max(0, num(sd.ev.fix) || 0), tech: Math.max(0, num(sd.ev.tech) || 0), done: sd.ev.done === true, fixing: sd.ev.fixing === true } : null;
+      sd.costMul = num(sd.costMul) == null ? 1 : mmRuntime.clamp(sd.costMul, 0.1, 10);
+      sd.tut = sd.tut && typeof sd.tut === 'object' && Number.isInteger(sd.tut.step)
+        ? { step: mmRuntime.clamp(sd.tut.step, 0, 6), ordered: !!sd.tut.ordered, placed: !!sd.tut.placed, priced: !!sd.tut.priced, sold: !!sd.tut.sold } : null;
+      sd.spoiled = Math.max(0, Math.floor(num(sd.spoiled) || 0)); sd.missed = Math.max(0, Math.floor(num(sd.missed) || 0));
       const ps = sd.payStat || {};
       sd.payStat = Object.fromEntries(['cash', 'card', 'wallet'].map((k) => {
         const q = ps[k] && typeof ps[k] === 'object' ? ps[k] : {};
@@ -69,6 +86,11 @@ function loadSave() {
         }); else delete sd.ds.sold;
         const fx = sd.ds.fixed;
         if (fx != null && !(fx && typeof fx === 'object' && ['rent', 'power', 'wages', 'total'].every((k) => num(fx[k]) != null))) delete sd.ds.fixed;
+        const gl = sd.ds.goal, gt = mmRuntime.CONFIG.goals || {};
+        if (gl != null) sd.ds.goal = gl && typeof gl === 'object' && gt[gl.type] && num(gl.target) != null && gl.target > 0 && num(gl.reward) != null
+          ? { type: gl.type, target: Math.min(gl.target, 1e6), reward: mmRuntime.clamp(Math.round(gl.reward), 0, 1e6), done: gl.done === true, failed: gl.failed === true }
+          : undefined;
+        if (sd.ds.goal === undefined) delete sd.ds.goal;
       }
       // سقف ضخم لأطوال المصفوفات: لعب طبيعي بلا حد عمليًا (المحل كله ١٢٠٠م²)،
       // وحفظ تالف بأطوال/فهارس عملاقة ما يجمّدش syncBays ولا الرسم.
@@ -99,7 +121,7 @@ function writeSave() {
     Object.values(mmRuntime.g.agents || {}).forEach((a) => { if (a) back(a.id, a.qty); });
     (mmRuntime.actors || []).forEach((a) => { (a.basket || []).forEach((b) => back(b.id, b.qty)); if (a.stolen) back(a.stolen.id, a.stolen.qty); });
     let ok = false;
-    try { ok = mmRuntime.sv.save({ v: 6, r4: 1, maint: mmRuntime.g.maint, broomHeld: !!mmRuntime.g.broomHeld, payStat: mmRuntime.g.payStat, salesLog: mmRuntime.g.salesLog, v2: ensureV2(mmRuntime.g), hist: mmRuntime.g.hist, soldAll: mmRuntime.g.soldAll, bays: mmRuntime.g.bays, bpos: mmRuntime.g.bpos, bplace: mmRuntime.g.bplace, shopOpen: !!mmRuntime.g.shopOpen, pendingHold: null, unplaced: mmRuntime.g.unplaced.slice(), placementPaused: !!mmRuntime.g.placementPaused, pending: sanitizePending(mmRuntime.g.pending), phase: mmRuntime.g.phase === 'playing' ? 'playing' : 'dayEnd', timeLeft: mmRuntime.g.timeLeft, closing: !!mmRuntime.g.closing, failing: false, room: mmRuntime.g.room, slots: mmRuntime.g.slots, sec: mmRuntime.g.sec.map((q) => ({ stock: q.stock, fresh: q.fresh })), listed: mmRuntime.g.listed, sl: mmRuntime.g.staffLv, pos: mmRuntime.g.pos, staff: mmRuntime.g.staff, roster: mmRuntime.g.roster, staffSeq: mmRuntime.g.staffSeq, supply: ensureSupply(), courier: mmRuntime.g.courier ? { eta: 0, items: mmRuntime.g.courier.items, supplier: mmRuntime.g.courier.supplier, contractId: mmRuntime.g.courier.contractId, invoice: mmRuntime.g.courier.invoice } : null, loss: mmRuntime.g.loss, extra: mmRuntime.g.extra, thefts: mmRuntime.g.thefts, caught: mmRuntime.g.caught, tips: mmRuntime.g.tips, evLog: mmRuntime.g.evLog, day: mmRuntime.g.day, coins: mmRuntime.g.coins, up: mmRuntime.g.up, stock: Object.fromEntries(mmRuntime.ITEMS.map((it) => [it.id, mmRuntime.shelfStock(mmRuntime.g, it.id)])),   // إجمالي للتوافق بس؛ sec هي الأصل
+    try { ok = mmRuntime.sv.save({ v: 6, r4: 1, maint: mmRuntime.g.maint, broomHeld: !!mmRuntime.g.broomHeld, payStat: mmRuntime.g.payStat, salesLog: mmRuntime.g.salesLog, v2: ensureV2(mmRuntime.g), hist: mmRuntime.g.hist, soldAll: mmRuntime.g.soldAll, bays: mmRuntime.g.bays, bpos: mmRuntime.g.bpos, bplace: mmRuntime.g.bplace, shopOpen: !!mmRuntime.g.shopOpen, pendingHold: null, unplaced: mmRuntime.g.unplaced.slice(), placementPaused: !!mmRuntime.g.placementPaused, pending: sanitizePending(mmRuntime.g.pending), phase: mmRuntime.g.phase === 'playing' ? 'playing' : 'dayEnd', timeLeft: mmRuntime.g.timeLeft, closing: !!mmRuntime.g.closing, failing: false, room: mmRuntime.g.room, slots: mmRuntime.g.slots, sec: mmRuntime.g.sec.map((q) => ({ stock: q.stock, fresh: q.fresh })), listed: mmRuntime.g.listed, sl: mmRuntime.g.staffLv, pos: mmRuntime.g.pos, staff: mmRuntime.g.staff, roster: mmRuntime.g.roster, staffSeq: mmRuntime.g.staffSeq, supply: ensureSupply(), courier: mmRuntime.g.courier ? { eta: 0, items: mmRuntime.g.courier.items, supplier: mmRuntime.g.courier.supplier, contractId: mmRuntime.g.courier.contractId, invoice: mmRuntime.g.courier.invoice } : null, loss: mmRuntime.g.loss, extra: mmRuntime.g.extra, thefts: mmRuntime.g.thefts, caught: mmRuntime.g.caught, tips: mmRuntime.g.tips, evLog: mmRuntime.g.evLog, ev: mmRuntime.g.ev, evPlan: mmRuntime.g.evPlan, costMul: mmRuntime.g.costMul, tut: mmRuntime.g.tut, spoiled: mmRuntime.g.spoiled, missed: mmRuntime.g.missed, day: mmRuntime.g.day, coins: mmRuntime.g.coins, up: mmRuntime.g.up, stock: Object.fromEntries(mmRuntime.ITEMS.map((it) => [it.id, mmRuntime.shelfStock(mmRuntime.g, it.id)])),   // إجمالي للتوافق بس؛ sec هي الأصل
  dayCoins: mmRuntime.g.dayCoins, served: mmRuntime.g.served, walkouts: mmRuntime.g.walkouts, walkoutFineGroups: mmRuntime.g.walkoutFineGroups || 0, walkoutFines: mmRuntime.g.walkoutFines || 0, prices: mmRuntime.g.prices, store: storeSnap, cart: Object.assign({}, mmRuntime.g.cart), door: mmRuntime.g.door, orders: mmRuntime.g.orders, ds: { cogs: mmRuntime.g.cogs, refused: mmRuntime.g.refused, stockouts: mmRuntime.g.stockouts, fixed: mmRuntime.g.fixed, net: mmRuntime.g.net, rescued: mmRuntime.g.rescued, sold: mmRuntime.g.sold, goal: mmRuntime.g.goal } }) === true; } catch (e) { ok = false; }
     if (mmRuntime.g.phase === 'dayEnd') mmRuntime.dayEndSave = ok;
     return ok;

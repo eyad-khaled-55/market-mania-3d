@@ -80,7 +80,7 @@ function statsHTML(embedded) {
     const ps = mmRuntime.g.payStat || {};
     const pays = ['cash', 'card', 'wallet'].map((k) => '<div class="mm-or"><div class="mm-ce">' + mmRuntime.PAYN[k][1] + '</div><div class="mm-oi"><b>' + mmRuntime.PAYN[k][0] + '</b><small>' + ((ps[k] && ps[k].n) || 0) + ' عملية · ' + ((ps[k] && ps[k].s) || 0) + ' ج</small></div></div>').join('');
     const tops = top.length ? top.map((k, i) => '<div class="mm-or"><div class="mm-ce">' + icoImg(k) + '</div><div class="mm-oi"><b>' + (i + 1) + '. ' + mmRuntime.ITEMS[mmRuntime.IDX[k]].name + '</b><small>اتباع ' + all[k] + ' قطعة</small></div></div>').join('') : '<div class="mm-tip">لسه مفيش مبيعات</div>';
-    const cards = [['كل المبيعات', totRev + ' ج', 'good'], ['كل الزباين', totSrv, ''], ['أحسن يوم', 'يوم ' + best.d + ' · ' + best.rev + ' ج', '']];
+    const cards = [['مبيعات آخر ١٤ يوم', totRev + ' ج', 'good'], ['زباين آخر ١٤ يوم', totSrv, ''], ['أحسن يوم فيهم', 'يوم ' + best.d + ' · ' + best.rev + ' ج', '']];
     return (embedded ? mmRuntime.sumGrid(cards) : mmRuntime.simpleHead('📊 إحصائيات المحل', 'شوف المحل ماشي إزاي من غير حسابات.', cards)) +
       '<div class="mm-sec">مبيعات كل يوم</div><div class="mm-grid">' + bars + '</div>' +
       '<div class="mm-sec">الأكثر مبيعًا</div><div class="mm-grid">' + tops + '</div>' +
@@ -282,11 +282,20 @@ mmRuntime.APPS = [
 mmRuntime.PAYN = { cash: ['كاش', '💵'], card: ['كارت', '💳'], wallet: ['محفظة', '📱'] };
 mmRuntime.sp.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
+    // قفل نقرة مزدوجة للأفعال المالية: إعادة الرسم تحط زرار جديد في نفس
+    // المكان فورًا، فنقرة تانية سريعة كانت تشتري/توظف/تدفع مرة كمان.
+    const finAttr = ['data-up', 'data-hire', 'data-payinv', 'data-sign', 'data-list', 'data-fit'].find((a) => b.hasAttribute(a));
+    const finKey = finAttr ? finAttr + ':' + b.getAttribute(finAttr) : (b.getAttribute('data-act') === 'place' ? 'act:place' : null);
+    if (finKey) {
+      const now = Date.now();
+      if (mmRuntime._finLock && mmRuntime._finLock.key === finKey && now - mmRuntime._finLock.at < 600) return;
+      mmRuntime._finLock = { key: finKey, at: now };
+    }
     const d = b.getAttribute('data-d') | 0;
     if (b.hasAttribute('data-tab')) { mmRuntime.ui.tab = b.getAttribute('data-tab'); mmRuntime.ui.devScroll = ['up', 'fit', 'expand', 'acc', 'stats'].includes(mmRuntime.ui.tab) ? mmRuntime.ui.tab : null; snd('click', 0.4); renderShop(); return; }
     if (b.hasAttribute('data-v2online')) { v2OnlineAction(b.getAttribute('data-v2online')); return; }
     if (b.hasAttribute('data-v2style')) { v2StyleAction(b.getAttribute('data-v2style')); return; }
-    if (b.hasAttribute('data-v2discount')) { const id = b.getAttribute('data-v2discount'); mmRuntime.g.prices[id] = Math.max(1, Math.round(mmRuntime.refOf(id) * 0.8)); toast('عملت خصم سريع على ' + mmRuntime.ITEMS[mmRuntime.IDX[id]].name, 2000); if (mmRuntime.g.phase === 'dayEnd') writeSave(); renderShop(); return; }
+    if (b.hasAttribute('data-v2discount')) { const id = b.getAttribute('data-v2discount'); mmRuntime.g.prices[id] = Math.min(mmRuntime.priceOf(id), Math.max(1, Math.round(mmRuntime.refOf(id) * 0.8))); toast('عملت خصم سريع على ' + mmRuntime.ITEMS[mmRuntime.IDX[id]].name, 2000); if (mmRuntime.g.phase === 'dayEnd') writeSave(); renderShop(); return; }
     if (b.hasAttribute('data-v2name')) { const inp = mmRuntime.sp.querySelector('#mm-v2name'), nm = inp ? inp.value.trim().slice(0, 24) : ''; if (nm) { ensureV2(mmRuntime.g).custom.name = nm; toast('🏪 اليافطة بقت: ' + nm, 2400); if (mmRuntime.g.phase === 'dayEnd') writeSave(); } renderShop(); return; }
     if (b.hasAttribute('data-sub')) { mmRuntime.ui.sub = b.getAttribute('data-sub'); renderShop(); return; }
     if (b.hasAttribute('data-cf')) { mmRuntime.ui.cf = b.getAttribute('data-cf'); renderShop(); return; }
@@ -315,7 +324,13 @@ mmRuntime.sp.addEventListener('click', (e) => {
     if (act === 'place') { placeOrder(); renderShop(); }
     else if (act === 'clear-cart') { mmRuntime.g.cart = {}; renderShop(); }
     else if (act === 'retry-save') { writeSave(); renderShop(); }
-    else if (act === 'next') { nextDay(); }
+    else if (act === 'next') {
+      // حفظ ليلي فاشل: أول نقرة تحذير، والتانية خلال ٣ ثواني تأكيد واعي
+      if (mmRuntime.runMode === 'story' && mmRuntime.dayEndSave !== true && !(mmRuntime._nextWarn && Date.now() - mmRuntime._nextWarn < 3000)) {
+        mmRuntime._nextWarn = Date.now(); toast('⚠️ الحفظ ما نجحش · دوس «اليوم الجاي» تاني لو عايز تكمل من غير حفظ', 3200); return;
+      }
+      mmRuntime._nextWarn = 0; nextDay();
+    }
     else if (act === 'close') { closeShop(); }
   });
 mmRuntime.sp.addEventListener('input', (e) => {

@@ -65,7 +65,7 @@ export function install_simulation(mmRuntime) {
     mmRuntime.tillMix = mmRuntime.clamp(mmRuntime.tillMix + (mmRuntime.tillMode ? dt / 0.45 : -dt / 0.35), 0, 1); mmRuntime.camMix = mmRuntime.tillMix;
     if (mmRuntime.cleanJob) {
       const d = ensureV2(mmRuntime.g).dirt.find((x) => x.id === mmRuntime.cleanJob.id);
-      if (!d || !mmRuntime.g.broomHeld) mmRuntime.cleanJob = null;
+      if (!d || !mmRuntime.g.broomHeld || mmRuntime.tillMode || Math.hypot(mmRuntime.player.x - d.x, mmRuntime.player.z - d.z) > 2.2) mmRuntime.cleanJob = null;
       else { mmRuntime.cleanJob.t += dt; if (Math.floor(mmRuntime.cleanJob.t * 3) !== Math.floor((mmRuntime.cleanJob.t - dt) * 3)) snd('shelf', 0.35); if (mmRuntime.cleanJob.t >= 1.3) { mmRuntime.cleanJob = null; v2Clean(d); } }
     }
     for (let i = mmRuntime.floats.length - 1; i >= 0; i--) { mmRuntime.floats[i].t += dt; if (mmRuntime.floats[i].t > 1.1) mmRuntime.floats.splice(i, 1); }

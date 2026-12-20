@@ -25,7 +25,7 @@ function syncRoster() {
       const ws = mmRuntime.g.roster.filter((w) => w.role === k);
       mmRuntime.g.staff[k] = !!ws.length; mmRuntime.g.staffLv[k] = ws.length ? Math.max.apply(null, ws.map((w) => w.level)) : 1;
     });
-    Object.keys(mmRuntime.g.agents).forEach((uid) => { if (!mmRuntime.g.roster.some((w) => w.uid === +uid)) delete mmRuntime.g.agents[uid]; });
+    Object.keys(mmRuntime.g.agents).forEach((uid) => { if (!mmRuntime.g.roster.some((w) => w.uid === +uid)) { const a = mmRuntime.g.agents[uid]; if (a && a.qty > 0 && a.id && mmRuntime.g.store) mmRuntime.g.store[a.id] = (mmRuntime.g.store[a.id] || 0) + a.qty; delete mmRuntime.g.agents[uid]; } });
     return mmRuntime.g.roster;
   }
 

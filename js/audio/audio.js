@@ -74,7 +74,7 @@ function sndAmbient() {
   const chords = [[220, 277.2, 329.6], [196, 246.9, 293.7], [174.6, 220, 261.6], [196, 246.9, 311.1]];
   let ci = 0;
   const pad = () => {
-    if (!mmRuntime.SND.ctx) return;
+    if (!mmRuntime.SND.ctx || document.hidden) return;   // ما تتراكمش وسائد أثناء الإخفاء
     const ch = chords[ci++ % chords.length], t0 = c.currentTime;
     ch.forEach((f, k) => {
       const o = c.createOscillator(), gg = c.createGain(), fl = c.createBiquadFilter();

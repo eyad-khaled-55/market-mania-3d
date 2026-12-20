@@ -40,6 +40,7 @@ mmRuntime.box.innerHTML =
     '<button class="mm-phonebtn" id="mm-canb" style="top:auto;bottom:128px;right:50%;transform:translateX(-10%);font-size:15px;padding:8px 16px">↩ رجّعه</button>' +
     '<div class="mm-panel mm-sp" id="mm-sp"></div>' +
     '<button class="mm-phonebtn" id="mm-tillexit" style="top:auto;bottom:10px;right:10px">✕ اخرج من الكاشير</button>';
+const _bm = document.getElementById('mm-bootmsg'); if (_bm) _bm.remove();
 root.appendChild(mmRuntime.box);
 mmRuntime.canvas = mmRuntime.box.querySelector('canvas');
 mmRuntime.ctx = mmRuntime.canvas.getContext('2d');

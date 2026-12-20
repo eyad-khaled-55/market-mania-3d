@@ -222,6 +222,11 @@ function continueRun(sd) {
     if (sd.ds) { mmRuntime.g.cogs = sd.ds.cogs || 0; mmRuntime.g.refused = sd.ds.refused || 0; mmRuntime.g.stockouts = sd.ds.stockouts || 0; mmRuntime.g.fixed = sd.ds.fixed || null; mmRuntime.g.net = sd.ds.net || 0; mmRuntime.g.rescued = sd.ds.rescued || 0; mmRuntime.g.sold = sd.ds.sold || {}; }
     if (!mmRuntime.g.fixed) mmRuntime.g.fixed = fixedCosts();
     if (sd.ds && sd.ds.goal) mmRuntime.g.goal = sd.ds.goal;
+    if (sd.evPlan !== undefined) mmRuntime.g.evPlan = sd.evPlan;
+    if (sd.ev !== undefined) mmRuntime.g.ev = sd.ev;
+    if (sd.costMul != null) mmRuntime.g.costMul = sd.costMul;
+    if (sd.tut !== undefined) mmRuntime.g.tut = sd.tut;
+    mmRuntime.g.spoiled = sd.spoiled || 0; mmRuntime.g.missed = sd.missed || 0;
     mmRuntime.g.pending = convertOldPending(sanitizePending(sd.pending));
     mmRuntime.panel.classList.remove('menu'); mmRuntime.paused = false;
     if (sd.phase === 'playing') {   // حفظ وسط اليوم (شراء معلق مثلًا): نفس اليوم، مقفول لحد اليافطة، والمعلقات لسه لبكرة

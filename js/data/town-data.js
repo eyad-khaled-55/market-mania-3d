@@ -73,6 +73,12 @@ function ensureV2(gg) {
   const st = v.stats && typeof v.stats === 'object' ? v.stats : {};
   v.stats = { onlineDone: Math.max(0, +st.onlineDone || 0), onlineLost: Math.max(0, +st.onlineLost || 0), cleaned: Math.max(0, +st.cleaned || 0), expired: Math.max(0, +st.expired || 0) };
   ['onlineSeq', 'dirtSeq'].forEach((k) => { v[k] = Math.max(1, Math.round(+v[k] || 1)); });
+  // طلبات أونلاين بـIDs مكررة في حفظ تالف: الأول يحتفظ برقمه والمكرر ياخد
+  // رقم جديد، والتسلسل يفضل فوق كل الموجود فطلب جديد ما يصطدمش بقديم.
+  { let nextId = v.online.reduce((m, o) => Math.max(m, Math.floor(+o.id || 0) + 1), 1); const seenIds = new Set();
+    v.online.forEach((o) => { const id = Math.floor(+o.id || 0);
+      if (id > 0 && !seenIds.has(id)) { o.id = id; seenIds.add(id); } else { o.id = nextId++; seenIds.add(o.id); } });
+    v.onlineSeq = Math.max(v.onlineSeq, nextId); }
   ['onlineT', 'dirtT'].forEach((k) => { v[k] = Number.isFinite(+v[k]) ? mmRuntime.clamp(+v[k], 0, 300) : d[k]; });
   v.repDay = Number.isFinite(+v.repDay) ? +v.repDay : 0;
   gg.v2 = v; mmRuntime.V2_OK.add(v);

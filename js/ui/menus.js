@@ -103,7 +103,7 @@ function showSettings(back) {
 function resetAll() {
     const { clearSave, saveMeta } = mmRuntime;
     mmRuntime.runMode = 'story'; clearSave(); mmRuntime.best = 0; try { mmRuntime.store.set(0); } catch (e) {}
-    mmRuntime.meta.tutDone = false; mmRuntime.meta.ach = {}; mmRuntime.meta.earned = 0; mmRuntime.meta.daily = {}; mmRuntime.meta.dailyBest = null; saveMeta();
+    mmRuntime.meta.tutDone = false; mmRuntime.meta.ach = {}; mmRuntime.meta.earned = 0; mmRuntime.meta.daily = {}; mmRuntime.meta.dailyBest = null; saveMeta(true);
     toMenu(true);
   }
 
@@ -229,8 +229,15 @@ function continueRun(sd) {
     mmRuntime.g.spoiled = sd.spoiled || 0; mmRuntime.g.missed = sd.missed || 0;
     mmRuntime.g.pending = convertOldPending(sanitizePending(sd.pending));
     mmRuntime.panel.classList.remove('menu'); mmRuntime.paused = false;
-    if (sd.phase === 'playing') {   // حفظ وسط اليوم (شراء معلق مثلًا): نفس اليوم، مقفول لحد اليافطة، والمعلقات لسه لبكرة
-      mmRuntime.g.phase = 'playing'; mmRuntime.g.timeLeft = sd.timeLeft; mmRuntime.g.closing = !!sd.closing; mmRuntime.g.failing = false; mmRuntime.g.shopOpen = false;
+    if (sd.phase === 'playing') {   // لقطة بداية يوم (أو حفظ وسط يوم قديم): اليوم يبدأ من أوله، مقفول لحد اليافطة
+      mmRuntime.g.phase = 'playing'; mmRuntime.g.timeLeft = mmRuntime.CONFIG.daySeconds; mmRuntime.g.closing = false; mmRuntime.g.failing = false; mmRuntime.g.shopOpen = false;
+      // عدّادات اليوم تتصفر عشان مكافآت/غرامات اليوم ما تتكررش، وgoal.done
+      // يفضل زي ما هو فمكافأة هدف مدفوعة قبل الحفظ القديم ما تتدفعش تاني.
+      mmRuntime.g.dayCoins = 0; mmRuntime.g.served = 0; mmRuntime.g.walkouts = 0; mmRuntime.g.walkoutFineGroups = 0; mmRuntime.g.walkoutFines = 0;
+      mmRuntime.g.loss = 0; mmRuntime.g.extra = 0; mmRuntime.g.thefts = 0; mmRuntime.g.caught = 0; mmRuntime.g.tips = 0;
+      mmRuntime.g.cogs = 0; mmRuntime.g.refused = 0; mmRuntime.g.stockouts = 0; mmRuntime.g.net = 0; mmRuntime.g.rescued = 0; mmRuntime.g.sold = {};
+      mmRuntime.g.spoiled = 0; mmRuntime.g.missed = 0; mmRuntime.g.ev = null; mmRuntime.g.costMul = 1;
+      if (mmRuntime.g.evPlan) mmRuntime.g.evPlan.fired = false;
       hidePanel(); closeShop();
       if (mmRuntime.g.pending.length) toast('⏳ عندك حاجات هتوصل بكرة: ' + mmRuntime.g.pending.map(pendingLabel).join(' · '), 4600);
     } else endDay(true);

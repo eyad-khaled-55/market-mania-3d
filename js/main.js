@@ -201,4 +201,4 @@ function startGame(root, opts) {
 
 const LS='market-mania-3d-best';
 const SK='market-mania-3d-save';
-startGame(document.getElementById('app'),{save:{load:function(){try{const r=localStorage.getItem(SK);return r?JSON.parse(r):null}catch(e){return null}},save:function(o){try{localStorage.setItem(SK,JSON.stringify(o));return true}catch(e){return false}},clear:function(){try{localStorage.removeItem(SK)}catch(e){}}},storage:{get:function(){try{return +localStorage.getItem(LS)||0}catch(e){return 0}},set:function(v){try{localStorage.setItem(LS,String(v))}catch(e){}}}});
+startGame(document.getElementById('app'),{save:{load:function(){try{const r=localStorage.getItem(SK);if(!r)return null;try{return JSON.parse(r)}catch(e){return{__corrupt:true}}}catch(e){return null}},save:function(o){try{localStorage.setItem(SK,JSON.stringify(o));return true}catch(e){return false}},clear:function(){try{localStorage.removeItem(SK)}catch(e){}}},storage:{get:function(){try{return +localStorage.getItem(LS)||0}catch(e){return 0}},set:function(v){try{const cur=+localStorage.getItem(LS)||0;localStorage.setItem(LS,String(v>0?Math.max(cur,v):0))}catch(e){}}}});

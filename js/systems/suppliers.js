@@ -62,7 +62,16 @@ function ensureSupply() {
     mmRuntime.SUPPLIERS.forEach((x) => { q.rel[x.id].disc = 0; q.rel[x.id].offer = null; q.rel[x.id].lastNegDay = 0;
       ['spent', 'paidOnTime', 'late'].forEach((k) => { if (typeof q.rel[x.id][k] !== 'number' || !Number.isFinite(q.rel[x.id][k]) || q.rel[x.id][k] < 0) q.rel[x.id][k] = 0; }); });
     q.contracts.forEach((c) => { if (c.negPct) { c.negPct = 0; if (Number.isFinite(+c.subtotal)) { c.total = Math.round(+c.subtotal) - Math.round(+c.subtotal * (+c.qtyPct || 0) / 100); c.extra = c.total - (+c.base || 0); } } });
-    q.seq = Math.max(q.seq, q.contracts.concat(q.invoices).reduce((m, x) => Math.max(m, (+x.id || 0) + 1), 1));
+    // IDs مكررة/غير صالحة في حفظ تالف: الأول يحتفظ برقمه (مراجع contractId
+    // تفضل له)، والمكرر ياخد رقم جديد فوق الأعلى من غير حذف أي عقد/فاتورة.
+    let nextId = q.contracts.concat(q.invoices).reduce((m, x) => Math.max(m, (Number.isFinite(+x.id) ? Math.floor(+x.id) : 0) + 1), 1);
+    const seenIds = new Set();
+    q.contracts.concat(q.invoices).forEach((x) => {
+      const id = Number.isFinite(+x.id) ? Math.floor(+x.id) : 0;
+      if (id > 0 && !seenIds.has(id)) { x.id = id; seenIds.add(id); }
+      else { x.id = nextId++; seenIds.add(x.id); }
+    });
+    q.seq = Math.max(q.seq, nextId);
     return q;
   }
 

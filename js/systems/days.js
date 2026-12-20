@@ -28,7 +28,7 @@ function nextDay() {
     mmRuntime.g.v2 = old.v2; ensureV2(mmRuntime.g); v2SetupDay(mmRuntime.g);
     if (mmRuntime.g.day >= 5) unlockAch('day5');
     mmRuntime.g.r4 = 1; mmRuntime.g.maint = old.maint || { lamp: -1, belt: false, fridge: false, t: 110 }; mmRuntime.g.broomHeld = !!old.broomHeld; mmRuntime.g.payStat = old.payStat; mmRuntime.g.salesLog = old.salesLog; mmRuntime.g.pendingHold = null; mmRuntime.dayEndSave = null; hidePanel(); closeShop(); v2Announce(); if (!mmRuntime.g.placementPaused) startShelfQueue();
-    writeSave();   // القايمة الفاضية والتفعيل بيتحفظوا، فإعادة التحميل ما تكررش حاجة
+    writeSave(true);   // لقطة حدّ اليوم: المعلقات اتطبقت، فإعادة التحميل تبدأ اليوم من أوله وما تكررش التفعيل
     if (arrived.length) toast('✅ وصل النهاردة: ' + arrived.join(' · ') + ' · المحل لسه مقفول لحد اليافطة', 5600);
     else if (supplyNotes.length) toast('🚚 ' + supplyNotes.join(' · '), 5600);
     if (debtSummary().overdue) setTimeout(() => toast('⚠️ فيه فواتير متأخرة بـ ' + debtSummary().overdue + ' ج · عقود المورد المتأخر واقفة لحد السداد', 6200), arrived.length ? 900 : 0);

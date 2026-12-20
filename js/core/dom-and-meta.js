@@ -4,7 +4,27 @@ export function install_dom(mmRuntime) {
   mmRuntime.saveMeta = saveMeta;
   mmRuntime.toast = toast;
 
-function saveMeta() { try { localStorage.setItem(mmRuntime.CONFIG.metaKey, JSON.stringify(mmRuntime.meta)); } catch (e) {} }
+function saveMeta(force) {
+    // دمج مع المخزن قبل الكتابة: تبويب قديم ما يمسحش إنجازات/earned أحدث
+    // من تبويب تاني. force للمسح المتعمد بس (resetAll).
+    try {
+      if (!force) {
+        const mr = localStorage.getItem(mmRuntime.CONFIG.metaKey), mp = mr ? JSON.parse(mr) : null;
+        if (mp && typeof mp === 'object' && !Array.isArray(mp)) {
+          if (mp.ach && typeof mp.ach === 'object' && !Array.isArray(mp.ach)) mmRuntime.meta.ach = Object.assign({}, mp.ach, mmRuntime.meta.ach);
+          if (Number.isFinite(+mp.earned)) mmRuntime.meta.earned = Math.max(mmRuntime.meta.earned || 0, +mp.earned);
+          if (mp.daily && typeof mp.daily === 'object' && !Array.isArray(mp.daily)) Object.keys(mp.daily).forEach((k) => {
+            if (Number.isFinite(+mp.daily[k])) mmRuntime.meta.daily[k] = Math.max(+mmRuntime.meta.daily[k] || 0, +mp.daily[k]);
+          });
+          if (mp.dailyBest != null && Number.isFinite(+mp.dailyBest)) mmRuntime.meta.dailyBest = mmRuntime.meta.dailyBest == null ? +mp.dailyBest : Math.max(mmRuntime.meta.dailyBest, +mp.dailyBest);
+        }
+      }
+      localStorage.setItem(mmRuntime.CONFIG.metaKey, JSON.stringify(mmRuntime.meta));
+    } catch (e) {
+      const now = Date.now();
+      if (mmRuntime.toast && now - (mmRuntime.metaSaveWarnAt || 0) > 10000) { mmRuntime.metaSaveWarnAt = now; mmRuntime.toast('⚠️ حفظ الإنجازات والإعدادات ما نجحش في المتصفح · مساحة التخزين مليانة أو محظورة', 6500); }
+    }
+  }
 
 function toast(txt, ms) {
     mmRuntime.toastEl.textContent = txt; mmRuntime.toastEl.style.display = 'block';

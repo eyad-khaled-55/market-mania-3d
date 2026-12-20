@@ -5,11 +5,30 @@ export function install_save(mmRuntime) {
   mmRuntime.writeSave = writeSave;
   mmRuntime.clearSave = clearSave;
 
+function storedSave() { try { return mmRuntime.sv ? mmRuntime.sv.load() : null; } catch (e) { return null; } }
+function storedRev() { const sd = storedSave(); return sd && Number.isFinite(+sd.rev) ? Math.max(0, Math.floor(+sd.rev)) : 0; }
+// حماية تعدد التبويبات: لو الحفظ المخزن أحدث من آخر مراجعة يعرفها التبويب ده،
+// يبقى تبويب تاني حفظ تقدم أحدث، والكتابة/المسح من هنا ممنوعين لحد تحديث الصفحة.
+function saveConflict() {
+    if (storedRev() <= (mmRuntime.saveRev || 0)) return false;
+    mmRuntime.saveConflict = true;
+    if (mmRuntime.toast) mmRuntime.toast('⚠️ فيه تقدم أحدث اتحفظ من تبويب تاني · الحفظ من التبويب ده واقف عشان ما يمسحوش · حدّث الصفحة وكمل من الأحدث', 6500);
+    return true;
+  }
+
 function loadSave() {
     const { sanitizeOrder, sanitizePending } = mmRuntime;
     try {
-      const sd = mmRuntime.sv ? mmRuntime.sv.load() : null;
+      const sd = storedSave();
+      if (sd && sd.__corrupt) {   // JSON مكسور: رسالة واضحة، والحفظ ما يتمسحش لوحده
+        mmRuntime.saveCorrupt = true;
+        if (mmRuntime.toast) mmRuntime.toast('⚠️ الحفظ الموجود تالف ومش قادرين نقراه · ما اتمسحش، وبدء محل جديد هيستبدله باختيارك', 6500);
+        return null;
+      }
+      if (sd && sd.cleared) { mmRuntime.saveRev = Math.max(0, Math.floor(+sd.rev) || 0); return null; }   // شاهد مسح: مفيش تقدم، بس المراجعة معروفة
       if (!sd || typeof sd !== 'object' || Array.isArray(sd) || !Number.isFinite(+sd.day) || !Number.isFinite(+sd.coins)) return null;
+      mmRuntime.saveRev = Number.isFinite(+sd.rev) ? Math.max(0, Math.floor(+sd.rev)) : 0;   // حفظ قديم من غير rev = صفر
+      mmRuntime.saveConflict = false;
       sd.day = Math.max(1, Math.floor(+sd.day)); sd.coins = Math.round(+sd.coins);
       const obj = (v) => v && typeof v === 'object' && !Array.isArray(v) ? v : undefined;
       ['up','sl','v2','listed','room','soldAll','pos','staff','stock','prices','store','door','ds','maint','payStat','supply','cart'].forEach((k) => { sd[k] = obj(sd[k]); });
@@ -108,9 +127,15 @@ function loadSave() {
     } catch (e) { return null; }
   }
 
-function writeSave() {
+function writeSave(boundary) {
     const { syncBays, ensureV2, sanitizePending, ensureSupply } = mmRuntime;
     if (!mmRuntime.sv || mmRuntime.runMode !== 'story') return false;
+    // قاعدة الحفظ: نهاية اليوم بس، أو لقطة حدّ اليوم من nextDay (بداية اليوم
+    // بعد تطبيق المعلقات). أي كتابة وسط اليوم ممنوعة: الخروج وسط اليوم
+    // يرجّع اللاعب لبداية اليوم، ومفيش Auto-save ولا حفظ عند إخفاء التبويب.
+    if (mmRuntime.g.phase !== 'dayEnd' && !boundary) return false;
+    if (saveConflict()) { if (mmRuntime.g.phase === 'dayEnd') mmRuntime.dayEndSave = false; return false; }
+    const rev = (mmRuntime.saveRev || 0) + 1;
     syncBays(mmRuntime.g); mmRuntime.g.failing = false;
     // بضاعة في الإيد (كرتونة اللاعب/العمال وسلال الزباين) مش بتتحفظ كحالة
     // لوحدها: في لقطة الحفظ بس ترجع لنسخة المخزن، فإعادة التحميل ما تضيّعهاش
@@ -121,19 +146,40 @@ function writeSave() {
     Object.values(mmRuntime.g.agents || {}).forEach((a) => { if (a) back(a.id, a.qty); });
     (mmRuntime.actors || []).forEach((a) => { (a.basket || []).forEach((b) => back(b.id, b.qty)); if (a.stolen) back(a.stolen.id, a.stolen.qty); });
     let ok = false;
-    try { ok = mmRuntime.sv.save({ v: 6, r4: 1, maint: mmRuntime.g.maint, broomHeld: !!mmRuntime.g.broomHeld, payStat: mmRuntime.g.payStat, salesLog: mmRuntime.g.salesLog, v2: ensureV2(mmRuntime.g), hist: mmRuntime.g.hist, soldAll: mmRuntime.g.soldAll, bays: mmRuntime.g.bays, bpos: mmRuntime.g.bpos, bplace: mmRuntime.g.bplace, shopOpen: !!mmRuntime.g.shopOpen, pendingHold: null, unplaced: mmRuntime.g.unplaced.slice(), placementPaused: !!mmRuntime.g.placementPaused, pending: sanitizePending(mmRuntime.g.pending), phase: mmRuntime.g.phase === 'playing' ? 'playing' : 'dayEnd', timeLeft: mmRuntime.g.timeLeft, closing: !!mmRuntime.g.closing, failing: false, room: mmRuntime.g.room, slots: mmRuntime.g.slots, sec: mmRuntime.g.sec.map((q) => ({ stock: q.stock, fresh: q.fresh })), listed: mmRuntime.g.listed, sl: mmRuntime.g.staffLv, pos: mmRuntime.g.pos, staff: mmRuntime.g.staff, roster: mmRuntime.g.roster, staffSeq: mmRuntime.g.staffSeq, supply: ensureSupply(), courier: mmRuntime.g.courier ? { eta: 0, items: mmRuntime.g.courier.items, supplier: mmRuntime.g.courier.supplier, contractId: mmRuntime.g.courier.contractId, invoice: mmRuntime.g.courier.invoice } : null, loss: mmRuntime.g.loss, extra: mmRuntime.g.extra, thefts: mmRuntime.g.thefts, caught: mmRuntime.g.caught, tips: mmRuntime.g.tips, evLog: mmRuntime.g.evLog, ev: mmRuntime.g.ev, evPlan: mmRuntime.g.evPlan, costMul: mmRuntime.g.costMul, tut: mmRuntime.g.tut, spoiled: mmRuntime.g.spoiled, missed: mmRuntime.g.missed, day: mmRuntime.g.day, coins: mmRuntime.g.coins, up: mmRuntime.g.up, stock: Object.fromEntries(mmRuntime.ITEMS.map((it) => [it.id, mmRuntime.shelfStock(mmRuntime.g, it.id)])),   // إجمالي للتوافق بس؛ sec هي الأصل
+    try { ok = mmRuntime.sv.save({ v: 6, r4: 1, rev: rev, savedAt: Date.now(), maint: mmRuntime.g.maint, broomHeld: !!mmRuntime.g.broomHeld, payStat: mmRuntime.g.payStat, salesLog: mmRuntime.g.salesLog, v2: ensureV2(mmRuntime.g), hist: mmRuntime.g.hist, soldAll: mmRuntime.g.soldAll, bays: mmRuntime.g.bays, bpos: mmRuntime.g.bpos, bplace: mmRuntime.g.bplace, shopOpen: !!mmRuntime.g.shopOpen, pendingHold: null, unplaced: mmRuntime.g.unplaced.slice(), placementPaused: !!mmRuntime.g.placementPaused, pending: sanitizePending(mmRuntime.g.pending), phase: mmRuntime.g.phase === 'playing' ? 'playing' : 'dayEnd', timeLeft: mmRuntime.g.timeLeft, closing: !!mmRuntime.g.closing, failing: false, room: mmRuntime.g.room, slots: mmRuntime.g.slots, sec: mmRuntime.g.sec.map((q) => ({ stock: q.stock, fresh: q.fresh })), listed: mmRuntime.g.listed, sl: mmRuntime.g.staffLv, pos: mmRuntime.g.pos, staff: mmRuntime.g.staff, roster: mmRuntime.g.roster, staffSeq: mmRuntime.g.staffSeq, supply: ensureSupply(), courier: mmRuntime.g.courier ? { eta: 0, items: mmRuntime.g.courier.items, supplier: mmRuntime.g.courier.supplier, contractId: mmRuntime.g.courier.contractId, invoice: mmRuntime.g.courier.invoice } : null, loss: mmRuntime.g.loss, extra: mmRuntime.g.extra, thefts: mmRuntime.g.thefts, caught: mmRuntime.g.caught, tips: mmRuntime.g.tips, evLog: mmRuntime.g.evLog, ev: mmRuntime.g.ev, evPlan: mmRuntime.g.evPlan, costMul: mmRuntime.g.costMul, tut: mmRuntime.g.tut, spoiled: mmRuntime.g.spoiled, missed: mmRuntime.g.missed, day: mmRuntime.g.day, coins: mmRuntime.g.coins, up: mmRuntime.g.up, stock: Object.fromEntries(mmRuntime.ITEMS.map((it) => [it.id, mmRuntime.shelfStock(mmRuntime.g, it.id)])),   // إجمالي للتوافق بس؛ sec هي الأصل
  dayCoins: mmRuntime.g.dayCoins, served: mmRuntime.g.served, walkouts: mmRuntime.g.walkouts, walkoutFineGroups: mmRuntime.g.walkoutFineGroups || 0, walkoutFines: mmRuntime.g.walkoutFines || 0, prices: mmRuntime.g.prices, store: storeSnap, cart: Object.assign({}, mmRuntime.g.cart), door: mmRuntime.g.door, orders: mmRuntime.g.orders, ds: { cogs: mmRuntime.g.cogs, refused: mmRuntime.g.refused, stockouts: mmRuntime.g.stockouts, fixed: mmRuntime.g.fixed, net: mmRuntime.g.net, rescued: mmRuntime.g.rescued, sold: mmRuntime.g.sold, goal: mmRuntime.g.goal } }) === true; } catch (e) { ok = false; }
+    if (ok) mmRuntime.saveRev = rev;
+    else if (mmRuntime.toast) mmRuntime.toast('⚠️ الحفظ ما اتكتبش في المتصفح · مساحة التخزين مليانة أو محظورة · فضّي مساحة وجرّب الحفظ تاني من شاشة الليل', 6500);
     if (mmRuntime.g.phase === 'dayEnd') mmRuntime.dayEndSave = ok;
     return ok;
   }
 
-function clearSave() { try { if (mmRuntime.sv && mmRuntime.runMode === 'story') mmRuntime.sv.clear(); } catch (e) {} }
+function clearSave() {
+    if (!mmRuntime.sv || mmRuntime.runMode !== 'story') return false;
+    if (saveConflict()) return false;   // تبويب قديم ما يمسحش تقدم أحدث
+    // شاهد مسح برقم مراجعة بدل حذف المفتاح: الحذف كان هيصفّر المراجعة
+    // ويسمح لتبويب قديم يكتب فوق محل جديد. الشاهد مفيهوش أي تقدم.
+    const rev = (mmRuntime.saveRev || 0) + 1;
+    let ok = false;
+    try { ok = mmRuntime.sv.save({ cleared: true, rev: rev, savedAt: Date.now() }) === true; } catch (e) { ok = false; }
+    if (ok) mmRuntime.saveRev = rev;
+    else if (mmRuntime.toast) mmRuntime.toast('⚠️ مسح الحفظ ما نجحش في المتصفح · مساحة التخزين مليانة أو محظورة', 6500);
+    return ok;
+  }
 
   return {
     init() {
     const { opts } = mmRuntime;
 // ---------- حفظ ----------
 mmRuntime.sv = opts.save || null;
+mmRuntime.saveRev = 0; mmRuntime.saveConflict = false; mmRuntime.saveCorrupt = false;
+window.addEventListener('storage', (e) => {
+      if (e.key !== mmRuntime.CONFIG.saveKey || !e.newValue) return;
+      try { const sd = JSON.parse(e.newValue); if (sd && Number.isFinite(+sd.rev) && +sd.rev > (mmRuntime.saveRev || 0)) {
+        mmRuntime.saveConflict = true;
+        if (mmRuntime.toast) mmRuntime.toast('⚠️ اللعبة اتحفظت من تبويب تاني بتقدم أحدث · الحفظ من التبويب ده هيقف عشان ما يمسحوش · حدّث الصفحة وكمل من الأحدث', 6500);
+      } } catch (err) {}
+    });
     },
   };
 }

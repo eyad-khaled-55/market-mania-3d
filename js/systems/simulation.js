@@ -160,6 +160,70 @@ export function install_simulation(mmRuntime) {
       });
     });
 
+    // مساحات وقوف محجوزة أمام كل رف: صف أمامي لزبونين وصفوف انتظار خلفه،
+    // كل زبون له نقطة مستقلة بمسافة أكبر من قطر جسمه، فلا يتداخلون ولا
+    // يهتزون بين هدف مشترك ودفع الفصل. الإسناد ثابت: صاحب المكان يحتفظ به،
+    // والزائد ينتظر خلفًا ويتقدم تلقائيًا لما يفضى مكان. حالة لحظية على
+    // الزبون فقط، لا حقول محفوظة جديدة.
+    {
+      const groups = {};
+      for (const a of mmRuntime.actors) {
+        if ((a.state === 'toShelf' || a.state === 'shelfWait') && Number.isInteger(a.sec) && a.sec >= 0) {
+          const bay = a.sec >> 1;
+          (groups[bay] = groups[bay] || []).push(a);
+        } else if (a.shelfPt) { a.shelfPt = null; a.shelfSpotBay = -1; a.shelfSpotIdx = -1; a.shelfFront = false; }
+      }
+      for (const bayKey of Object.keys(groups)) {
+        const bay = +bayKey, list = groups[bayKey];
+        list.sort((x, y) => {
+          const kx = x.shelfSpotBay === bay ? x.shelfSpotIdx : 99, ky = y.shelfSpotBay === bay ? y.shelfSpotIdx : 99;
+          if (kx !== ky) return kx - ky;
+          const wx = x.state === 'shelfWait' ? 0 : 1, wy = y.state === 'shelfWait' ? 0 : 1;
+          return wx !== wy ? wx - wy : x.id - y.id;
+        });
+        const taken = new Set();
+        for (const a of list) {
+          // الصف الأمامي يتملى الأول (جهة قسمه مفضلة داخل الصف)، ثم صفوف الانتظار
+          let idx = -1;
+          for (let row = 0; row < 12 && idx < 0; row++) {
+            const pref = row * 2 + (a.sec & 1), other = row * 2 + (1 - (a.sec & 1));
+            if (!taken.has(pref)) idx = pref; else if (!taken.has(other)) idx = other;
+          }
+          if (idx < 0) { idx = 0; while (taken.has(idx)) idx++; }
+          taken.add(idx);
+          const dx = (idx % 2) ? 0.42 : -0.42, dz = (mmRuntime.WAIT_Z - 0.55) + Math.floor(idx / 2) * 0.78;
+          const changed = a.shelfSpotBay !== bay || a.shelfSpotIdx !== idx;
+          const firstAssign = !(a.shelfSpotBay >= 0);
+          if (changed) { a.shelfStandPt = null; a.shelfSideTried = -1; }
+          const pt = a.shelfStandPt || bayP(bay, dx, dz);
+          a.shelfSpotBay = bay; a.shelfSpotIdx = idx; a.shelfPt = pt; a.shelfFront = idx < 2;
+          if (changed && Math.hypot(pt[0] - a.x, pt[1] - a.z) > 0.12 && !(a.state === 'shelfWait' && firstAssign)) {
+            a.route = navPath(a.x, a.z, pt[0], pt[1]);
+            if (a.state === 'shelfWait') { a.state = 'toShelf'; a.lookT = 0; }
+          }
+          // علق في ممر ضيق بين صفوف الانتظار: يعيد التوجيه من جنب الرف
+          if (a.state === 'toShelf') {
+            const moved = a.shelfLastPos ? Math.hypot(a.x - a.shelfLastPos[0], a.z - a.shelfLastPos[1]) : 1;
+            a.shelfStuckT = moved < 0.002 ? (a.shelfStuckT || 0) + dt : 0;
+            a.shelfLastPos = [a.x, a.z];
+            if (a.shelfStuckT > 0.8 && Math.hypot(pt[0] - a.x, pt[1] - a.z) > 0.3) {
+              if (a.shelfSideTried !== idx) {
+                const sides = [bayP(bay, -1.35, dz), bayP(bay, 1.35, dz)];
+                const side = Math.hypot(sides[0][0] - a.x, sides[0][1] - a.z) < Math.hypot(sides[1][0] - a.x, sides[1][1] - a.z) ? sides[0] : sides[1];
+                a.route = navPath(a.x, a.z, side[0], side[1]).concat([pt]);
+                a.shelfSideTried = idx;
+              } else if (mmRuntime.actors.every((b) => b === a || Math.hypot(b.x - a.x, b.z - a.z) >= 0.6)) {
+                // نقطة انتظار قريبة فاضية بدل المزاحمة: يقف هنا لحد ما دوره يتقدم
+                a.shelfStandPt = [a.x, a.z]; a.shelfPt = a.shelfStandPt;
+                a.route = []; a.state = 'shelfWait'; a.lookT = 0;
+              }
+              a.shelfStuckT = 0;
+            }
+          }
+        }
+      }
+    }
+
     for (let i = mmRuntime.actors.length - 1; i >= 0; i--) {
       const a = mmRuntime.actors[i];
       if (a.state === 'toShelf' || a.state === 'shelfWait') {
@@ -178,7 +242,13 @@ export function install_simulation(mmRuntime) {
         if (!a.exitPath.length) a.exitPath = null;
         t = a.exitPath ? a.exitPath[0] : mmRuntime.ENTRY_OUT; speed = (a.happy ? 2.6 : 3.4) * (a.kind === 'elder' ? 0.62 : 1);
       }
-      else if (a.state === 'flee') { t = mmRuntime.ENTRY_OUT; speed = a.spd; }
+      else if (a.state === 'flee') {
+        // الهروب بمسار ملاحة حول الكاشير والعوائق الثابتة زي الخروج الطبيعي،
+        // مش خط مستقيم يخترق المجسمات
+        if (!a.exitPath) a.exitPath = navPath(a.x, a.z, mmRuntime.ENTRY_OUT[0], mmRuntime.ENTRY_OUT[1]);
+        if (!a.exitPath.length) a.exitPath = null;
+        t = a.exitPath ? a.exitPath[0] : mmRuntime.ENTRY_OUT; speed = a.spd;
+      }
       else if (a.state === 'atCounter') t = mmRuntime.SERVICE_SPOT;
       else if (a.state === 'atCounter2') t = mmRuntime.SERVICE2;
       else if (a.state === 'toQueue' || a.state === 'queue') {
@@ -186,7 +256,7 @@ export function install_simulation(mmRuntime) {
         t = (a.state === 'toQueue' && a.queuePath && a.queuePath.length) ? a.queuePath[0] : (a.slot || mmRuntime.SERVICE_SPOT);
       }
       else if (a.route.length) t = a.route[0];
-      else t = waitPt(a.sec, a.shelfOff, 0);
+      else t = a.shelfPt || waitPt(a.sec, a.shelfOff, 0);
       t = detour(a.x, a.z, t);
       const dx = t[0] - a.x, dz = t[1] - a.z, d = Math.hypot(dx, dz);
       if (a.hop > 0) a.hop = Math.max(0, a.hop - dt * 2.6);
@@ -194,11 +264,27 @@ export function install_simulation(mmRuntime) {
       if (mmRuntime.g.phase === 'playing' || a.state === 'leave') {
         if (d > 0.09) {
           const st = Math.min(d, speed * dt);
-          a.x += dx / d * st; a.z += dz / d * st;
+          let nx = a.x + dx / d * st, nz = a.z + dz / d * st;
+          if (a.state === 'flee' && walkable(a.x, a.z) && !walkable(nx, nz)) {
+            // ما يخترقش جسم صلب: ينزلق على المحور المفتوح أو يقف مكانه
+            if (walkable(nx, a.z)) nz = a.z;
+            else if (walkable(a.x, nz)) nx = a.x;
+            else { nx = a.x; nz = a.z; }
+          }
+          a.x = nx; a.z = nz;
           a.yaw += mmRuntime.angd(Math.atan2(dx, dz), a.yaw) * Math.min(1, dt * 11); a.moving = true; { const pp = Math.floor(a.phase / Math.PI); a.phase += st * 3.88 / a.scale * (a.state === 'leave' && !a.happy ? 0.8 : 1); if (Math.floor(a.phase / Math.PI) !== pp) { const dd = Math.hypot(a.x - mmRuntime.player.x, a.z - mmRuntime.player.z); if (dd < 7) snd('stepc', 1 - dd / 7.5); } }
         } else {
           a.moving = false;
-          if (a.state === 'flee' && a.stolen) {
+          if (a.state === 'flee' && a.exitPath && a.exitPath.length) {
+            a.exitPath.shift();
+            if (a.exitPath.length) { /* لسه في الطريق للباب */ }
+            else if (a.stolen) {
+              const v = Math.round(a.stolen.qty * mmRuntime.costOf(a.stolen.id) * (mmRuntime.lvl(mmRuntime.g, 'sdoor') ? 0.5 : 1)); mmRuntime.g.loss += v; mmRuntime.g.thefts++;
+              addFloat(a.x + 0.4, 2.0, a.z, 'سرق! -' + v, '#ff6b5b'); snd('angry', 0.7); toast('😠 الحرامي هرب بـ ' + a.stolen.qty + ' ' + mmRuntime.ITEMS[mmRuntime.IDX[a.stolen.id]].name, 2800);
+              mmRuntime.actors.splice(i, 1); continue;
+            }
+          }
+          else if (a.state === 'flee' && a.stolen) {
             const v = Math.round(a.stolen.qty * mmRuntime.costOf(a.stolen.id) * (mmRuntime.lvl(mmRuntime.g, 'sdoor') ? 0.5 : 1)); mmRuntime.g.loss += v; mmRuntime.g.thefts++;
             addFloat(a.x + 0.4, 2.0, a.z, 'سرق! -' + v, '#ff6b5b'); snd('angry', 0.7); toast('😠 الحرامي هرب بـ ' + a.stolen.qty + ' ' + mmRuntime.ITEMS[mmRuntime.IDX[a.stolen.id]].name, 2800);
             mmRuntime.actors.splice(i, 1); continue;
@@ -228,7 +314,8 @@ export function install_simulation(mmRuntime) {
           a.state = 'shelfWait';
           if (mmRuntime.g.phase === 'playing') {
             if (Number.isInteger(a.sec) && mmRuntime.g.slots[a.sec] === a.itemId && mmRuntime.secOf(mmRuntime.g, a.sec).stock > 0) {
-              a.lookT += dt;
+              // اللي في صف الانتظار الخلفي يستنى دوره؛ القرار والأخذ من الصف الأمامي بس
+              if (a.shelfFront === false) a.lookT = 0; else a.lookT += dt;
               if (a.lookT >= mmRuntime.E.decideSeconds) {
                 if (mmRuntime.priceOf(a.itemId) / mmRuntime.refOf(a.itemId) > a.tol) refuse(a); else takeItems(a);
               }
@@ -254,22 +341,24 @@ export function install_simulation(mmRuntime) {
     }
     for (const a of mmRuntime.actors) if (a.state === 'flee' && Math.hypot(a.x - mmRuntime.player.x, a.z - mmRuntime.player.z) < 0.95) caught(a, 'player');
     // الزباين مايدخلوش في بعض ولا في اللاعب
+    const pushActor = (p, nx, nz) => { if (p.state === 'flee' && walkable(p.x, p.z) && !walkable(nx, nz)) return; p.x = nx; p.z = nz; };
     for (let i = 0; i < mmRuntime.actors.length; i++) {
-      const a = mmRuntime.actors[i], aFixed = a.state === 'atCounter' || a.state === 'atCounter2';
+      const a = mmRuntime.actors[i], aFixed = a.state === 'atCounter' || a.state === 'atCounter2' || a.state === 'shelfWait';
       for (let j = i + 1; j < mmRuntime.actors.length; j++) {
-        const b = mmRuntime.actors[j], bFixed = b.state === 'atCounter' || b.state === 'atCounter2';
+        const b = mmRuntime.actors[j], bFixed = b.state === 'atCounter' || b.state === 'atCounter2' || b.state === 'shelfWait';
         if (aFixed && bFixed) continue;
         const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz);
         if (d < 0.62 && d > 0.001) {
-          const k = (0.62 - d) * Math.min(1, dt * 6);
-          if (!aFixed && !bFixed) { a.x += dx / d * k * 0.5; a.z += dz / d * k * 0.5; b.x -= dx / d * k * 0.5; b.z -= dz / d * k * 0.5; }
-          else if (aFixed) { b.x -= dx / d * k; b.z -= dz / d * k; }
-          else { a.x += dx / d * k; a.z += dz / d * k; }
+          // تصحيح كامل للمتحركين: الأهداف بقت مستقلة، فالفصل القوي ما يعملش اهتزاز
+          const k = 0.62 - d;
+          if (!aFixed && !bFixed) { pushActor(a, a.x + dx / d * k * 0.5, a.z + dz / d * k * 0.5); pushActor(b, b.x - dx / d * k * 0.5, b.z - dz / d * k * 0.5); }
+          else if (aFixed) pushActor(b, b.x - dx / d * k, b.z - dz / d * k);
+          else pushActor(a, a.x + dx / d * k, a.z + dz / d * k);
         }
       }
       if (aFixed) continue;
       const px = a.x - mmRuntime.player.x, pz = a.z - mmRuntime.player.z, pd = Math.hypot(px, pz);
-      if (pd < 0.78 && pd > 0.001) { const k = (0.78 - pd) * Math.min(1, dt * 5); a.x += px / pd * k; a.z += pz / pd * k; }
+      if (pd < 0.78 && pd > 0.001) { const k = (0.78 - pd) * Math.min(1, dt * 5); pushActor(a, a.x + px / pd * k, a.z + pz / pd * k); }
     }
     updateTill(dt);
     updateC1(dt);

@@ -26,10 +26,41 @@ function ensureSupply() {
     if (!mmRuntime.SUPPLIERS.some((x) => x.id === q.selected)) q.selected = 'nile';
     q.seq = Math.max(1, Math.floor(+q.seq) || 1); q.contracts = Array.isArray(q.contracts) ? q.contracts.filter((c) => c && mmRuntime.SUPPLIERS.some((x) => x.id === c.supplier) && c.items) : [];
     q.invoices = Array.isArray(q.invoices) ? q.invoices.filter((v) => v && mmRuntime.SUPPLIERS.some((x) => x.id === v.supplier)) : [];
+    // حفظ جزئي/تالف: صنف غير معروف في عقد/فاتورة كان بيكسّر عرض الموردين،
+    // وأرقام نصية/NaN كانت بتطلع NaN في الديون. السليم يعدي زي ما هو.
+    const num = (v) => typeof v === 'number' && Number.isFinite(v) ? v : null;
+    const cleanItems = (m) => Object.fromEntries(Object.entries(m && typeof m === 'object' ? m : {})
+      .filter(([id, n]) => mmRuntime.IDX[id] != null && num(n) != null && n > 0)
+      .map(([id, n]) => [id, Math.min(1e9, Math.floor(n))]));
+    const cleanPrices = (m) => Object.fromEntries(Object.entries(m && typeof m === 'object' ? m : {})
+      .filter(([id, n]) => mmRuntime.IDX[id] != null && num(n) != null && n >= 0)
+      .map(([id, n]) => [id, Math.round(n)]));
+    q.contracts = q.contracts.slice(-5000).map((c) => {
+      c.items = cleanItems(c.items); c.prices = cleanPrices(c.prices);
+      c.id = num(c.id) != null ? c.id : 0;
+      ['subtotal', 'total', 'base', 'extra'].forEach((k) => { c[k] = Math.round(num(c[k]) || 0); });
+      c.qtyPct = Math.max(0, Math.min(100, num(c.qtyPct) || 0)); c.negPct = num(c.negPct) || 0;
+      c.terms = num(c.terms) != null && c.terms > 0 ? Math.floor(c.terms) : mmRuntime.supplierById(c.supplier).terms;
+      c.startDay = num(c.startDay) != null ? Math.floor(c.startDay) : mmRuntime.g.day + 1;
+      c.lastDay = num(c.lastDay) != null ? Math.floor(c.lastDay) : mmRuntime.g.day;
+      c.cancelFrom = num(c.cancelFrom) != null ? Math.floor(c.cancelFrom) : null;
+      c.active = !!c.active;
+      return c;
+    }).filter((c) => Object.keys(c.items).length);
+    q.invoices = q.invoices.slice(-5000).map((v) => {
+      v.items = cleanItems(v.items); v.prices = cleanPrices(v.prices);
+      v.id = num(v.id) != null ? v.id : 0;
+      v.total = Math.max(0, Math.round(num(v.total) || 0));
+      v.paid = Math.max(0, Math.round(num(v.paid) || 0));
+      v.day = num(v.day) != null ? Math.floor(v.day) : mmRuntime.g.day;
+      v.dueDay = num(v.dueDay) != null ? Math.floor(v.dueDay) : mmRuntime.g.day;
+      return v;
+    });
     q.rel = q.rel && typeof q.rel === 'object' ? q.rel : {};
     mmRuntime.SUPPLIERS.forEach((x) => { if (!q.rel[x.id] || typeof q.rel[x.id] !== 'object') q.rel[x.id] = f.rel[x.id]; else Object.keys(f.rel[x.id]).forEach((k) => { if (q.rel[x.id][k] == null && k !== 'offer') q.rel[x.id][k] = f.rel[x.id][k]; }); });
     // التفاوض اتشال: أي خصم متفاوض عليه في حفظ قديم يتلغي، والسعر يرجع لسعر المورد.
-    mmRuntime.SUPPLIERS.forEach((x) => { q.rel[x.id].disc = 0; q.rel[x.id].offer = null; q.rel[x.id].lastNegDay = 0; });
+    mmRuntime.SUPPLIERS.forEach((x) => { q.rel[x.id].disc = 0; q.rel[x.id].offer = null; q.rel[x.id].lastNegDay = 0;
+      ['spent', 'paidOnTime', 'late'].forEach((k) => { if (typeof q.rel[x.id][k] !== 'number' || !Number.isFinite(q.rel[x.id][k]) || q.rel[x.id][k] < 0) q.rel[x.id][k] = 0; }); });
     q.contracts.forEach((c) => { if (c.negPct) { c.negPct = 0; if (Number.isFinite(+c.subtotal)) { c.total = Math.round(+c.subtotal) - Math.round(+c.subtotal * (+c.qtyPct || 0) / 100); c.extra = c.total - (+c.base || 0); } } });
     q.seq = Math.max(q.seq, q.contracts.concat(q.invoices).reduce((m, x) => Math.max(m, (+x.id || 0) + 1), 1));
     return q;
@@ -99,6 +130,9 @@ function processSupplyDay() {
       const items = Object.fromEntries(Object.entries(c.items).map(([id,n]) => [id, n * mmRuntime.E.cartonSize]));
       const inv = { id:ensureSupply().seq++, contractId:c.id, supplier:c.supplier, day:mmRuntime.g.day, dueDay:mmRuntime.g.day + c.terms,
         items:Object.assign({}, c.items), prices:Object.assign({}, c.prices), qtyPct:c.qtyPct, negPct:c.negPct, total:c.total, base:c.base, extra:c.extra, paid:0, lateCounted:false };
+      ensureSupply().invoices.push(inv);   // الفاتورة تتسجل لحظة خروج التوصيلة: الدين وحظر المتأخر ما يستنوش التسليم، والتسليم بيمنع التكرار بالid
+      mmRuntime.g.extra += +inv.extra || 0;   // فرق المورد وspent مع التسجيل، وإلا حارس التسليم بالid هيمنع حسابهم أصلًا (زي الطلب الفوري)
+      mmRuntime.supplyRel(inv.supplier).spent += +inv.total || 0;
       mmRuntime.g.orders.push({ eta:mmRuntime.supplierById(c.supplier).eta, items:items, supplier:c.supplier, contractId:c.id, invoice:inv });
       notes.push('توصيلة عقد ' + mmRuntime.supplierById(c.supplier).short + ' في الطريق');
     });
@@ -129,7 +163,7 @@ function payInvoice(id, amount) {
 
 function sanitizeOrder(o) {
     if (!o || typeof o !== 'object' || !o.items || typeof o.items !== 'object') return null;
-    const items = Object.fromEntries(Object.entries(o.items).filter(([id,n]) => mmRuntime.IDX[id] != null && Number.isFinite(+n) && +n > 0).map(([id,n]) => [id, Math.floor(+n)]));
+    const items = Object.fromEntries(Object.entries(o.items).filter(([id,n]) => mmRuntime.IDX[id] != null && Number.isFinite(+n) && +n > 0).map(([id,n]) => [id, Math.min(1e12, Math.floor(+n))]));
     if (!Object.keys(items).length) return null;
     const out = { eta:Math.max(0, +o.eta || 0), items:items };
     if (mmRuntime.SUPPLIERS.some((x) => x.id === o.supplier)) out.supplier = o.supplier;

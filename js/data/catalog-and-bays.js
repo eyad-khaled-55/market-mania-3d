@@ -59,7 +59,10 @@ function syncBays(gg) {
   });
   // قسم مش صالح للعرض (رف مش موضوع/مش موجود، صنف مش مناسب لنوع الرف، أو
   // خانة اتفضّت): بضاعته ترجع المخزن بدل ما تضيع أو تفضل معروضة بالغلط.
+  // استثناء الرف المحمول في إيد اللاعب: بضاعته تفضل على أقسامه زي ما هي لحد
+  // ما يتحط أو يتلغي الحمل ويرجع مكانه، ما تتفرغش للمخزن وهو في الإيد.
   for (let s = 0; s < n * 2; s++) {
+    if ((s >> 1) === gg.hold) continue;
     if (gg.sec[s].stock > 0 && !slotItem(gg, s)) {
       const id = gg.slots[s];
       if (id && mmRuntime.IDX[id] != null && gg.store && typeof gg.store === 'object') gg.store[id] = (gg.store[id] || 0) + gg.sec[s].stock;
@@ -265,7 +268,9 @@ mmRuntime.BAY_Z = mmRuntime.BAY_L.map((b) => b[1]);
 mmRuntime.BAY_A = mmRuntime.BAY_L.map((b) => b[2]);
 mmRuntime.bayZ = (b) => (mmRuntime.BPLACE && mmRuntime.BPLACE[b]) ? mmRuntime.BPLACE[b].z : (mmRuntime.BAY_Z[b] != null ? mmRuntime.BAY_Z[b] : 0.55);
 mmRuntime.bayA = (b) => (mmRuntime.BPLACE && mmRuntime.BPLACE[b]) ? mmRuntime.BPLACE[b].a : (mmRuntime.BAY_A[b] != null ? mmRuntime.BAY_A[b] : 0);
-mmRuntime.bayPlaced = (gg, b) => !!(gg && gg.bays && gg.bays[b] && !(gg.unplaced || []).includes(b));
+// المحمول في إيد اللاعب مش «موضوع»: slotItem/sectionsOf/shelfStock يستثنوه،
+// فلا بيع ولا رص عامل ولا جمع أونلاين منه لحد ما يتحط مكانه تاني.
+mmRuntime.bayPlaced = (gg, b) => !!(gg && gg.bays && gg.bays[b] && gg.hold !== b && !(gg.unplaced || []).includes(b));
 mmRuntime.stageOf = (gg) => Math.max(0, Math.min(10, mmRuntime.lvl(gg, 'floor') | 0));
 mmRuntime.floorOpen = (gg) => mmRuntime.stageOf(gg) >= 10;
 mmRuntime.openX1 = (gg) => stageRect(gg).x1;

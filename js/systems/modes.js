@@ -40,6 +40,7 @@ function dailyIntro() {
   }
 
 function startDaily() {
+    if (mmRuntime.togglePhoto) mmRuntime.togglePhoto(false);   // وضع التصوير ما يتسربش لليل/القائمة/لعبة جديدة والHUD يفضل ظاهر
     const { goFullscreen, fresh, hidePanel, closeShop, toast } = mmRuntime;
     mmRuntime.runMode = 'daily';
     const I = dailyInfo();
@@ -85,6 +86,7 @@ function sandboxIntro() {
   }
 
 function startSandbox() {
+    if (mmRuntime.togglePhoto) mmRuntime.togglePhoto(false);   // وضع التصوير ما يتسربش لليل/القائمة/لعبة جديدة والHUD يفضل ظاهر
     const { goFullscreen, fresh, hidePanel, closeShop, toast } = mmRuntime;
     mmRuntime.runMode = 'sandbox'; mmRuntime.sbAngry = 0;
     goFullscreen();

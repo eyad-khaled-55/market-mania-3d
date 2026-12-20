@@ -54,7 +54,28 @@ function pushFace(wp, nrm, col, L, opt) {
   let flat = true;
   for (let i = 0; i < n; i++) if (wp[i][1] >= 0.03) { flat = false; break; }
   const base = mmRuntime.baseMode || opt.base || flat;
-  if (mmRuntime.GLR.on) { mmRuntime.GLR.pushF(wp, nrm, col, L, opt, base, flat, depth); return; }
+  if (mmRuntime.GLR.on) {
+    // قصّ frustum للمرور الرئيسي فقط: نفس الـbuffer بيترسم في مرور الظل (dyn) والانعكاس
+    // (base+dyn) بكاميرات مختلفة، فالقصّ هنا مقصور على فئات المرور الرئيسي وحده
+    // (flat، وalpha غير-base — نفس تصنيف pushF). الوجه يترفض بس لو كل رؤوسه قدام
+    // الـnear وإسقاطها كله برة الكادر بهامش 8px، فالصورة مطابقة حرفيًا.
+    if (flat || (!base && opt.alpha !== undefined && opt.alpha < 1)) {
+      const tx = (mmRuntime.W / 2 + 8) / mmRuntime.cam.focal, ty = (mmRuntime.H / 2 + 8) / mmRuntime.cam.focal;
+      let lf = true, rt = true, ab = true, bl = true, ok = true;
+      for (let i = 0; i < n; i++) {
+        const z = mmRuntime._qz[i];
+        if (z <= mmRuntime.NEAR) { ok = false; break; }
+        const sx = mmRuntime._qx[i] / z, sy = mmRuntime._qy[i] / z;
+        if (sx >= -tx) lf = false;
+        if (sx <= tx) rt = false;
+        if (sy <= ty) ab = false;
+        if (sy >= -ty) bl = false;
+        if (!lf && !rt && !ab && !bl) break;
+      }
+      if (ok && (lf || rt || ab || bl)) return;
+    }
+    mmRuntime.GLR.pushF(wp, nrm, col, L, opt, base, flat, depth); return;
+  }
   let m = 0;
   for (let i = 0; i < n; i++) {
     const j = i + 1 === n ? 0 : i + 1;

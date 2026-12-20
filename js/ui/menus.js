@@ -47,6 +47,7 @@ function howTo() {
   }
 
 function showStart() {
+    if (mmRuntime.togglePhoto) mmRuntime.togglePhoto(false);   // القائمة الرئيسية: لا تصوير ولا HUD مخفي
     const { loadSave, setPanel, stageRect, achCount, dailyBestToday, showAch, dailyIntro, sandboxIntro } = mmRuntime;
     mmRuntime.paused = false;
     const sd = loadSave();
@@ -107,6 +108,7 @@ function resetAll() {
   }
 
 function toMenu(quiet) {
+    if (mmRuntime.togglePhoto) mmRuntime.togglePhoto(false);   // وضع التصوير ما يتسربش لليل/القائمة/لعبة جديدة والHUD يفضل ظاهر
     const { closeShop, fresh, toast } = mmRuntime;
     mmRuntime.runMode = 'story'; closeShop(); mmRuntime.actors = []; mmRuntime.floats = []; mmRuntime.paused = false;
     mmRuntime.g = fresh(1, 0, {}); mmRuntime.g.phase = 'start';
@@ -135,20 +137,22 @@ function showPause() {
   }
 
 function startRun() {
+    if (mmRuntime.togglePhoto) mmRuntime.togglePhoto(false);   // وضع التصوير ما يتسربش لليل/القائمة/لعبة جديدة والHUD يفضل ظاهر
     const { goFullscreen, clearSave, fresh, hidePanel, closeShop } = mmRuntime;
     mmRuntime.runMode = 'story';
     goFullscreen();
     clearSave();
-    mmRuntime.actors = []; mmRuntime.floats = []; mmRuntime.queueSeq = 0; mmRuntime.player.x = mmRuntime.MGMT_SPOT[0]; mmRuntime.player.z = mmRuntime.MGMT_SPOT[1]; mmRuntime.player.yaw = Math.PI; mmRuntime.look.pitch = 0; mmRuntime.player.carry = null;
+    mmRuntime.actors = []; mmRuntime.floats = []; mmRuntime.queueSeq = 0; mmRuntime.player.x = mmRuntime.MGMT_SPOT[0]; mmRuntime.player.z = mmRuntime.MGMT_SPOT[1]; mmRuntime.player.yaw = Math.PI; mmRuntime.look.pitch = 0; mmRuntime.player.carry = null; mmRuntime.player.carryQty = 0;
     mmRuntime.g = fresh(1, mmRuntime.E.startCash, {}); mmRuntime.g.evPlan = null; hidePanel(); mmRuntime.panel.classList.remove('menu'); closeShop(); mmRuntime.paused = false;
     if (!mmRuntime.meta.tutDone) { mmRuntime.g.tut = { step: 0, ordered: false, placed: false, priced: false, sold: false }; }
   }
 
 function continueRun(sd) {
+    if (mmRuntime.togglePhoto) mmRuntime.togglePhoto(false);   // وضع التصوير ما يتسربش لليل/القائمة/لعبة جديدة والHUD يفضل ظاهر
     const { goFullscreen, fresh, ensureV2, syncBays, rectCorners, stageRect, sanitizeRoster, syncRoster, supplyFresh, ensureSupply, fixedCosts, convertOldPending, sanitizePending, hidePanel, closeShop, toast, pendingLabel, endDay } = mmRuntime;
     mmRuntime.runMode = 'story';
     goFullscreen();
-    mmRuntime.actors = []; mmRuntime.floats = []; mmRuntime.queueSeq = 0; mmRuntime.player.x = mmRuntime.MGMT_SPOT[0]; mmRuntime.player.z = mmRuntime.MGMT_SPOT[1]; mmRuntime.player.yaw = Math.PI; mmRuntime.look.pitch = 0; mmRuntime.player.carry = null;
+    mmRuntime.actors = []; mmRuntime.floats = []; mmRuntime.queueSeq = 0; mmRuntime.player.x = mmRuntime.MGMT_SPOT[0]; mmRuntime.player.z = mmRuntime.MGMT_SPOT[1]; mmRuntime.player.yaw = Math.PI; mmRuntime.look.pitch = 0; mmRuntime.player.carry = null; mmRuntime.player.carryQty = 0;
     mmRuntime.g = fresh(sd.day, sd.coins, sd.up);
     if (sd.v2) { mmRuntime.g.v2 = sd.v2; ensureV2(mmRuntime.g); }
     if (sd.sl) Object.assign(mmRuntime.g.staffLv, sd.sl);
@@ -212,6 +216,7 @@ function continueRun(sd) {
       syncBays(mmRuntime.g);
     }
     { const _v2 = ensureV2(mmRuntime.g); delete _v2.freshness; delete _v2.prevStock; }   // الصلاحية العامة خلص دورها
+    mmRuntime.g.cart = sd.cart || {};   // سلة الطلب المحفوظة (حفظ قديم من غيرها = فاضية)
     if (sd.orders) mmRuntime.g.orders = sd.orders.slice();
     if (sd.courier && Object.keys(sd.courier.items).length) mmRuntime.g.orders.unshift(Object.assign({}, sd.courier, { eta: 0 }));
     if (sd.ds) { mmRuntime.g.cogs = sd.ds.cogs || 0; mmRuntime.g.refused = sd.ds.refused || 0; mmRuntime.g.stockouts = sd.ds.stockouts || 0; mmRuntime.g.fixed = sd.ds.fixed || null; mmRuntime.g.net = sd.ds.net || 0; mmRuntime.g.rescued = sd.ds.rescued || 0; mmRuntime.g.sold = sd.ds.sold || {}; }

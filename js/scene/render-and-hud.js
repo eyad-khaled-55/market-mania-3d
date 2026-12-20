@@ -5,8 +5,18 @@ export function install_render(mmRuntime) {
   mmRuntime.makeVignette = makeVignette;
   mmRuntime.updateHud = updateHud;
 
+// كاش مراجع DOM وكتابات مشروطة: الـDOM بيتبني مرة واحدة، فالمرجع ثابت طول العمر.
+const _hudEls = {};
+function hudEl(id) { return _hudEls[id] || (_hudEls[id] = mmRuntime.$(id)); }
+function setText(el, v) { if (el.textContent !== v) el.textContent = v; }
+function setDisp(el, v) { if (el.style.display !== v) el.style.display = v; }
+// lowItems مرة واحدة في الإطار (draw + updateHud بيشاركوها)
+let _hudFrame = 0, _lowFrame = -1, _lowN = 0;
+function lowN() { if (_lowFrame !== _hudFrame) { _lowFrame = _hudFrame; _lowN = mmRuntime.lowItems().length; } return _lowN; }
+
 function draw() {
     const { viewPose, fitCam, computeAim, drawEnvironment, drawV2World, drawHoldGhost, shadowEllipse, slotItem, bayP, pushRing, pileP, doorP, guideTarget, holdPose, holdSpotFree, cashierAssignments, drawPerson, smoothTo, projPt, drawProduct, drawTillFx, drawTillScreen, drawFaces, drawTexts, drawAim, drawHands, drawGuide, drawV2Rain } = mmRuntime;
+    _hudFrame++; mmRuntime._gtCache = undefined;
     mmRuntime.faces.length = 0; mmRuntime.fpN = 0; mmRuntime.texts.length = 0; mmRuntime.bgStrokes.length = 0;
     if (mmRuntime.GLR.on) mmRuntime.GLR.begin();
     viewPose(); fitCam(); mmRuntime._clk = mmRuntime.clock;
@@ -25,11 +35,11 @@ function draw() {
       }
       if (!mmRuntime.player.carry) { const _low = new Set(); for (let i = 0; i < mmRuntime.NS; i++) { const it = slotItem(mmRuntime.g, i); if (it && mmRuntime.secOf(mmRuntime.g, i).stock <= 1) _low.add(it.id); } _low.forEach((id) => { const _q = mmRuntime.g.store[id] > 0 ? pileP(mmRuntime.g, id) : mmRuntime.g.door[id] > 0 ? doorP(mmRuntime.g, id) : null; if (_q) pushRing(_q[0], _q[1], 0.3, 'rgba(96,196,255,.85)', 3); }); }
       if (mmRuntime.g.ev && mmRuntime.g.ev.type === 'fridge' && !mmRuntime.g.ev.done) pushRing(mmRuntime.FRIDGE.fix[0], mmRuntime.FRIDGE.fix[1], 0.62, 'rgba(255,120,100,' + (0.5 + 0.4 * Math.sin(mmRuntime.clock * 6)).toFixed(2) + ')', 4);
-      { const gt = guideTarget(); if (gt && gt.icon !== 'till') pushRing(gt.x, gt.z, 0.42, 'rgba(255,209,102,' + (0.55 + 0.35 * Math.sin(mmRuntime.clock * 6)).toFixed(2) + ')', 4); }
+      { const gt = guideTarget(); mmRuntime._gtCache = gt; if (gt && gt.icon !== 'till') pushRing(gt.x, gt.z, 0.42, 'rgba(255,209,102,' + (0.55 + 0.35 * Math.sin(mmRuntime.clock * 6)).toFixed(2) + ')', 4); }
       if (mmRuntime.aim) pushRing(mmRuntime.aim.x, mmRuntime.aim.z, 0.4, 'rgba(61,220,132,' + (0.5 + 0.4 * Math.sin(mmRuntime.clock * 7)).toFixed(2) + ')', 4);
       if (mmRuntime.holdBay >= 0) { const _q = holdPose(); pushRing(_q.x, _q.z, 0.7, holdSpotFree() ? 'rgba(61,220,132,.95)' : 'rgba(229,56,59,.95)', 5); }
       const waiting = mmRuntime.actors.some((a) => a.state === 'queue' || a.state === 'atCounter');
-      if (!mmRuntime.nearPC && !mmRuntime.ui.open && ((mmRuntime.g.tut && (mmRuntime.g.tut.step === 0 || mmRuntime.g.tut.step === 4)) || (mmRuntime.lowItems().length > 0 && !mmRuntime.g.orders.length && !mmRuntime.g.courier && !mmRuntime.g.tut))) pushRing(mmRuntime.MGMT_SPOT[0], mmRuntime.MGMT_SPOT[1], 0.62, 'rgba(120,200,255,' + (0.5 + 0.4 * Math.sin(mmRuntime.clock * 5)).toFixed(2) + ')', 4);
+      if (!mmRuntime.nearPC && !mmRuntime.ui.open && ((mmRuntime.g.tut && (mmRuntime.g.tut.step === 0 || mmRuntime.g.tut.step === 4)) || (lowN() > 0 && !mmRuntime.g.orders.length && !mmRuntime.g.courier && !mmRuntime.g.tut))) pushRing(mmRuntime.MGMT_SPOT[0], mmRuntime.MGMT_SPOT[1], 0.62, 'rgba(120,200,255,' + (0.5 + 0.4 * Math.sin(mmRuntime.clock * 5)).toFixed(2) + ')', 4);
       if (waiting && !mmRuntime.playerAtTill) pushRing(mmRuntime.SERVICE_SPOT[0], mmRuntime.SERVICE_SPOT[1], 0.56, 'rgba(255,209,102,' + (0.45 + 0.35 * Math.sin(mmRuntime.clock * 5)).toFixed(2) + ')', 3.5);
     }
     { const asg = cashierAssignments();
@@ -40,7 +50,7 @@ function draw() {
         x:mmRuntime.TILL2_SPOT[0],z:mmRuntime.TILL2_SPOT[1],yaw:faceYaw(mmRuntime.TILL2_SPOT, mmRuntime.SERVICE2),scale:1.04,phase:mmRuntime.clock*6,moving:false,hop:mmRuntime.g.c2.cust?Math.abs(Math.sin(mmRuntime.clock*10))*.04:0,
         skin:'#c98a5f',shirt:'#2a9d8f',pants:'#26324a',hair:'#1b1b1b',shoe:'#2a2a30',lash:1,style:'tee',tag:1,
         w:{off:mmRuntime.g.c2.cust?1:0},offerPulse:mmRuntime.g.c2.cust?.5+.5*Math.sin(mmRuntime.clock*6):0,hairStyle:'hijab',veil:'#e06c9f',apron:'#f4efe2',longSleeve:true,mood:'happy',t:mmRuntime.clock,seed:2.2+asg.second.uid });
-      if (asg.main && !mmRuntime.tillMode && !mmRuntime.playerAtTill) drawPerson({
+      if (asg.main && !mmRuntime.tillMode) drawPerson({   // القرب بس ما يخفيش الموظف وهو بيخدم
         x:mmRuntime.TILL_SPOT[0],z:mmRuntime.TILL_SPOT[1],yaw:faceYaw(mmRuntime.TILL_SPOT, mmRuntime.SERVICE_SPOT),scale:1.02,phase:mmRuntime.clock*6,moving:false,hop:mmRuntime.g.c1.cust?Math.abs(Math.sin(mmRuntime.clock*10))*.04:0,
         skin:'#dda173',shirt:'#457b9d',pants:'#26324a',hair:'#1b1b1b',shoe:'#2a2a30',style:'tee',tag:1,
         w:{off:mmRuntime.g.c1.cust?1:0},offerPulse:mmRuntime.g.c1.cust?.5+.5*Math.sin(mmRuntime.clock*6):0,hairStyle:'short',apron:'#f4efe2',longSleeve:true,mood:'happy',t:mmRuntime.clock,seed:7.7+asg.main.uid });
@@ -140,15 +150,15 @@ function makeVignette() {
 
 function updateHud() {
     const { ensureV2, updateClock, holdSpotFree, poseProblem, holdPose, renderShop, freeRoam, pointerLocked, goalProg, goalText } = mmRuntime;
-    mmRuntime.$('mm-coins').textContent = mmRuntime.runMode === 'sandbox' ? '🪙 ∞' : '🪙 ' + mmRuntime.g.coins;
-    { const v = ensureV2(mmRuntime.g); mmRuntime.$('mm-day').textContent = (mmRuntime.runMode === 'sandbox' ? '🧪 تجربة' : mmRuntime.runMode === 'daily' ? '📅 التحدي' : 'اليوم ' + mmRuntime.g.day) + ' · ⭐' + v.rep.toFixed(1) + ' ' + mmRuntime.V2_WEATHER[v.weather].ico; }
-    mmRuntime.$('mm-angry').textContent = mmRuntime.runMode === 'sandbox' ? '😡 ' + mmRuntime.sbAngry + ' · حر بلا غرامة' : '😡 ' + mmRuntime.g.walkouts + ' · ' + (mmRuntime.g.walkouts % mmRuntime.CONFIG.walkoutGroup) + '/' + mmRuntime.CONFIG.walkoutGroup + ' للخصم';
+    setText(hudEl('mm-coins'), mmRuntime.runMode === 'sandbox' ? '🪙 ∞' : '🪙 ' + mmRuntime.g.coins);
+    { const v = ensureV2(mmRuntime.g); setText(hudEl('mm-day'), (mmRuntime.runMode === 'sandbox' ? '🧪 تجربة' : mmRuntime.runMode === 'daily' ? '📅 التحدي' : 'اليوم ' + mmRuntime.g.day) + ' · ⭐' + v.rep.toFixed(1) + ' ' + mmRuntime.V2_WEATHER[v.weather].ico); }
+    setText(hudEl('mm-angry'), mmRuntime.runMode === 'sandbox' ? '😡 ' + mmRuntime.sbAngry + ' · حر بلا غرامة' : '😡 ' + mmRuntime.g.walkouts + ' · ' + (mmRuntime.g.walkouts % mmRuntime.CONFIG.walkoutGroup) + '/' + mmRuntime.CONFIG.walkoutGroup + ' للخصم');
     updateClock();
     {
       mmRuntime.nearPOS = mmRuntime.g.phase === 'playing' && Math.hypot(mmRuntime.player.x - mmRuntime.TILL_SPOT[0], mmRuntime.player.z - mmRuntime.TILL_SPOT[1]) < 1.25; mmRuntime.nearMgmt = mmRuntime.g.phase === 'playing' && Math.hypot(mmRuntime.player.x - mmRuntime.MGMT_SPOT[0], mmRuntime.player.z - mmRuntime.MGMT_SPOT[1]) < 1.25; mmRuntime.nearPC = mmRuntime.nearMgmt; mmRuntime.g.nearPC = mmRuntime.nearPC;
       const show = mmRuntime.g.phase === 'playing' && !mmRuntime.ui.open && !mmRuntime.paused && !mmRuntime.tillMode && (mmRuntime.nearPOS || mmRuntime.nearMgmt);
-      mmRuntime.$('mm-tillexit').style.display = mmRuntime.tillMode && mmRuntime.g.phase === 'playing' ? 'block' : 'none';
-      const warn = (mmRuntime.lowItems().length > 0 && !mmRuntime.g.orders.length && !mmRuntime.g.courier && !mmRuntime.g.tut) || (!!mmRuntime.g.tut && (mmRuntime.g.tut.step === 0 || mmRuntime.g.tut.step === 4)) || (mmRuntime.g.till && (mmRuntime.g.till.state === 'pay' || mmRuntime.g.till.state === 'change'));
+      setDisp(hudEl('mm-tillexit'), mmRuntime.tillMode && mmRuntime.g.phase === 'playing' ? 'block' : 'none');
+      const warn = (lowN() > 0 && !mmRuntime.g.orders.length && !mmRuntime.g.courier && !mmRuntime.g.tut) || (!!mmRuntime.g.tut && (mmRuntime.g.tut.step === 0 || mmRuntime.g.tut.step === 4)) || (mmRuntime.g.till && (mmRuntime.g.till.state === 'pay' || mmRuntime.g.till.state === 'change'));
       const lab = show ? (mmRuntime.nearPOS ? '🧾 اقف على الكاشير (F)' : '🛠️ افتح التطويرات والإدارة') : '';
       if (mmRuntime.pbtn.dataset.w !== (warn ? '1' : '0')) { mmRuntime.pbtn.dataset.w = warn ? '1' : '0'; mmRuntime.pbtn.classList.toggle('warn', warn); }
       if (mmRuntime.pbtn.dataset.l !== lab) { mmRuntime.pbtn.dataset.l = lab; mmRuntime.pbtn.innerHTML = lab; mmRuntime.pbtn.style.display = show ? 'block' : 'none'; }
@@ -157,10 +167,10 @@ function updateHud() {
       const showA = mmRuntime.g.phase === 'playing' && !mmRuntime.ui.open && !mmRuntime.paused && (!!mmRuntime.aim || mmRuntime.holdBay >= 0);
       const labA = !showA ? '' : mmRuntime.aim && mmRuntime.aim.kind === 'sign' ? (mmRuntime.g.shopOpen ? '🔴 اقلب اليافطة: مغلق (E)' : '🟢 اقلب اليافطة: مفتوح (E)') : mmRuntime.aim && mmRuntime.aim.kind === 'broom' ? (mmRuntime.g.broomHeld ? '🧹 رجّع المقشة (E)' : '🧹 خد المقشة (E)') : mmRuntime.aim && mmRuntime.aim.kind === 'maint' ? '🔧 صلّح بـ ' + mmRuntime.MAINT_COST[mmRuntime.aim.what] + ' ج (E)' : mmRuntime.aim && mmRuntime.aim.kind === 'v2clean' ? (mmRuntime.cleanJob ? '🧹 بيكنس…' : mmRuntime.g.broomHeld ? '🧹 اكنس (E)' : '🧹 هات المقشة الأول') : mmRuntime.aim && mmRuntime.aim.kind === 'v2collect' ? '🛵 اجمع ' + mmRuntime.ITEMS[mmRuntime.IDX[mmRuntime.aim.id]].name + ' للطلب' : mmRuntime.aim && mmRuntime.aim.kind === 'v2deliver' ? '🛵 سلّم الطلب للمندوب' : mmRuntime.holdBay >= 0 ? (holdSpotFree() ? '✋ حط الرف هنا (E)' + (mmRuntime.holdNew && mmRuntime.g.unplaced.length ? ' · متبقي ' + mmRuntime.g.unplaced.length : '') : '🚫 ' + poseProblem(mmRuntime.holdBay, holdPose())) : mmRuntime.aim.kind === 'grab' ? '✋ شيل الرف ' + mmRuntime.BAY_TYPES[mmRuntime.g.bays[mmRuntime.aim.bay]].name : (mmRuntime.aim.kind === 'door' ? (mmRuntime.DS[mmRuntime.aim.door].want ? '🚪 اقفل الباب' : '🚪 افتح الباب') : mmRuntime.aim.kind === 'pick' ? '📦 شيل كرتونة ' + mmRuntime.ITEMS[mmRuntime.IDX[mmRuntime.aim.id]].name : mmRuntime.aim.kind === 'place' ? '🛒 حطها على رف ' + mmRuntime.ITEMS[mmRuntime.IDX[mmRuntime.aim.id]].name : '📥 رجّعها للمخزن');
       if (mmRuntime.abtn.dataset.l !== labA) { mmRuntime.abtn.dataset.l = labA; mmRuntime.abtn.innerHTML = labA; mmRuntime.abtn.style.display = showA ? 'block' : 'none'; }
-      mmRuntime.$('mm-rotb').style.display = mmRuntime.holdBay >= 0 && mmRuntime.g.phase === 'playing' && !mmRuntime.ui.open ? 'block' : 'none';
-      mmRuntime.$('mm-rotlb').style.display = mmRuntime.holdBay >= 0 && mmRuntime.g.phase === 'playing' && !mmRuntime.ui.open ? 'block' : 'none';
-      mmRuntime.$('mm-canb').style.display = mmRuntime.holdBay >= 0 && mmRuntime.g.phase === 'playing' && !mmRuntime.ui.open ? 'block' : 'none';
-      mmRuntime.$('mm-canb').textContent = mmRuntime.holdNew ? '⏸ وقّف الوضع' : '↩ رجّعه';
+      setDisp(hudEl('mm-rotb'), mmRuntime.holdBay >= 0 && mmRuntime.g.phase === 'playing' && !mmRuntime.ui.open ? 'block' : 'none');
+      setDisp(hudEl('mm-rotlb'), mmRuntime.holdBay >= 0 && mmRuntime.g.phase === 'playing' && !mmRuntime.ui.open ? 'block' : 'none');
+      setDisp(hudEl('mm-canb'), mmRuntime.holdBay >= 0 && mmRuntime.g.phase === 'playing' && !mmRuntime.ui.open ? 'block' : 'none');
+      setText(hudEl('mm-canb'), mmRuntime.holdNew ? '⏸ وقّف الوضع' : '↩ رجّعه');
     }
     {
       const T2 = mmRuntime.g.till, ps = [T2.state, T2.cust ? T2.cust.qid : 0, T2.scanI, (T2.units || []).length, T2.total, T2.want, T2.method, T2.tender, T2.change, T2.given, T2.err > 0 ? 1 : 0, T2.state === 'paying' ? Math.floor(T2.t * 10) : 0, mmRuntime.actors.filter((a) => a.state === 'queue' || a.state === 'toQueue').length, mmRuntime.g.served].join('|');
@@ -188,11 +198,11 @@ function updateHud() {
       else hint = 'الزباين بياخدوا حاجتهم لوحدهم · استناهم على الكاشير';
     }
     if (mmRuntime.g.tut || mmRuntime.ui.open || mmRuntime.paused || mmRuntime.tillMode) hint = '';
-    mmRuntime.hintEl.style.display = hint ? 'block' : 'none';
-    mmRuntime.hintEl.textContent = hint;
+    setDisp(mmRuntime.hintEl, hint ? 'block' : 'none');
+    setText(mmRuntime.hintEl, hint);
     const inPlay = mmRuntime.g.phase === 'playing';
-    mmRuntime.gearEl.style.display = inPlay && !mmRuntime.ui.open && !mmRuntime.paused && !mmRuntime.tillMode ? 'block' : 'none';
-    mmRuntime.mouseHintEl.style.display = freeRoam() && !pointerLocked() && !!mmRuntime.canvas.requestPointerLock && (mmRuntime.mouseSeen || (window.matchMedia && window.matchMedia('(pointer:fine)').matches)) ? 'block' : 'none';
+    setDisp(mmRuntime.gearEl, inPlay && !mmRuntime.ui.open && !mmRuntime.paused && !mmRuntime.tillMode ? 'block' : 'none');
+    setDisp(mmRuntime.mouseHintEl, freeRoam() && !pointerLocked() && !!mmRuntime.canvas.requestPointerLock && (mmRuntime.mouseSeen || (window.matchMedia && window.matchMedia('(pointer:fine)').matches)) ? 'block' : 'none');
     {
       const ev = mmRuntime.g.ev; let ch = '', cc = '';
       if (inPlay && !mmRuntime.ui.open && !mmRuntime.paused && ev && !ev.done) {
@@ -205,20 +215,20 @@ function updateHud() {
     }
     // التعليم
     const tutShow = !!mmRuntime.g.tut && inPlay && !mmRuntime.ui.open && !mmRuntime.paused;
-    mmRuntime.tutEl.style.display = tutShow ? 'flex' : 'none';
+    setDisp(mmRuntime.tutEl, tutShow ? 'flex' : 'none');
     if (tutShow) {
       const tn = (mmRuntime.g.tut.step + 1) + '/6', tt = mmRuntime.TUT[mmRuntime.g.tut.step];
-      if (mmRuntime.$('mm-tutn').textContent !== tn) mmRuntime.$('mm-tutn').textContent = tn;
-      if (mmRuntime.$('mm-tutt').textContent !== tt) mmRuntime.$('mm-tutt').textContent = tt;
+      setText(hudEl('mm-tutn'), tn);
+      setText(hudEl('mm-tutt'), tt);
     }
     // الهدف
     const goalShow = inPlay && !mmRuntime.ui.open && !mmRuntime.paused && mmRuntime.g.goal;
-    mmRuntime.goalEl.style.display = goalShow ? 'block' : 'none';
+    setDisp(mmRuntime.goalEl, goalShow ? 'block' : 'none');
     if (goalShow) {
       const gp = goalProg(), gl = mmRuntime.g.goal;
       const html = '🎯 ' + (gl.done ? 'الهدف اتحقق ✅' : goalText(gl)) + '<small>' + (gl.done ? (gl.reward ? '+' + gl.reward + ' ج اتضافت' : 'حققت الهدف') : gp.txt + (gl.reward ? ' · 🪙' + gl.reward : '')) + '</small><i><b style="width:' + Math.round(100 * mmRuntime.clamp(gl.done ? 1 : gp.v / gp.t, 0, 1)) + '%"></b></i>';
       if (mmRuntime.goalEl.dataset.h !== html) { mmRuntime.goalEl.dataset.h = html; mmRuntime.goalEl.innerHTML = html; }
-      mmRuntime.goalEl.classList.toggle('done', !!gl.done); mmRuntime.goalEl.classList.toggle('fail', !!gl.failed && !gl.done);
+      { const gc = (gl.done ? 'd' : '') + (gl.failed && !gl.done ? 'f' : ''); if (mmRuntime.goalEl.dataset.c !== gc) { mmRuntime.goalEl.dataset.c = gc; mmRuntime.goalEl.classList.toggle('done', !!gl.done); mmRuntime.goalEl.classList.toggle('fail', !!gl.failed && !gl.done); } }
     }
   }
 

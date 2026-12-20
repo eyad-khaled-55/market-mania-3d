@@ -19,7 +19,10 @@ function enterTill() {
     return true;
   }
 
-function exitTill() { mmRuntime.tillMode = false; mmRuntime.stick = null; mmRuntime.lookP = null; }
+function exitTill() {
+    mmRuntime.tillMode = false; mmRuntime.stick = null; mmRuntime.lookP = null;
+    if (mmRuntime.handBackTill) mmRuntime.handBackTill();   // زبون المسح غير المكتمل يرجع للموظف/الطابور
+  }
 
 function rayAt(x, y) {
     const a = (x - mmRuntime.cam.px) / mmRuntime.cam.focal, b = (mmRuntime.cam.py - y) / mmRuntime.cam.focal;

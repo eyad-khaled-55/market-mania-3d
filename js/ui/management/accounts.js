@@ -59,10 +59,10 @@ function accHTML(night, embedded) {
       '<div class="mm-chip">🪙 الخزنة <b>' + mmRuntime.g.coins + '</b> ج · 📦 بضاعة معاك بـ <b>' + mmRuntime.stockValue() + '</b> ج</div>' +
       (debtSummary().total ? '<div class="mm-chip">🧾 ديون موردين <b>' + debtSummary().total + ' ج</b>' + (debtSummary().overdue ? ' · متأخر ' + debtSummary().overdue + ' ج والعقود واقفة' : '') + '</div>' : '') +
       (mmRuntime.g.orders.length ? '<div class="mm-chip">🚚 طلبية في الطريق' + (night ? ' · هتوصل أول اليوم' : '') + '</div>' : '') +
-      tips.slice(0, 4).map((t) => '<div class="mm-tip">' + t + '</div>').join('');
+      tips.slice(0, 4).map((t) => '<div class="mm-tip">' + mmRuntime.v2Esc(t) + '</div>').join('');
     const head = embedded ? '' : mmRuntime.simpleHead('🧮 حساب النهاردة', night ? 'ده ملخص اليوم كله.' : 'ده اللي حصل لحد دلوقتي، والإيجار والمرتبات آخر اليوم.', accSummary(night));
     return head + (d.overdue ? '<div class="mm-alert">⛔ منهم ' + d.overdue + ' ج متأخرة، وعقود المورد ده واقفة لحد ما تدفع.</div>' : '') +
-      tips.slice(0, 2).map((t) => '<div class="mm-tip">' + t + '</div>').join('') +
+      tips.slice(0, 2).map((t) => '<div class="mm-tip">' + mmRuntime.v2Esc(t) + '</div>').join('') +
       mmRuntime.simpleFold('التفاصيل: ليه الرقم ده؟', '<div class="mm-acc"><div class="mm-pnl">' + rows + '</div><div class="mm-st">' + stats + '</div></div>');
   }
 

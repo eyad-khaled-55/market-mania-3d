@@ -104,10 +104,10 @@ export function install_simulation(mmRuntime) {
     const asg = cashierAssignments();
     // الرئيسي مفتوح لو موظف أو اللاعب عليه (مهلة قصيرة لو اللاعب بعد لحظة)؛
     // لو التاني موظف والرئيسي فاضي واللاعب بعيد، الكل عند التاني بدل طابور واقف
-    if (asg.main || mmRuntime.playerAtTill) { mmRuntime.mainWasOpen = true; mmRuntime.mainAwayT = 0; }
+    if (asg.main || mmRuntime.tillMode) { mmRuntime.mainWasOpen = true; mmRuntime.mainAwayT = 0; }
     else if (asg.second && mmRuntime.mainWasOpen) { mmRuntime.mainAwayT = (mmRuntime.mainAwayT || 0) + dt; if (mmRuntime.mainAwayT >= 4) mmRuntime.mainWasOpen = false; }
     else if (!asg.second) mmRuntime.mainWasOpen = false;
-    const mainOpen = !!asg.main || mmRuntime.playerAtTill || (mmRuntime.mainWasOpen && (mmRuntime.mainAwayT || 0) < 4);
+    const mainOpen = !!asg.main || mmRuntime.tillMode || (mmRuntime.mainWasOpen && (mmRuntime.mainAwayT || 0) < 4);   // القرب من غير F ما يفتحش المحطة
     const twoTills = !!asg.second && mainOpen, forcedTill = asg.second && !mainOpen ? 2 : 1;
     const estOf = (a, till) => {   // زمن خدمة تقديري بنفس أرقام الخدمة الفعلية
       const box = till === 2 ? mmRuntime.g.c2 : mmRuntime.g.c1;
@@ -240,9 +240,12 @@ export function install_simulation(mmRuntime) {
             }
           }
         }
-      } else if (a.state === 'queue' || a.state === 'atCounter') {
-        // الحماية الوحيدة: اللي بيتحاسب فعليًا على كاشير اللاعب أثناء وقوفه عليه
-        if (mmRuntime.g.phase === 'playing' && !((mmRuntime.tillMode && a.state === 'atCounter' && mmRuntime.g.till.cust === a) || (a.state === 'atCounter' && mmRuntime.g.c1 && mmRuntime.g.c1.cust === a))) {
+      } else if (a.state === 'queue' || a.state === 'atCounter' || a.state === 'atCounter2') {
+        // الحماية بس للي بيتحاسب فعليًا في صندوق محطة (لاعب/موظف رئيسي/موظف تاني)؛
+        // أي atCounter/atCounter2 من غير صندوق صبره بينقص فما يتعلّقش للأبد
+        const served = (a.state === 'atCounter' && (mmRuntime.g.till.cust === a || (mmRuntime.g.c1 && mmRuntime.g.c1.cust === a)))
+          || (a.state === 'atCounter2' && mmRuntime.g.c2 && mmRuntime.g.c2.cust === a);
+        if (mmRuntime.g.phase === 'playing' && !served) {
           a.patience -= (100 / mmRuntime.CONFIG.queuePatienceSeconds(mmRuntime.g.day)) * dt * a.pk * (mmRuntime.g.staff.door ? mmRuntime.guardCalmV() : 1);
           a.mood = a.patience < 32 ? 'angry' : a.patience < 62 ? 'ok' : 'happy';
           if (a.patience <= 0) giveUp(a);

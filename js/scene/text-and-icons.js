@@ -114,7 +114,19 @@ function label3(p, text, sizeWorld, color, opt) {
   mmRuntime.curList.push({ d: mmRuntime.baseMode ? 1e9 : q.d - 0.025, txt: t });
 }
 
-function textRatio(txt, bold) { mmRuntime._mtx.font = (bold ? '700 ' : '') + '100px ' + mmRuntime.EMOJI_FONT; return mmRuntime._mtx.measureText(txt).width / 100; }
+// كاش قياس النص: نفس الخط ونفس القياس بالضبط، بس من غير measureText كل إطار لكل ملصق.
+const _trCache = new Map();
+function textRatio(txt, bold) {
+  const key = (bold ? '1|' : '0|') + txt;
+  let r = _trCache.get(key);
+  if (r === undefined) {
+    mmRuntime._mtx.font = (bold ? '700 ' : '') + '100px ' + mmRuntime.EMOJI_FONT;
+    r = mmRuntime._mtx.measureText(txt).width / 100;
+    if (_trCache.size >= 512) _trCache.clear();
+    _trCache.set(key, r);
+  }
+  return r;
+}
 
   return {
     init() {

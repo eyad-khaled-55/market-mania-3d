@@ -266,7 +266,8 @@ function guideTarget0() {
 
 function drawGuide() {
     const { drawIcon } = mmRuntime;
-    const t = guideTarget();
+    // نفس نتيجة guideTarget المحسوبة في draw() لنفس الإطار لو متاحة
+    const t = mmRuntime._gtCache !== undefined ? mmRuntime._gtCache : guideTarget();
     if (!t) return;
     const dx = t.x - mmRuntime.player.x, dz = t.z - mmRuntime.player.z, dist = Math.hypot(dx, dz);
     if (dist < 1.3) return;
@@ -296,8 +297,8 @@ function updateClock() {
     const txt = (h24 > 12 ? h24 - 12 : h24) + ':' + (m5 < 10 ? '0' : '') + m5 + (h24 >= 13 ? ' م' : ' ظ');
     const closed = mmRuntime.g.phase === 'playing' && (mmRuntime.g.closing || !mmRuntime.g.shopOpen);
     const label = (closed ? '🔒 ' : '') + txt;
-    if (label !== mmRuntime.lastClockTxt) { mmRuntime.$('mm-clock').textContent = label; mmRuntime.lastClockTxt = label; }
-    mmRuntime.$('mm-clock').parentNode.classList.toggle('closed', closed);
+    if (label !== mmRuntime.lastClockTxt) { mmRuntime.clockEl.textContent = label; mmRuntime.lastClockTxt = label; }
+    if (mmRuntime._clockClosed !== closed) { mmRuntime._clockClosed = closed; mmRuntime.clockEl.parentNode.classList.toggle('closed', closed); }
     const c = mmRuntime.clkCtx, R = 30;
     c.clearRect(0, 0, 64, 64);
     c.fillStyle = '#fff6e0'; c.strokeStyle = closed ? '#ff9a86' : '#ffd166'; c.lineWidth = 4;
@@ -323,6 +324,7 @@ mmRuntime.rel = null;
 mmRuntime.HS = {};
 // ---------- الساعة ----------
 mmRuntime.clkCtx = mmRuntime.$('mm-clk').getContext('2d');
+mmRuntime.clockEl = mmRuntime.$('mm-clock');
 mmRuntime.lastClockTxt = '';
     },
   };

@@ -33,8 +33,9 @@ function cashierStations() { return 1 + (mmRuntime.lvl(mmRuntime.g, 'till2') ? 1
 
 function cashierAssignments(list) {
     const cs = (list || mmRuntime.workers('cashier')).slice(0, cashierStations());
-    if (!mmRuntime.lvl(mmRuntime.g, 'till2')) return { main: cs[0] || null, second: null };
-    return { second: cs[0] || null, main: cs[1] || null };   // القديم يفضل على التاني، والإضافي على الرئيسي
+    // المحطة ثابتة بترتيب التوظيف: أول كاشير على الرئيسي دايمًا، فشراء الكاشير التاني
+    // أثناء خدمته ما ينقلوش ويعلّق زبونه، والكاشير الإضافي هو اللي يملا المحطة التانية.
+    return { main: cs[0] || null, second: mmRuntime.lvl(mmRuntime.g, 'till2') ? (cs[1] || null) : null };
   }
 
 function projectedRoster() {

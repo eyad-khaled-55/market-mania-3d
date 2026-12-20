@@ -85,6 +85,7 @@ function renderDayEnd(flash) {
 function totalUnits() { return mmRuntime.listedItems(mmRuntime.g).reduce((s, it) => s + mmRuntime.unitsAll(it.id), 0); }
 
 function endDay(restored) {
+    if (mmRuntime.togglePhoto) mmRuntime.togglePhoto(false);   // وضع التصوير ما يتسربش لليل/القائمة/لعبة جديدة والHUD يفضل ظاهر
     const { exitTill, snd, v2EndDay, deliverSupplyOrder, fixedCosts, unlockAch, dailyFinish, payGoal, writeSave, hidePanel } = mmRuntime;
     exitTill();
     if (mmRuntime.holdBay >= 0) { mmRuntime.holdBay = -1; mmRuntime.holdNew = false; mmRuntime.g.hold = null; }   // قائمة الرفوف غير الموضوعة نفسها محفوظة

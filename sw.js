@@ -1,7 +1,8 @@
 // ماركت مانيا — service worker. All paths are relative to this file,
 // so the game works at a domain root OR any subpath (e.g. /market-mania/).
-// Bump CACHE on every release that changes index.html or the icons.
-const CACHE = 'market-mania-v2-16-ten-fixes';
+// Bump CACHE on every release that changes ANY precached file (index, css, js, icons):
+// cache-first serving means an unbumped release would keep serving the old code.
+const CACHE = 'market-mania-v2-17-stability';
 const PRECACHE = [
   './index.html',
   './manifest.webmanifest',
@@ -88,8 +89,9 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
+    // Delete only OUR old caches; other projects on the same origin keep theirs.
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k.startsWith('market-mania-')).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -105,8 +107,9 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); }
-          return res;
+          if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); return res; }
+          // رد غير ناجح (404/500 من الاستضافة) زي انقطاع الشبكة: اللعبة من الكاش
+          return caches.match('./index.html', { ignoreSearch: true }).then((hit) => hit || res);
         })
         .catch(() => caches.match('./index.html', { ignoreSearch: true }))
     );

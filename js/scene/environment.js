@@ -200,7 +200,7 @@ function drawEnvironment(g, carrying) {
   // الرفوف والتلاجات (كل وحدة = منتجين، ومكانها حر)
   function drawBay(b, px) {
     const bt = g.bays[b], sx = px != null ? px : mmRuntime.bayX(b), sl = mmRuntime.lvl(g, 'shelf');
-    if (!bt || (px == null && !mmRuntime.bayPlaced(g, b))) return;   // غير الموضوع بيترسم في منطقة الاستلام بره بس (px)
+    if (!bt || (px == null && !mmRuntime.bayPlaced(g, b) && g.hold !== b)) return;   // غير الموضوع بيترسم في منطقة الاستلام بره بس (px)؛ المحمول يعدّي لعلامة مكانه تحت
     if (px == null && g.hold === b) {
       mmRuntime.boxShape(sx, 0.012, 0.55, 1.22, 0.02, 0.82, 0, '#d8d8d2', { noedge: true });
       mmRuntime.boxShape(sx, 0.022, 0.55, 1.08, 0.02, 0.68, 0, '#ecebe5', { noedge: true });

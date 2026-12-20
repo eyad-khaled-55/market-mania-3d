@@ -181,8 +181,11 @@ export function install_simulation(mmRuntime) {
           const wx = x.state === 'shelfWait' ? 0 : 1, wy = y.state === 'shelfWait' ? 0 : 1;
           return wx !== wy ? wx - wy : x.id - y.id;
         });
-        const taken = new Set();
-        for (const a of list) {
+        const taken = new Set(), assign = new Map();
+        // ثبات الإسناد: صاحب مكان قائم يحتفظ به أولًا، فلا يتبادل زوج الصف
+        // الأمامي الأماكن كل إطار ويعلقان في عبور بعضهما (v2-22)
+        for (const a of list) if (a.shelfSpotBay === bay && a.shelfSpotIdx >= 0 && !taken.has(a.shelfSpotIdx)) { taken.add(a.shelfSpotIdx); assign.set(a, a.shelfSpotIdx); }
+        for (const a of list) if (!assign.has(a)) {
           // الصف الأمامي يتملى الأول (جهة قسمه مفضلة داخل الصف)، ثم صفوف الانتظار
           let idx = -1;
           for (let row = 0; row < 12 && idx < 0; row++) {
@@ -190,23 +193,29 @@ export function install_simulation(mmRuntime) {
             if (!taken.has(pref)) idx = pref; else if (!taken.has(other)) idx = other;
           }
           if (idx < 0) { idx = 0; while (taken.has(idx)) idx++; }
-          taken.add(idx);
+          taken.add(idx); assign.set(a, idx);
+        }
+        for (const a of list) {
+          const idx = assign.get(a);
           const dx = (idx % 2) ? 0.42 : -0.42, dz = (mmRuntime.WAIT_Z - 0.55) + Math.floor(idx / 2) * 0.78;
           const changed = a.shelfSpotBay !== bay || a.shelfSpotIdx !== idx;
           const firstAssign = !(a.shelfSpotBay >= 0);
           if (changed) { a.shelfStandPt = null; a.shelfSideTried = -1; }
           const pt = a.shelfStandPt || bayP(bay, dx, dz);
+          const wasFront = a.shelfFront;
           a.shelfSpotBay = bay; a.shelfSpotIdx = idx; a.shelfPt = pt; a.shelfFront = idx < 2;
+          if (a.shelfFront && wasFront === false) a.patience = Math.max(a.patience, 45);   // الترقية للصف الأمامي تعيد حدًا أدنى من الصبر
           if (changed && Math.hypot(pt[0] - a.x, pt[1] - a.z) > 0.12 && !(a.state === 'shelfWait' && firstAssign)) {
             a.route = navPath(a.x, a.z, pt[0], pt[1]);
             if (a.state === 'shelfWait') { a.state = 'toShelf'; a.lookT = 0; }
           }
           // علق في ممر ضيق بين صفوف الانتظار: يعيد التوجيه من جنب الرف
           if (a.state === 'toShelf') {
-            const moved = a.shelfLastPos ? Math.hypot(a.x - a.shelfLastPos[0], a.z - a.shelfLastPos[1]) : 1;
-            a.shelfStuckT = moved < 0.002 ? (a.shelfStuckT || 0) + dt : 0;
-            a.shelfLastPos = [a.x, a.z];
-            if (a.shelfStuckT > 0.8 && Math.hypot(pt[0] - a.x, pt[1] - a.z) > 0.3) {
+            // كشف علق بنقطة مرساة: الاهتزاز حول نفس المكان علق، مش حركة (v2-22)
+            if (a.shelfAnchor && Math.hypot(a.x - a.shelfAnchor[0], a.z - a.shelfAnchor[1]) > 0.12) { a.shelfAnchor = [a.x, a.z]; a.shelfStuckT = 0; a.noProgT = 0; }
+            else { if (!a.shelfAnchor) a.shelfAnchor = [a.x, a.z]; a.shelfStuckT = (a.shelfStuckT || 0) + dt; a.noProgT = (a.noProgT || 0) + dt; }
+            if (a.shelfStuckT > 1.2 && Math.hypot(pt[0] - a.x, pt[1] - a.z) > 0.3) {
+              a.shelfAnchor = null;
               if (a.shelfSideTried !== idx) {
                 const sides = [bayP(bay, -1.35, dz), bayP(bay, 1.35, dz)];
                 const side = Math.hypot(sides[0][0] - a.x, sides[0][1] - a.z) < Math.hypot(sides[1][0] - a.x, sides[1][1] - a.z) ? sides[0] : sides[1];
@@ -224,6 +233,14 @@ export function install_simulation(mmRuntime) {
       }
     }
 
+    // انسحاب منظم للعالق: البضاعة ترجع والزبون يخرج، والحرامي بلا سرقة
+    // يخرج من غير غرامة انسحاب زبون (v2-22)
+    const stuckLeave = (a) => {
+      if (a.kind === 'thief' && !a.stolen) { a.state = 'leave'; a.happy = false; a.mood = 'angry'; a.basket = []; }
+      else giveUp(a);
+      a.exitPath = null; a.route = []; a.noProgT = 0; a.anchor = null; a.shelfAnchor = null;
+    };
+    const atExit = (a) => Math.hypot(a.x - mmRuntime.ENTRY_OUT[0], a.z - mmRuntime.ENTRY_OUT[1]) <= 0.75;
     for (let i = mmRuntime.actors.length - 1; i >= 0; i--) {
       const a = mmRuntime.actors[i];
       if (a.state === 'toShelf' || a.state === 'shelfWait') {
@@ -278,21 +295,23 @@ export function install_simulation(mmRuntime) {
           if (a.state === 'flee' && a.exitPath && a.exitPath.length) {
             a.exitPath.shift();
             if (a.exitPath.length) { /* لسه في الطريق للباب */ }
+            else if (!atExit(a)) a.exitPath = null;   // مسار غير قابل للوصول: لا يُحسب هروبًا وهو جوه (v2-22)
             else if (a.stolen) {
               const v = Math.round(a.stolen.qty * mmRuntime.costOf(a.stolen.id) * (mmRuntime.lvl(mmRuntime.g, 'sdoor') ? 0.5 : 1)); mmRuntime.g.loss += v; mmRuntime.g.thefts++;
               addFloat(a.x + 0.4, 2.0, a.z, 'سرق! -' + v, '#ff6b5b'); snd('angry', 0.7); toast('😠 الحرامي هرب بـ ' + a.stolen.qty + ' ' + mmRuntime.ITEMS[mmRuntime.IDX[a.stolen.id]].name, 2800);
               mmRuntime.actors.splice(i, 1); continue;
             }
           }
-          else if (a.state === 'flee' && a.stolen) {
+          else if (a.state === 'flee' && a.stolen && atExit(a)) {
             const v = Math.round(a.stolen.qty * mmRuntime.costOf(a.stolen.id) * (mmRuntime.lvl(mmRuntime.g, 'sdoor') ? 0.5 : 1)); mmRuntime.g.loss += v; mmRuntime.g.thefts++;
             addFloat(a.x + 0.4, 2.0, a.z, 'سرق! -' + v, '#ff6b5b'); snd('angry', 0.7); toast('😠 الحرامي هرب بـ ' + a.stolen.qty + ' ' + mmRuntime.ITEMS[mmRuntime.IDX[a.stolen.id]].name, 2800);
             mmRuntime.actors.splice(i, 1); continue;
           }
           if (a.state === 'leave' && a.exitPath && a.exitPath.length) {
             a.exitPath.shift();
-            if (!a.exitPath.length) { mmRuntime.actors.splice(i, 1); snd('door', 0.5); continue; }
-          } else if (a.state === 'leave') { mmRuntime.actors.splice(i, 1); snd('door', 0.5); continue; }
+            if (!a.exitPath.length && atExit(a)) { mmRuntime.actors.splice(i, 1); snd('door', 0.5); continue; }
+            if (!a.exitPath.length) a.exitPath = null;   // لسه جوه: إعادة توجيه بدل الحذف من أي مكان (v2-22)
+          } else if (a.state === 'leave' && atExit(a)) { mmRuntime.actors.splice(i, 1); snd('door', 0.5); continue; }
           else if (a.state === 'toQueue' && a.queuePath && a.queuePath.length) {
             a.queuePath.shift();
             if (!a.queuePath.length) a.state = 'queue';
@@ -309,15 +328,67 @@ export function install_simulation(mmRuntime) {
         else if (a.state === 'shelfWait' && !a.route.length) { const sl2 = a.sec; if (sl2 >= 0) face = bayP(sl2 >> 1, (sl2 & 1) ? 0.3 : -0.3, 0.5); }
         if (face && Math.hypot(face[0] - a.x, face[1] - a.z) > 0.05) a.yaw += mmRuntime.angd(Math.atan2(face[0] - a.x, face[1] - a.z), a.yaw) * Math.min(1, dt * 9);
       }
+      // كشف علق عام ومهلات منطقية (v2-22): العالق يعيد التوجيه، وصبره
+      // ينقص وهو عالق بس، وبعد مهلة قصوى ينسحب منظمًا فلا يتجمد اليوم
+      if (a.lastState !== a.state) { a.lastState = a.state; a.anchor = null; a.anchorT = 0; a.noProgT = 0; a.shelfAnchor = null; a.stateT = 0; } else a.stateT = (a.stateT || 0) + dt;
+      if (mmRuntime.g.phase === 'playing' && (a.state === 'toShelf' || a.state === 'toQueue' || a.state === 'leave' || a.state === 'flee')) {
+        if (a.anchor && Math.hypot(a.x - a.anchor[0], a.z - a.anchor[1]) > 0.12) { a.anchor = [a.x, a.z]; a.anchorT = 0; if (a.state !== 'toShelf') a.noProgT = 0; }
+        else { if (!a.anchor) a.anchor = [a.x, a.z]; a.anchorT = (a.anchorT || 0) + dt; if (a.state !== 'toShelf') a.noProgT = (a.noProgT || 0) + dt; }
+        if (a.state === 'toShelf') {
+          if ((a.noProgT || 0) > 2) {
+            a.patience -= (100 / mmRuntime.CONFIG.patienceSeconds(mmRuntime.g.day)) * dt * a.pk * (mmRuntime.g.closing ? 1.5 : 1) * (mmRuntime.g.staff.door ? mmRuntime.guardCalmV() : 1);
+            a.mood = a.patience < 32 ? 'angry' : a.patience < 62 ? 'ok' : 'happy';
+          }
+          if (a.patience <= 0 || (a.noProgT || 0) > 16 || (a.stateT || 0) > 75) stuckLeave(a);
+        } else if (a.state === 'toQueue') {
+          // G2: أول الطابور وغيره في toQueue لهم كشف علق ومهلة (v2-22)
+          if (a.anchorT > 1.5) { a.queuePath = null; a.anchor = null; a.anchorT = 0; }
+          if ((a.noProgT || 0) > 2) {
+            a.patience -= (100 / mmRuntime.CONFIG.queuePatienceSeconds(mmRuntime.g.day)) * dt * a.pk * (mmRuntime.g.closing ? 1.5 : 1) * (mmRuntime.g.staff.door ? mmRuntime.guardCalmV() : 1);
+            a.mood = a.patience < 32 ? 'angry' : a.patience < 62 ? 'ok' : 'happy';
+          }
+          if (a.patience <= 0 || (a.noProgT || 0) > 18 || (a.stateT || 0) > 75) stuckLeave(a);
+        } else if (a.state === 'flee') {
+          if (a.anchorT > 1.5) { a.exitPath = null; a.anchor = null; a.anchorT = 0; }
+          if (((a.noProgT || 0) > 12 || (a.stateT || 0) > 45) && a.stolen) {
+            // محبوس فعلًا: يسيب البضاعة ويخرج من غير ما يُحسب هاربًا (v2-22)
+            mmRuntime.returnUnits(mmRuntime.g, a.stolen.id, a.stolen.qty, a.stolen.sec, a.stolen.fresh);
+            a.stolen = null; a.state = 'leave'; a.happy = false; a.mood = 'angry'; a.exitPath = null; a.noProgT = 0; a.anchor = null;
+          }
+        } else if (a.state === 'leave') {
+          if (a.anchorT > 1.5) { a.exitPath = null; a.anchor = null; a.anchorT = 0; }
+          if ((a.noProgT || 0) > 20 || (a.stateT || 0) > 75) { mmRuntime.actors.splice(i, 1); continue; }   // محبوس بلا مخرج بعد إعادة توجيه متكررة: لا يجمد اليوم
+        }
+      }
       if (a.state === 'toShelf' || a.state === 'shelfWait') {
         if (!a.route.length) {
           a.state = 'shelfWait';
           if (mmRuntime.g.phase === 'playing') {
             if (Number.isInteger(a.sec) && mmRuntime.g.slots[a.sec] === a.itemId && mmRuntime.secOf(mmRuntime.g, a.sec).stock > 0) {
-              // اللي في صف الانتظار الخلفي يستنى دوره؛ القرار والأخذ من الصف الأمامي بس
-              if (a.shelfFront === false) a.lookT = 0; else a.lookT += dt;
-              if (a.lookT >= mmRuntime.E.decideSeconds) {
-                if (mmRuntime.priceOf(a.itemId) / mmRuntime.refOf(a.itemId) > a.tol) refuse(a); else takeItems(a);
+              // G1: القرار والأخذ بس لو واقف فعلًا عند نقطة وقوفه قدام الرف،
+              // مش لو المسار غير قابل للوصول ووقف مكانه بعيدًا (v2-22)
+              const atSpot = !a.shelfPt || Math.hypot(a.shelfPt[0] - a.x, a.shelfPt[1] - a.z) <= 0.38;
+              if (a.shelfFront === false) {
+                // صف الانتظار الخلفي: صبره ينقص ببطء بدل التجمد للأبد،
+                // وأسرع عند الإغلاق عشان اليوم ما يتجمدش (v2-22)
+                a.lookT = 0;
+                a.patience -= (100 / mmRuntime.CONFIG.patienceSeconds(mmRuntime.g.day)) * dt * a.pk * 0.35 * (mmRuntime.g.closing ? 1.6 : 1) * (mmRuntime.g.staff.door ? mmRuntime.guardCalmV() : 1);
+                a.mood = a.patience < 32 ? 'angry' : a.patience < 62 ? 'ok' : 'happy';
+                if (a.patience <= 0) stuckLeave(a);
+              } else if (!atSpot) {
+                // أمامي لكن مش واصل لنقطته: إعادة توجيه دورية وصبر ينقص،
+                // وانسحاب منظم لو الوصول مستحيل (v2-22)
+                a.lookT = 0;
+                a.retryT = (a.retryT || 0) + dt;
+                if (a.retryT > 2) { a.retryT = 0; a.route = navPath(a.x, a.z, a.shelfPt[0], a.shelfPt[1]); if (a.route.length > 1 || Math.hypot(a.route[0][0] - a.x, a.route[0][1] - a.z) > 0.2) a.state = 'toShelf'; }
+                a.patience -= (100 / mmRuntime.CONFIG.patienceSeconds(mmRuntime.g.day)) * dt * a.pk * (mmRuntime.g.closing ? 1.5 : 1) * (mmRuntime.g.staff.door ? mmRuntime.guardCalmV() : 1);
+                a.mood = a.patience < 32 ? 'angry' : a.patience < 62 ? 'ok' : 'happy';
+                if (a.patience <= 0) stuckLeave(a);
+              } else {
+                a.lookT += dt;
+                if (a.lookT >= mmRuntime.E.decideSeconds) {
+                  if (mmRuntime.priceOf(a.itemId) / mmRuntime.refOf(a.itemId) > a.tol) refuse(a); else takeItems(a);
+                }
               }
             } else {
               a.lookT = 0;

@@ -25,7 +25,7 @@ function buyShelves(t, n) {
     }
     mmRuntime.g.placementPaused = false; syncBays(mmRuntime.g); snd('coin', 0.8); unlockAch('upgrade'); writeSave();
     if (mmRuntime.g.phase === 'playing' && mmRuntime.holdBay < 0 && !mmRuntime.player.carry) { closeShop(); startShelfQueue(); }
-    else { toast(mmRuntime.g.phase === 'playing' ? '🪵 الرفوف دخلت قائمة الوضع · خلّص اللي في إيدك أو كمّلها من تجهيز المحل' : '🪵 ' + n + ' رف مدفوع ومحفوظ · هيكونوا في إيدك أول اليوم الجاي ورا بعضهم', 3800); renderShop(); }
+    else { toast(mmRuntime.g.phase === 'playing' ? '🪵 الرفوف وصلت منطقة الاستلام بره المحل · خلّص اللي في إيدك وروح شيلها من الساحة' : '🪵 ' + n + ' رف مدفوع ومحفوظ · هيوصلوا منطقة الاستلام بره المحل أول اليوم الجاي', 3800); renderShop(); }
     return true;
   }
 
@@ -35,7 +35,7 @@ function fitAction(str) {
     if (a === 'buy') { buyShelves(p[1], mmRuntime.ui.shelfQty[p[1]]); return; }
     if (a === 'resume') {
       if (mmRuntime.g.phase !== 'playing') return;
-      if (mmRuntime.player.carry) { toast('سيب الكرتونة الأول وبعدين كمّل وضع الرفوف', 2600); return; }
+      if (mmRuntime.player.carry) { toast('سيب الكرتونة الأول وبعدين روح شيل الرفوف من منطقة الاستلام بره', 2600); return; }
       mmRuntime.g.placementPaused = false; closeShop(); if (mmRuntime.holdBay < 0) startShelfQueue(); return;
     }
     if (a === 'refund') {
@@ -63,7 +63,8 @@ function fitAction(str) {
     renderShop();
   }
 
-function statsHTML() {
+// embedded: جوه قائمة «الحساب والإحصائيات» الموحدة — كروت الإحصائيات تفضل في قسمها، من غير عنوان مكرر.
+function statsHTML(embedded) {
     const { icoImg } = mmRuntime;
     const H = mmRuntime.g.hist || [];
     const all = mmRuntime.g.soldAll || {};
@@ -79,8 +80,8 @@ function statsHTML() {
     const ps = mmRuntime.g.payStat || {};
     const pays = ['cash', 'card', 'wallet'].map((k) => '<div class="mm-or"><div class="mm-ce">' + mmRuntime.PAYN[k][1] + '</div><div class="mm-oi"><b>' + mmRuntime.PAYN[k][0] + '</b><small>' + ((ps[k] && ps[k].n) || 0) + ' عملية · ' + ((ps[k] && ps[k].s) || 0) + ' ج</small></div></div>').join('');
     const tops = top.length ? top.map((k, i) => '<div class="mm-or"><div class="mm-ce">' + icoImg(k) + '</div><div class="mm-oi"><b>' + (i + 1) + '. ' + mmRuntime.ITEMS[mmRuntime.IDX[k]].name + '</b><small>اتباع ' + all[k] + ' قطعة</small></div></div>').join('') : '<div class="mm-tip">لسه مفيش مبيعات</div>';
-    return mmRuntime.simpleHead('📊 إحصائيات المحل', 'شوف المحل ماشي إزاي من غير حسابات.', [
-      ['كل المبيعات', totRev + ' ج', 'good'], ['كل الزباين', totSrv, ''], ['أحسن يوم', 'يوم ' + best.d + ' · ' + best.rev + ' ج', '']]) +
+    const cards = [['كل المبيعات', totRev + ' ج', 'good'], ['كل الزباين', totSrv, ''], ['أحسن يوم', 'يوم ' + best.d + ' · ' + best.rev + ' ج', '']];
+    return (embedded ? mmRuntime.sumGrid(cards) : mmRuntime.simpleHead('📊 إحصائيات المحل', 'شوف المحل ماشي إزاي من غير حسابات.', cards)) +
       '<div class="mm-sec">مبيعات كل يوم</div><div class="mm-grid">' + bars + '</div>' +
       '<div class="mm-sec">الأكثر مبيعًا</div><div class="mm-grid">' + tops + '</div>' +
       mmRuntime.simpleFold('التفاصيل: الزباين دفعوا إزاي؟', '<div class="mm-grid">' + pays + '</div>');
@@ -118,15 +119,18 @@ function homeHTML(night) {
     const lowN = mmRuntime.lowItems().length, upN = affordableCount();
     const tile = (id, cls) => {
       const a = mmRuntime.APPS.find((x) => x.id === id);
-      const bd = a.id === 'online' && ensureV2(mmRuntime.g).online.length ? '<i>' + ensureV2(mmRuntime.g).online.length + '</i>' : a.id === 'town' && ensureV2(mmRuntime.g).dirt.length >= 3 ? '<i>!</i>' : a.id === 'order' && (debtSummary().overdue || (lowN && !mmRuntime.cartCount())) ? '<i>!</i>' : a.id === 'pos' && mmRuntime.g.till && (mmRuntime.g.till.state === 'pay' || mmRuntime.g.till.state === 'change') ? '<i>!</i>' : (a.id === 'staff' || a.id === 'up') && pendingList().length ? '<i>⏳</i>' : (a.id === 'up' || a.id === 'expand') && upN ? '<i>' + upN + '</i>' : '';
-      return { bd: bd, html: '<button class="mm-app' + (cls ? ' ' + cls : '') + '" data-tab="' + a.id + '" style="--c:' + a.col + '"><span class="ic">' + a.ico + bd + '</span><b>' + a.name + '</b></button>' };
+      // بلاطة التطوير الموحدة شايلة بادجات الثلاثة: رفوف مستنية الوضع (!) والمعلّق لبكرة (⏳) واللي تقدر تشتريه (عدد).
+      const devBd = () => { const parts = []; if (mmRuntime.g.unplaced.length) parts.push('!'); if (pendingList().length) parts.push('⏳'); if (upN) parts.push(upN);
+        return parts.map((p, i) => '<i' + (i ? ' style="left:' + (-5 + i * 19) + 'px"' : '') + '>' + p + '</i>').join(''); };
+      const bd = a.id === 'online' && ensureV2(mmRuntime.g).online.length ? '<i>' + ensureV2(mmRuntime.g).online.length + '</i>' : a.id === 'town' && ensureV2(mmRuntime.g).dirt.length >= 3 ? '<i>!</i>' : a.id === 'order' && (debtSummary().overdue || (lowN && !mmRuntime.cartCount())) ? '<i>!</i>' : a.id === 'pos' && mmRuntime.g.till && (mmRuntime.g.till.state === 'pay' || mmRuntime.g.till.state === 'change') ? '<i>!</i>' : a.id === 'develop' ? devBd() : a.id === 'staff' && pendingList().length ? '<i>⏳</i>' : '';
+      return { bd: bd, html: '<button class="mm-app' + (cls ? ' ' + cls : '') + (a.id === 'develop' ? ' mm-devtile' : a.id === 'money' ? ' mm-moneytile' : '') + '" data-tab="' + a.id + '" style="--c:' + a.col + '"><span class="ic">' + a.ico + bd + '</span><b>' + a.name + '</b></button>' };
     };
     const group = (name, ids, cls) => {
       const ts = ids.map((id) => tile(id, cls));
       return { bd: ts.some((t) => t.bd), html: '<section class="mm-grp"><h3 class="mm-grp-h">' + name + '</h3><div class="mm-grp-b">' + ts.map((t) => t.html).join('') + '</div></section>' };
     };
-    const stock = group('المخزون', ['order'], 'mm-big'), sell = group('البيع', ['price', 'fit', 'online']), people = group('الناس', ['staff']);
-    const dev = group('التطوير', ['up', 'expand', 'style']), money = group('الفلوس والمتابعة', ['acc', 'stats', 'town']);
+    const stock = group('المخزون', ['order'], 'mm-big'), sell = group('البيع', ['price', 'online']), people = group('الناس', ['staff']);
+    const dev = group('التطوير', ['develop', 'style']), money = group('الفلوس والمتابعة', ['money', 'town']);
     const more = (gs) => '<details class="mm-more"><summary>باقي الإدارة' + (gs.some((g) => g.bd) ? '<i class="mm-dot"></i>' : '') + '</summary><div class="mm-more-b">' + gs.map((g) => g.html).join('') + '</div></details>';
     // النهار: المخزون الأول وأكبر، ثم البيع والناس؛ الليل: المتابعة والتطوير الأول. الباقي على بعد لمسة واحدة، مفيش وصول اتشال.
     const body = night ? money.html + dev.html + stock.html + more([sell, people])
@@ -134,40 +138,72 @@ function homeHTML(night) {
     return '<div class="mm-desk">' + '<div class="mm-posbar">' + tile('pos', 'mm-posfixed').html + '</div>' + body + '</div>';
   }
 
+// قائمة واحدة للترقيات والرفوف والتوسعة: ملخص فوق، وثلاثة أزرار أقسام (نفس data-tab القديمة
+// up/fit/expand كروابط داخلية للقسم)، وكل قسم مطوي فيه نفس أزراره ووظائفه زي ما كانت.
+// active = القسم المفتوح عند الدخول من رابط قديم، وnull عند الدخول من بلاطة التطوير (الكل مطوي).
+function developHTML(active) {
+    const { affordableCount, fitHTML, upgradeCards, stageRect, storRect } = mmRuntime;
+    let placed = 0, emptySecs = 0;
+    for (let b = 0; b < mmRuntime.NB; b++) if (mmRuntime.bayPlaced(mmRuntime.g, b)) { placed++; for (let sd = 0; sd < 2; sd++) if (!mmRuntime.slotItem(mmRuntime.g, b * 2 + sd)) emptySecs++; }
+    const nav = [['up', '🛠️ الترقيات'], ['fit', '🏪 الرفوف'], ['expand', '🏗️ التوسعة']].map((s) =>
+      '<button class="mm-devnav-b' + (active === s[0] ? ' on' : '') + '" data-tab="' + s[0] + '" aria-pressed="' + (active === s[0]) + '">' + s[1] + '</button>').join('');
+    const sec = (id, title, line, body) => '<details class="mm-fold mm-devsec" data-devsec="' + id + '" data-fold-key="dev-' + id + '"' + (active === id ? ' open' : '') +
+      '><summary>' + title + '</summary><div class="mm-fold-b"><div class="mm-tip">' + line + '</div>' + body + '</div></details>';
+    return mmRuntime.simpleHead('🛠️ الترقيات والرفوف والتوسعة', 'كل تطوير المحل في مكان واحد: اختار قسم وافتحه.', [
+      ['فلوسك', mmRuntime.g.coins + ' ج', ''], ['تقدر تشتري', affordableCount() + ' حاجة', affordableCount() ? 'good' : ''],
+      ['رفوف في المحل', placed, ''], ['مستنية تتحط', mmRuntime.g.unplaced.length, mmRuntime.g.unplaced.length ? 'bad' : 'good']]) +
+      '<nav class="mm-devnav" aria-label="أقسام الترقيات والرفوف والتوسعة">' + nav + '</nav>' +
+      sec('up', '🛠️ الترقيات', 'طوّر الرفوف والسرعة عشان الشغل يمشي أسرع.', '<div class="mm-ups" style="flex-wrap:wrap">' + upgradeCards(mmRuntime.ui.flash, 'up') + '</div>') +
+      sec('fit', '🏪 الرفوف والتلاجات', 'اشتري رفوف، وحط أي منتج مناسب في أي قسم فاضي. أقسام فاضية دلوقتي: ' + emptySecs + '.', fitHTML(true)) +
+      sec('expand', '🏗️ توسعة المحل والمخزن', 'المحل دلوقتي ' + stageRect(mmRuntime.g).area + ' م² والمخزن ' + storRect(mmRuntime.g).area + ' م² · كبّرهم عشان زباين وموظفين أكتر.', '<div class="mm-ups" style="flex-wrap:wrap">' + upgradeCards(mmRuntime.ui.flash, 'expand') + '</div>');
+  }
+
+// قائمة واحدة للحساب والإحصائيات: ملخص اليوم فوق (نفس كروت الحساب)، وزرا قسمين
+// (نفس data-tab القديمة acc/stats كروابط داخلية للقسم)، وكل قسم مطوي فيه نفس أرقامه
+// ووظائفه زي ما كانت. active = القسم المفتوح عند الدخول من رابط قديم/الليل،
+// وnull عند الدخول من البلاطة (الكل مطوي).
+function moneyHTML(night, active) {
+    const { accHTML, accSummary } = mmRuntime;
+    const nav = [['acc', '🧮 حساب النهاردة'], ['stats', '📊 إحصائيات المحل']].map((x) =>
+      '<button class="mm-devnav-b' + (active === x[0] ? ' on' : '') + '" data-tab="' + x[0] + '" aria-pressed="' + (active === x[0]) + '">' + x[1] + '</button>').join('');
+    const sec = (id, title, line, body) => '<details class="mm-fold mm-devsec" data-moneysec="' + id + '" data-fold-key="money-' + id + '"' + (active === id ? ' open' : '') +
+      '><summary>' + title + '</summary><div class="mm-fold-b"><div class="mm-tip">' + line + '</div>' + body + '</div></details>';
+    return mmRuntime.simpleHead('🧮 الحساب والإحصائيات', night ? 'ده ملخص اليوم كله، وأرقام المحل كلها تحت.' : 'حساب النهاردة وأرقام المحل كلها في مكان واحد.', accSummary(night)) +
+      '<nav class="mm-devnav mm-moneynav" aria-label="أقسام الحساب والإحصائيات">' + nav + '</nav>' +
+      sec('acc', '🧮 حساب النهاردة', night ? 'ده ملخص اليوم كله.' : 'ده اللي حصل لحد دلوقتي، والإيجار والمرتبات آخر اليوم.', accHTML(night, true)) +
+      sec('stats', '📊 إحصائيات المحل', 'شوف المحل ماشي إزاي من غير حسابات.', statsHTML(true));
+  }
+
 let lastShopKey = null;
 function renderShop(flash) {
-    const { accHTML, orderHTML, debtSummary, affordableCount, cartBarHTML, fitHTML, v2OnlineHTML, v2TownHTML, v2StyleHTML, staffHTML, wagesNow, upgradeCards, pendingHTML, tutTip, applyOrderFilter } = mmRuntime;
+    const { orderHTML, debtSummary, affordableCount, cartBarHTML, fitHTML, v2OnlineHTML, v2TownHTML, v2StyleHTML, staffHTML, wagesNow, upgradeCards, pendingHTML, tutTip, applyOrderFilter } = mmRuntime;
     const night = mmRuntime.ui.mode === 'night';
     if (flash) mmRuntime.ui.flash = flash;
     mmRuntime.ui.station = 'mgmt';
-    if (mmRuntime.ui.tab !== 'home' && !mmRuntime.APPS.some((a) => a.id === mmRuntime.ui.tab)) mmRuntime.ui.tab = 'home';
+    // up/fit/expand وacc/stats روابط قديمة لأقسام القائمتين الموحدتين develop وmoney، مش قوائم منفصلة.
+    if (mmRuntime.ui.tab !== 'home' && !mmRuntime.APPS.some((a) => a.id === mmRuntime.ui.tab) && !['up', 'fit', 'expand', 'acc', 'stats'].includes(mmRuntime.ui.tab)) mmRuntime.ui.tab = 'home';
     const lowN = mmRuntime.lowItems().length;
     const old = mmRuntime.sp.querySelector('.mm-sp-body'); const sy = old ? old.scrollTop : 0;
     // إعادة الرسم بعد فعل جوه نفس القائمة ما تقفلش الأقسام المطوية المفتوحة ولا تنط بالتمرير.
     // التنقل لقائمة/قسم تاني يبدأ مقفول زي ما كان.
     const shopKey = mmRuntime.ui.tab + '|' + (mmRuntime.ui.sub || '') + '|' + mmRuntime.ui.mode;
+    const foldKey = (d) => d.getAttribute('data-fold-key') || ((d.querySelector('summary') || {}).textContent || '').trim();
     const openFolds = shopKey === lastShopKey
-      ? Array.from(mmRuntime.sp.querySelectorAll('details.mm-fold[open],details.mm-more[open]')).map((d) => { const s = d.querySelector('summary'); return s ? s.textContent.trim() : ''; })
+      ? Array.from(mmRuntime.sp.querySelectorAll('details.mm-fold[open],details.mm-more[open]')).map(foldKey)
       : [];
     let body = '', left = '';
     if (mmRuntime.ui.tab === 'home') {
       body = homeHTML(night);
       left = night ? (lowN && !mmRuntime.cartCount() && !mmRuntime.g.orders.length ? '<span class="mm-warnline">⚠️ فيه أصناف قربت تخلص · افتح المورد</span>' : '') : '<span style="opacity:.8">اختار تطبيق · أو كمّل اليوم</span>';
-    } else if (mmRuntime.ui.tab === 'acc') {
-      body = accHTML(night);
-      left = night ? (lowN && !mmRuntime.cartCount() && !mmRuntime.g.orders.length ? '<span class="mm-warnline">⚠️ فيه أصناف قربت تخلص · اطلبها قبل اليوم الجاي</span>' : '') : '';
+    } else if (['money', 'acc', 'stats'].includes(mmRuntime.ui.tab)) {   // القائمة الموحدة؛ acc/stats روابط أقسامها
+      body = moneyHTML(night, mmRuntime.ui.tab === 'money' ? null : mmRuntime.ui.tab);
+      left = night ? (lowN && !mmRuntime.cartCount() && !mmRuntime.g.orders.length ? '<span class="mm-warnline">⚠️ فيه أصناف قربت تخلص · اطلبها قبل اليوم الجاي</span>' : '') : '<span style="opacity:.85">أرقام المحل كلها</span>';
     } else if (mmRuntime.ui.tab === 'order') {
       body = orderHTML();
       left = mmRuntime.ui.sub === 'cat' ? '<span style="opacity:.85">المنتج الجديد بيتضاف مرة واحدة بس</span>' : mmRuntime.ui.sub === 'suppliers' ? '<span>🧾 ديون <b>' + debtSummary().total + ' ج</b>' + (debtSummary().overdue ? ' · متأخر ' + debtSummary().overdue + ' ج' : '') + '</span>' : cartBarHTML(night);
     } else if (mmRuntime.ui.tab === 'price') {
       body = priceHTML();
       left = '<span style="opacity:.85">الغالي بيطفّش الزباين</span>';
-    } else if (mmRuntime.ui.tab === 'fit') {
-      body = fitHTML();
-      left = '<span>🪙 ' + mmRuntime.g.coins + '' + (mmRuntime.g.unplaced.length ? ' · مستنية الوضع ' + mmRuntime.g.unplaced.length : '') + '</span>';
-    } else if (mmRuntime.ui.tab === 'stats') {
-      body = statsHTML();
-      left = '<span style="opacity:.85">أرقام المحل كلها</span>';
     } else if (mmRuntime.ui.tab === 'online') {
       body = v2OnlineHTML(); left = '<span style="opacity:.85">🛵 اجمع وسلّم للمندوب</span>';
     } else if (mmRuntime.ui.tab === 'town') {
@@ -180,18 +216,16 @@ function renderShop(flash) {
     } else if (mmRuntime.ui.tab === 'staff') {
       body = staffHTML();
       left = '<span>👷 مرتبات النهاردة <b>' + wagesNow() + ' ج</b> · بكرة <b>' + mmRuntime.wagesProjected() + ' ج</b></span>';
-    } else {
-      const isExpand = mmRuntime.ui.tab === 'expand';
-      body = mmRuntime.simpleHead(isExpand ? '🏗️ توسعة المحل' : '🛠️ الترقيات', isExpand ? 'كبّر المحل والمخزن عشان زباين وموظفين أكتر.' : 'طوّر الرفوف والسرعة عشان الشغل يمشي أسرع.', [
-        ['فلوسك', mmRuntime.g.coins + ' ج', ''], ['تقدر تشتري', affordableCount() + ' حاجة', affordableCount() ? 'good' : '']]) +
-        '<div class="mm-ups" style="flex-wrap:wrap">' + upgradeCards(mmRuntime.ui.flash, mmRuntime.ui.tab) + '</div>';
+    } else {   // develop أو رابط قسم قديم up/fit/expand: نفس القائمة الموحدة
+      body = developHTML(mmRuntime.ui.tab === 'develop' ? null : mmRuntime.ui.tab);
+      left = '<span>🪙 ' + mmRuntime.g.coins + (mmRuntime.g.unplaced.length ? ' · مستنية الوضع ' + mmRuntime.g.unplaced.length : '') + ' · تقدر تشتري ' + affordableCount() + ' حاجة</span>';
     }
     if (night && mmRuntime.runMode === 'story') body = (mmRuntime.dayEndSave === true
       ? '<div class="mm-autosave ok" id="mm-autosave">💾 اتحفظ تقدم اليوم ' + mmRuntime.g.day + ' تلقائيًا في نفس المتصفح والموقع</div>'
       : '<div class="mm-autosave bad" id="mm-autosave">⚠️ الحفظ التلقائي ما نجحش في المتصفح ده · التقدم لسه قدامك بس ما اتكتبش <button class="mm-btn2" data-act="retry-save">جرّب الحفظ تاني</button></div>') + body;
-    if (['home', 'staff', 'up'].includes(mmRuntime.ui.tab)) body = pendingHTML() + body;
-    if (mmRuntime.runMode === 'daily' && (mmRuntime.ui.tab === 'staff' || mmRuntime.ui.tab === 'up')) body = '<div class="mm-tip">📅 التحدي يوم واحد · دي للتصفح بس هنا عشان مفيش يوم جديد يوصل فيه الشراء</div>' + body;
-    const app = mmRuntime.APPS.find((a) => a.id === mmRuntime.ui.tab);
+    if (['home', 'staff', 'develop', 'up', 'fit', 'expand'].includes(mmRuntime.ui.tab)) body = pendingHTML() + body;
+    if (mmRuntime.runMode === 'daily' && ['staff', 'develop', 'up', 'fit', 'expand'].includes(mmRuntime.ui.tab)) body = '<div class="mm-tip">📅 التحدي يوم واحد · دي للتصفح بس هنا عشان مفيش يوم جديد يوصل فيه الشراء</div>' + body;
+    const app = mmRuntime.APPS.find((a) => a.id === mmRuntime.ui.tab) || (['up', 'fit', 'expand'].includes(mmRuntime.ui.tab) ? mmRuntime.APPS.find((a) => a.id === 'develop') : ['acc', 'stats'].includes(mmRuntime.ui.tab) ? mmRuntime.APPS.find((a) => a.id === 'money') : null);
     mmRuntime.sp.innerHTML = '<div class="mm-sp-head"><div class="mm-tabs">' +
       (mmRuntime.ui.tab !== 'home' ? '<button class="mm-tab" data-tab="home" style="flex:0 0 auto;padding:7px 12px">🏠 سطح المكتب</button>' : '') +
       '<span class="mm-apptitle">' + (app ? app.ico + ' ' + app.name : '🛠️ كمبيوتر التطويرات والإدارة') + '</span>' +
@@ -200,9 +234,15 @@ function renderShop(flash) {
       '<div class="mm-sp-foot"><div class="mm-foot-l">' + left + '</div>' +
       '<button class="mm-btn" data-act="' + (night ? 'next' : 'close') + '">' + (night ? '▶ اليوم ' + (mmRuntime.g.day + 1) : '⏻ اقفل الإدارة') + '</button></div>';
     mmRuntime.sp.classList.add('on');
-    if (openFolds.length) mmRuntime.sp.querySelectorAll('details.mm-fold,details.mm-more').forEach((d) => { const s = d.querySelector('summary'); if (s && openFolds.includes(s.textContent.trim())) d.open = true; });
+    if (openFolds.length) mmRuntime.sp.querySelectorAll('details.mm-fold,details.mm-more').forEach((d) => { if (openFolds.includes(foldKey(d))) d.open = true; });
     lastShopKey = shopKey;
-    const nb = mmRuntime.sp.querySelector('.mm-sp-body'); if (nb) nb.scrollTop = sy; applyOrderFilter();
+    const nb = mmRuntime.sp.querySelector('.mm-sp-body'); if (nb) nb.scrollTop = mmRuntime.ui.resetScroll ? 0 : sy; mmRuntime.ui.resetScroll = false;
+    if (mmRuntime.ui.devScroll && nb) {   // الدخول من زر قسم/رابط قديم يوصّل للقسم نفسه
+      const secEl = mmRuntime.sp.querySelector('[data-devsec="' + mmRuntime.ui.devScroll + '"],[data-moneysec="' + mmRuntime.ui.devScroll + '"]');
+      if (secEl) nb.scrollTop = Math.max(0, secEl.offsetTop - nb.offsetTop - 4);
+      mmRuntime.ui.devScroll = null;
+    }
+    applyOrderFilter();
   }
 
 function openShop(mode, tab, station) {
@@ -212,6 +252,8 @@ function openShop(mode, tab, station) {
     mmRuntime.ui.station = 'mgmt';
     mmRuntime.ui.open = true; mmRuntime.ui.sub = 'order'; mmRuntime.ui.cf = 'all'; mmRuntime.ui.pick = -1; mmRuntime.ui.mode = mode;
     mmRuntime.ui.tab = tab ? tab : (mode === 'night' ? 'acc' : 'home'); mmRuntime.ui.flash = null;
+    mmRuntime.ui.devScroll = tab && ['up', 'fit', 'expand', 'acc', 'stats'].includes(tab) ? tab : null;
+    mmRuntime.ui.resetScroll = !mmRuntime.ui.devScroll;   // فتح الإدارة من بره يبدأ من فوق (الملخص باين)، والتنقل جوه القائمة يحافظ على التمرير
     if (mode === 'day' && mmRuntime.g.phase === 'playing') { mmRuntime.player.x = mmRuntime.MGMT_SPOT[0]; mmRuntime.player.z = mmRuntime.MGMT_SPOT[1]; mmRuntime.player.yaw = Math.PI; mmRuntime.playerAtTill = false; mmRuntime.look.pitch = 0; }
     mmRuntime.stick = null; mmRuntime.lookP = null;
     renderShop();
@@ -231,18 +273,17 @@ mmRuntime.APPS = [
     { id: 'online', ico: '🛵', name: 'طلبات أونلاين', col: '#12877a' },
     { id: 'town', ico: '🌦️', name: 'الحي والسمعة', col: '#3a7ca5' },
     { id: 'style', ico: '🎨', name: 'ديكور المحل', col: '#a23b72' },
-    { id: 'acc', ico: '📊', name: 'الحساب', col: '#8e5bd1' },
-    { id: 'fit', ico: '🏪', name: 'الرفوف', col: '#7b4fd1' },
-    { id: 'stats', ico: '📈', name: 'إحصائيات', col: '#2a9d8f' },
+    // بلاطة واحدة بدل acc/stats؛ المعرفان القديمتان لسه شغالين كروابط أقسام جوه القائمة.
+    { id: 'money', ico: '🧮', name: 'الحساب والإحصائيات', col: '#8e5bd1' },
     { id: 'staff', ico: '👥', name: 'التوظيف', col: '#d1495b' },
-    { id: 'expand', ico: '🏗️', name: 'توسعة المحل', col: '#c9702b' },
-    { id: 'up', ico: '🛠️', name: 'الترقيات', col: '#3a7d44' },
+    // بلاطة واحدة بدل fit/expand/up؛ المعرفات القديمة لسه شغالة كروابط أقسام جوه القائمة.
+    { id: 'develop', ico: '🛠️', name: 'الترقيات والرفوف والتوسعة', col: '#3a7d44' },
   ];
 mmRuntime.PAYN = { cash: ['كاش', '💵'], card: ['كارت', '💳'], wallet: ['محفظة', '📱'] };
 mmRuntime.sp.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const d = b.getAttribute('data-d') | 0;
-    if (b.hasAttribute('data-tab')) { mmRuntime.ui.tab = b.getAttribute('data-tab'); snd('click', 0.4); renderShop(); return; }
+    if (b.hasAttribute('data-tab')) { mmRuntime.ui.tab = b.getAttribute('data-tab'); mmRuntime.ui.devScroll = ['up', 'fit', 'expand', 'acc', 'stats'].includes(mmRuntime.ui.tab) ? mmRuntime.ui.tab : null; snd('click', 0.4); renderShop(); return; }
     if (b.hasAttribute('data-v2online')) { v2OnlineAction(b.getAttribute('data-v2online')); return; }
     if (b.hasAttribute('data-v2style')) { v2StyleAction(b.getAttribute('data-v2style')); return; }
     if (b.hasAttribute('data-v2discount')) { const id = b.getAttribute('data-v2discount'); mmRuntime.g.prices[id] = Math.max(1, Math.round(mmRuntime.refOf(id) * 0.8)); toast('عملت خصم سريع على ' + mmRuntime.ITEMS[mmRuntime.IDX[id]].name, 2000); if (mmRuntime.g.phase === 'dayEnd') writeSave(); renderShop(); return; }

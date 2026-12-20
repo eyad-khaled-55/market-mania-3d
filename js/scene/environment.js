@@ -4,7 +4,7 @@ export function install_environment(mmRuntime) {
   mmRuntime.drawEnvironment = drawEnvironment;
 
 function drawEnvironment(g, carrying) {
-    const { syncBays, drawOutsideBase, drawDoorLeaves, drawOutsideDyn, drawNorthStreet, lightAt, pushFace, northWallPieces, textRatio, label3, slotItem, clockNow, stageRect, drawProduct, shadowEllipse, tfOn, tfOff, drawNorthGlass, drawTill, drawManagement, drawTill2, doorP } = mmRuntime;
+    const { syncBays, drawOutsideBase, drawDoorLeaves, drawOutsideDyn, drawNorthStreet, lightAt, pushFace, northWallPieces, textRatio, label3, slotItem, clockNow, stageRect, drawProduct, shadowEllipse, tfOn, tfOff, drawNorthGlass, drawTill, drawManagement, drawTill2, doorP, recvShelfP } = mmRuntime;
   mmRuntime.LX0 = mmRuntime.X0; mmRuntime.CURG = g; syncBays(g);   // الحدود من جدول المراحل؛ المخزن ملحق برة البيع
   mmRuntime.baseMode = true; drawOutsideBase(g, mmRuntime.ENV.cz); mmRuntime.baseMode = false;
   drawDoorLeaves();
@@ -198,10 +198,10 @@ function drawEnvironment(g, carrying) {
     }
   }
   // الرفوف والتلاجات (كل وحدة = منتجين، ومكانها حر)
-  function drawBay(b) {
-    const bt = g.bays[b], sx = mmRuntime.bayX(b), sl = mmRuntime.lvl(g, 'shelf');
-    if (!bt || !mmRuntime.bayPlaced(g, b)) return;   // غير الموضوع في قائمة الوضع بس، لا رسم ولا جسم في المحل
-    if (g.hold === b) {
+  function drawBay(b, px) {
+    const bt = g.bays[b], sx = px != null ? px : mmRuntime.bayX(b), sl = mmRuntime.lvl(g, 'shelf');
+    if (!bt || (px == null && !mmRuntime.bayPlaced(g, b))) return;   // غير الموضوع بيترسم في منطقة الاستلام بره بس (px)
+    if (px == null && g.hold === b) {
       mmRuntime.boxShape(sx, 0.012, 0.55, 1.22, 0.02, 0.82, 0, '#d8d8d2', { noedge: true });
       mmRuntime.boxShape(sx, 0.022, 0.55, 1.08, 0.02, 0.68, 0, '#ecebe5', { noedge: true });
       
@@ -271,11 +271,20 @@ function drawEnvironment(g, carrying) {
     }
     shadowEllipse(sx, 0.62, 0.6, 0.34, 0.1);
   }
-  const cullR = 26;
+  // مسافة قص الرفوف من قطر المحل المفتوح الحالي + هامش: الرقم الثابت القديم (26م) كان
+  // بيخفي رفوف آخر المحل الموسع بالكامل (40×30م، قطرها 50م) من أبعد ركن جوه المحل.
+  const _cullRect = stageRect(g);
+  const cullR = Math.hypot(_cullRect.x1 - _cullRect.x0, _cullRect.z1 - _cullRect.z0) + 2;
   for (let b = 0; b < mmRuntime.NB; b++) {
     const ddx = mmRuntime.bayX(b) - mmRuntime.cam.p[0], ddz = mmRuntime.bayZ(b) - mmRuntime.cam.p[2];
     if (ddx * ddx + ddz * ddz > cullR * cullR && g.hold !== b) continue;
     tfOn(mmRuntime.bayX(b), 0.55, mmRuntime.bayA(b), 0, mmRuntime.bayZ(b) - 0.55); drawBay(b); tfOff();
+  }
+  // رفوف/تلاجات واصلة مستنية في منطقة الاستلام بره (وشها للشارع)، لحد ما تتشال وتدخل
+  for (const b of (g.unplaced || [])) {
+    if (g.hold === b) continue;
+    const q = recvShelfP(g, b);
+    tfOn(q[0], 0.55, Math.PI, 0, q[1] - 0.55); drawBay(b, q[0]); tfOff();
   }
 
   // لوحات معلقة فوق الممر (لافتات اقسام)
@@ -339,21 +348,41 @@ function drawEnvironment(g, carrying) {
     label3([ix, 1.92, iz + 0.04], 'عروض اليوم', 0.22, '#fff', { plane:true, yaw:0, w:1.72, h:0.29 }); label3([ix, 1.92, iz - 0.04], 'عروض اليوم', 0.22, '#fff', { plane:true, yaw:Math.PI, w:1.72, h:0.29 });
     shadowEllipse(ix, iz, 1.2, 0.55, 0.16);
   }
-  // منصة استلام غرب المحل جوه البداية، جنب باب المخزن
-  mmRuntime.boxShape(mmRuntime.DOCK.x, 0.06, mmRuntime.DOCK.z, mmRuntime.DOCK.hw * 2, 0.12, mmRuntime.DOCK.hd * 2, 0, '#8b6b43', { grad: true });
+  // ===== منطقة الاستلام بره المحل: ساحة مرسومة على الرصيف غرب البوابة =====
+  {
+    const RV = mmRuntime.RECV, x0 = RV.x - RV.hw, x1 = RV.x + RV.hw, z0 = RV.z - RV.hd, z1 = RV.z + RV.hd;
+    // أرضية الساحة وحدودها الصفرا وخطوط مائلة عند المدخل الشرقي
+    mmRuntime.boxShape(RV.x, 0.02, RV.z, RV.hw * 2, 0.04, RV.hd * 2, 0, '#b9b3a4', { grad: true, noedge: true });
+    for (const [bx, bz, bw, bd] of [[RV.x, z0 + 0.06, RV.hw * 2, 0.12], [RV.x, z1 - 0.06, RV.hw * 2, 0.12], [x0 + 0.06, RV.z, 0.12, RV.hd * 2], [x1 - 0.06, RV.z, 0.12, RV.hd * 2]])
+      mmRuntime.boxShape(bx, 0.045, bz, bw, 0.03, bd, 0, '#f4c430', { noedge: true });
+    for (let k = 0; k < 5; k++) mmRuntime.boxShape(x1 - 0.35 - k * 0.42, 0.045, z0 + 0.32, 0.55, 0.03, 0.13, 0.7, '#f4c430', { noedge: true });
+    // فاصل بين ركن الرفوف (غرب) وركن الكراتين (شرق) + باليتات خشب تحت الكراتين
+    mmRuntime.boxShape(-8.45, 0.045, RV.z, 0.09, 0.03, RV.hd * 2 - 0.2, 0, '#ffffff', { noedge: true });
+    for (let r2 = 0; r2 < 3; r2++) mmRuntime.boxShape(-5.92, 0.055, -15.8 - r2 * 0.6, 4.5, 0.05, 0.40, 0, '#a97c50', { grad: true });
+    // مخاريط على أركان الساحة
+    for (const [cx2, cz2] of [[x0 + 0.25, z0 + 0.25], [x1 - 0.25, z0 + 0.25], [x0 + 0.25, z1 - 0.25], [x1 - 0.25, z1 - 0.25]]) {
+      mmRuntime.boxShape(cx2, 0.16, cz2, 0.20, 0.32, 0.20, 0, '#e86a17', { grad: true });
+      mmRuntime.boxShape(cx2, 0.20, cz2, 0.215, 0.07, 0.215, 0, '#ffffff', { noedge: true });
+    }
+    // يافطة على حيطة المحل فوق الساحة + لافتات الركنين (وشها للشارع)
+    mmRuntime.boxShape(RV.x, 2.86, mmRuntime.Z0 - 0.14, 4.6, 0.62, 0.10, 0, '#173d35', { grad: true });
+    label3([RV.x, 2.86, mmRuntime.Z0 - 0.21], '🚚 منطقة الاستلام', 0.34, '#ffffff', { plane:true, yaw:Math.PI, w:4.3, h:0.5 });
+    mmRuntime.boxShape(-10.75, 2.32, mmRuntime.Z0 - 0.13, 2.5, 0.36, 0.08, 0, '#6b4423', { grad: true });
+    label3([-10.75, 2.32, mmRuntime.Z0 - 0.19], 'رفوف وتلاجات', 0.19, '#ffffff', { plane:true, yaw:Math.PI, w:2.3, h:0.3 });
+    mmRuntime.boxShape(-5.92, 2.32, mmRuntime.Z0 - 0.13, 1.7, 0.36, 0.08, 0, '#6b4423', { grad: true });
+    label3([-5.92, 2.32, mmRuntime.Z0 - 0.19], 'بضاعة', 0.19, '#ffffff', { plane:true, yaw:Math.PI, w:1.5, h:0.3 });
+  }
   for (const it of mmRuntime.ITEMS) {
     if (!(g.door[it.id] > 0)) continue;
-    // خانة رف استلام مميزة لكل صنف واصل، معروض أو لسه مالوش قسم
+    // خانة كرتونة مميزة لكل صنف واصل في ركن البضاعة بره، معروض أو لسه مالوش قسم
     const dp = doorP(g, it.id), x = dp[0], PZ = dp[1], Y = dp[2], cn = Math.ceil((g.door[it.id] || 0) / mmRuntime.E.cartonSize);
-    mmRuntime.boxShape(x, Y - 0.22, PZ, 0.5, 0.04, 0.48, 0, '#8d99a6', { grad: true });
-    for (const dz2 of [-0.22, 0.22]) mmRuntime.boxShape(x - 0.24, Y, PZ + dz2, 0.04, 0.56, 0.04, 0, '#6b7683', {});
-    mmRuntime.boxShape(x, Y, PZ, 0.36, 0.36, 0.40, 0, '#c8955a', { grad: true });
-    mmRuntime.boxShape(x + 0.19, Y, PZ, 0.012, 0.20, 0.26, 0, it.color, { noedge: true });
-    label3([x + 0.205, Y + 0.04, PZ], it.id, 0.13, '#fff', { kind:'icon', plane:true, yaw:Math.PI/2, w:0.20, h:0.17 });
-    label3([x + 0.205, Y - 0.13, PZ], '‪×' + cn + '‬', 0.10, '#fff', { plane:true, yaw:Math.PI/2, w:0.20, h:0.12 });
+    mmRuntime.boxShape(x, Y, PZ, 0.40, 0.38, 0.42, 0, '#c8955a', { grad: true });
+    mmRuntime.boxShape(x, Y + 0.20, PZ, 0.42, 0.04, 0.44, 0, '#a9743d', {});
+    mmRuntime.boxShape(x, Y, PZ - 0.215, 0.24, 0.22, 0.012, 0, it.color, { noedge: true });
+    label3([x, Y + 0.04, PZ - 0.225], it.id, 0.13, '#fff', { kind:'icon', plane:true, yaw:Math.PI, w:0.20, h:0.17 });
+    label3([x, Y - 0.13, PZ - 0.225], '‪×' + cn + '‬', 0.10, '#fff', { plane:true, yaw:Math.PI, w:0.20, h:0.12 });
+    if (Y < 0.5) shadowEllipse(x, PZ, 0.26, 0.26, 0.14);
   }
-  mmRuntime.boxShape(mmRuntime.LX0 + 0.06, 2.72, mmRuntime.DOCK.z, 0.07, 0.38, 1.7, 0, '#6b4423', { grad: true });
-  label3([mmRuntime.LX0 + 0.11, 2.72, mmRuntime.DOCK.z], 'استلام الطلبيات', 0.20, '#ffffff', { plane:true, yaw:Math.PI/2, w:1.55, h:0.30 });
   if (mmRuntime.ENV.ov) drawOutsideDyn(g, 0, true);
 }
 

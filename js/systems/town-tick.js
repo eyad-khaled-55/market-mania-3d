@@ -14,7 +14,11 @@ function v2Tick(dt) {
       mmRuntime.v2Walkers = [0, 1, 2, 3, 4, 5].map((i) => ({ x: [-11,-5.5,3.8,9.5,-2,14][i], z: i % 3 === 2 ? mmRuntime.Z0 - 9.35 : mmRuntime.Z0 - 1.65 - (i % 2) * 0.55, dir: i % 2 ? -1 : 1, sp: 1.05 + (i % 3) * 0.18, ph: i * 1.7, seed: 20 + i }));
     }
     mmRuntime.v2Cars.forEach((c) => { c.x += c.dir * c.sp * dt * (v.weather === 'rain' ? 0.72 : 1); if (c.x > 30) c.x = -30; if (c.x < -30) c.x = 30; });
-    mmRuntime.v2Walkers.forEach((p) => { p.x += p.dir * p.sp * dt; p.ph += dt * 6; if (p.x > 19) p.dir = -1; if (p.x < -19) p.dir = 1; });
+    mmRuntime.v2Walkers.forEach((p) => { p.x += p.dir * p.sp * dt; p.ph += dt * 6; if (p.x > 19) p.dir = -1; if (p.x < -19) p.dir = 1;
+      // المشاة يعدّوا جنوب منطقة الاستلام على شريط الرصيف الفاضي، مش من خلال الرفوف والكراتين
+      if (p.hz == null) p.hz = p.z;
+      const tz = (p.hz > mmRuntime.Z0 - 3 && p.x > mmRuntime.RECV.x - mmRuntime.RECV.hw - 0.7 && p.x < mmRuntime.RECV.x + mmRuntime.RECV.hw + 0.7) ? mmRuntime.RECV.laneZ - 0.08 : p.hz;
+      p.z += (tz - p.z) * Math.min(1, dt * 2.2); });
     if (mmRuntime.g.phase !== 'playing' || mmRuntime.g.tut) return;
     // الصلاحية بتتحدث وقت الرص نفسه (addSection) لكل قسم، فمفيش تتبّع عام هنا
     if (!mmRuntime.g.closing) {

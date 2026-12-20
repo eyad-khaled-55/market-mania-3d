@@ -30,7 +30,7 @@ function rectHit(A, B) {   // SAT لمستطيلين بأي اتجاه [x,z,hw,h
   }
 
 function fixedRects() {
-    const r = [[mmRuntime.TILL_X, mmRuntime.TILL_Z, mmRuntime.TILL_W / 2 + 0.08, mmRuntime.TILL_D / 2 + 0.08, 0, 'الكاشير'], [mmRuntime.MGMT_X, mmRuntime.MGMT_Z, mmRuntime.MGMT_W / 2 + 0.08, mmRuntime.MGMT_D / 2 + 0.08, 0, 'كمبيوتر الإدارة'], [mmRuntime.FRIDGE.x, mmRuntime.FRIDGE.z, 0.4, 0.5, 0, 'التلاجة'], [mmRuntime.DOCK.x, mmRuntime.DOCK.z, mmRuntime.DOCK.hw, mmRuntime.DOCK.hd, 0, 'منصة الاستلام']];
+    const r = [[mmRuntime.TILL_X, mmRuntime.TILL_Z, mmRuntime.TILL_W / 2 + 0.08, mmRuntime.TILL_D / 2 + 0.08, 0, 'الكاشير'], [mmRuntime.MGMT_X, mmRuntime.MGMT_Z, mmRuntime.MGMT_W / 2 + 0.08, mmRuntime.MGMT_D / 2 + 0.08, 0, 'كمبيوتر الإدارة'], [mmRuntime.FRIDGE.x, mmRuntime.FRIDGE.z, 0.4, 0.5, 0, 'التلاجة']];
     if (mmRuntime.lvl(mmRuntime.g, 'till2')) r.push([mmRuntime.TILL2_X, mmRuntime.TILL2_Z, mmRuntime.TILL_W / 2 + 0.08, mmRuntime.TILL_D / 2 + 0.08, 0, 'الكاشير التاني']);
     if (mmRuntime.lvl(mmRuntime.g, 'island')) r.push([mmRuntime.ISLAND.x, mmRuntime.ISLAND.z, mmRuntime.ISLAND.hw + 0.08, mmRuntime.ISLAND.hd + 0.08, 0, 'قسم العروض']);
     if (mmRuntime.lvl(mmRuntime.g, 'carts')) r.push([mmRuntime.CARTS_SPOT[0], mmRuntime.CARTS_SPOT[1], 0.42, 1.45, 0, 'عربات التسوق']);
@@ -62,7 +62,14 @@ function walkable(x, z) {
     const _SR = storRect(mmRuntime.g), _R = stageRect(mmRuntime.g);
     if (x <= _SR.x0 - 0.55 && x >= _SR.x0 - 2.9 && z >= mmRuntime.Z0 - 8.25 && z <= mmRuntime.Z1) return true;
     if (z < mmRuntime.Z0 + 0.6) {
-      if (z <= mmRuntime.Z0 - 0.45) return x >= _SR.x0 - 2.9 && x <= mmRuntime.X1 - 0.45 && z >= mmRuntime.Z0 - 8.25;
+      if (z <= mmRuntime.Z0 - 0.45) {
+        if (!(x >= _SR.x0 - 2.9 && x <= mmRuntime.X1 - 0.45 && z >= mmRuntime.Z0 - 8.25)) return false;
+        // منطقة الاستلام بره: الرفوف الواصلة وكراتينها أجسام حقيقية ما تعديش من خلالها
+        const { doorP, recvShelfP } = mmRuntime;
+        for (const b of (mmRuntime.g.unplaced || [])) { if (mmRuntime.g.hold === b) continue; const q = recvShelfP(mmRuntime.g, b); if (Math.abs(x - q[0]) < mmRuntime.BAY_HW + mmRuntime.PR && Math.abs(z - q[1]) < mmRuntime.BAY_HD + mmRuntime.PR) return false; }
+        for (const it of mmRuntime.ITEMS) if ((mmRuntime.g.door[it.id] || 0) > 0) { const q = doorP(mmRuntime.g, it.id); if (Math.abs(x - q[0]) < 0.24 + mmRuntime.PR && Math.abs(z - q[1]) < 0.24 + mmRuntime.PR) return false; }
+        return true;
+      }
       return Math.abs(x - mmRuntime.GATE.x) < 1.12;
     }
     if (x < mmRuntime.LX0 + 0.55) return outWalk(x, z);
@@ -75,7 +82,6 @@ function walkable(x, z) {
     if (mmRuntime.g.staff.door && Math.hypot(x - mmRuntime.GUARD_SPOT[0], z - mmRuntime.GUARD_SPOT[1]) < 0.55) return false;
     if (mmRuntime.lvl(mmRuntime.g, 'island') && Math.abs(x - mmRuntime.ISLAND.x) < mmRuntime.ISLAND.hw + 0.05 + mmRuntime.PR && Math.abs(z - mmRuntime.ISLAND.z) < mmRuntime.ISLAND.hd + 0.05 + mmRuntime.PR) return false;
     if (mmRuntime.lvl(mmRuntime.g, 'carts') && Math.abs(x - mmRuntime.CARTS_SPOT[0]) < 0.42 + mmRuntime.PR && Math.abs(z - mmRuntime.CARTS_SPOT[1]) < 1.45 + mmRuntime.PR) return false;
-    if (Math.abs(x - mmRuntime.DOCK.x) < mmRuntime.DOCK.hw + mmRuntime.PR && Math.abs(z - mmRuntime.DOCK.z) < mmRuntime.DOCK.hd + mmRuntime.PR) return false;
     for (let i = 0; i < mmRuntime.RECTS.length; i++) { const r = mmRuntime.RECTS[i]; if (Math.abs(x - r[0]) < r[2] + mmRuntime.PR && Math.abs(z - r[1]) < r[3] + mmRuntime.PR) return false; }
     return true;
   }
@@ -105,7 +111,7 @@ function navBuild() {
     }
     { const R = stageRect(mmRuntime.g); for (let j = 0; j < mmRuntime.NAV.nz; j++) for (let i = 0; i < mmRuntime.NAV.nx; i++) if (mmRuntime.NAV.x0 + i * c > R.x1 - 0.35 || mmRuntime.NAV.z0 + j * c > R.z1 - 0.35) blk[j * mmRuntime.NAV.nx + i] = 1; }
     mark(mmRuntime.TILL_X, mmRuntime.TILL_Z, mmRuntime.TILL_W / 2, mmRuntime.TILL_D / 2); mark(mmRuntime.MGMT_X, mmRuntime.MGMT_Z, mmRuntime.MGMT_W / 2, mmRuntime.MGMT_D / 2);
-    mark(mmRuntime.DOCK.x, mmRuntime.DOCK.z, mmRuntime.DOCK.hw, mmRuntime.DOCK.hd); if (mmRuntime.lvl(mmRuntime.g, 'till2')) mark(mmRuntime.TILL2_X, mmRuntime.TILL2_Z, mmRuntime.TILL_W / 2, mmRuntime.TILL_D / 2); if (mmRuntime.lvl(mmRuntime.g, 'carts')) mark(mmRuntime.CARTS_SPOT[0], mmRuntime.CARTS_SPOT[1], 0.42, 1.45);
+    if (mmRuntime.lvl(mmRuntime.g, 'till2')) mark(mmRuntime.TILL2_X, mmRuntime.TILL2_Z, mmRuntime.TILL_W / 2, mmRuntime.TILL_D / 2); if (mmRuntime.lvl(mmRuntime.g, 'carts')) mark(mmRuntime.CARTS_SPOT[0], mmRuntime.CARTS_SPOT[1], 0.42, 1.45);
     mark(mmRuntime.FRIDGE.fix[0], mmRuntime.FRIDGE.fix[1], 0.9, 0.55);
     if (mmRuntime.lvl(mmRuntime.g, 'island')) mark(mmRuntime.ISLAND.x, mmRuntime.ISLAND.z, mmRuntime.ISLAND.hw, mmRuntime.ISLAND.hd);
     mmRuntime.NAV.blk = blk; mmRuntime.NAV.ready = true;

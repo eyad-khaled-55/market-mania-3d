@@ -245,12 +245,15 @@ function drawNorthStreet(g) {
     mmRuntime.boxShape(x,1.05,mmRuntime.Z0-10.92,4.4,2.1,0.08,0,i%2?'#31556e':'#6e3d31',{});
     for(let yy=2.8;yy<h-0.5;yy+=1.25) for(let xx=-1.7;xx<=1.7;xx+=1.7) mmRuntime.boxShape(x+xx,yy,mmRuntime.Z0-10.95,0.82,0.82,0.06,0,'#bfe0ea',{noedge:true});
   }
-  for(const x of [-14,-8,8,14]){
+  // الشجر والكشافات بره منطقة الاستلام (x -13..-3.4) عشان الساحة تفضل فاضية للتسليم
+  for(const x of [-14.8,8,14]){
     mmRuntime.boxShape(x,0.75,mmRuntime.Z0-2.25,0.16,1.5,0.16,0,'#6b4a2a',{});
     ball(x,1.95,mmRuntime.Z0-2.25,0.72,0.82,0.72,'#2f7d4f',{seg:8,rings:4});
-    mmRuntime.boxShape(x+2.6,1.65,mmRuntime.Z0-2.45,0.07,3.3,0.07,0,'#39424c',{});
-    mmRuntime.boxShape(x+2.6,3.38,mmRuntime.Z0-2.75,0.12,0.10,0.72,0,'#39424c',{});
-    ball(x+2.6,3.30,mmRuntime.Z0-3.05,0.17,0.10,0.24,'#fff3c4',{seg:7,rings:3,emis:0.45});
+  }
+  for(const x of [-2.8,10.6,16.6]){
+    mmRuntime.boxShape(x,1.65,mmRuntime.Z0-2.45,0.07,3.3,0.07,0,'#39424c',{});
+    mmRuntime.boxShape(x,3.38,mmRuntime.Z0-2.75,0.12,0.10,0.72,0,'#39424c',{});
+    ball(x,3.30,mmRuntime.Z0-3.05,0.17,0.10,0.24,'#fff3c4',{seg:7,rings:3,emis:0.45});
   }
 }
 

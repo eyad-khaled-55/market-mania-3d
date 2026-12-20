@@ -30,7 +30,7 @@ function doAction() {
     if (!mmRuntime.aim) return;
     if (mmRuntime.aim.kind === 'sign') { toggleSign(); return; }
     if (mmRuntime.aim.kind === 'door') { toggleDoor(mmRuntime.aim.door); return; }
-    if (mmRuntime.aim.kind === 'grab') { grabShelf(mmRuntime.aim.bay); return; }
+    if (mmRuntime.aim.kind === 'grab') { grabShelf(mmRuntime.aim.bay, !!mmRuntime.aim.isNew); return; }
     if (mmRuntime.aim.kind === 'broom') { mmRuntime.g.broomHeld = !mmRuntime.g.broomHeld; snd('pick', 0.6); toast(mmRuntime.g.broomHeld ? '🧹 خدت المقشة · روح للبقعة ودوس E وسيبها تكنس' : '🧹 رجّعت المقشة مكانها', 2400); return; }
     if (mmRuntime.aim.kind === 'maint') { repairMaint(mmRuntime.aim.what); return; }
     if (mmRuntime.aim.kind === 'v2clean') {
@@ -111,6 +111,7 @@ function endDay(restored) {
 mmRuntime.pbtn.addEventListener('click', () => { if (mmRuntime.g.phase === 'playing' && !mmRuntime.ui.open && !mmRuntime.paused && (mmRuntime.nearPOS || mmRuntime.nearMgmt)) openShop('day', mmRuntime.nearPOS ? 'pos' : 'home', mmRuntime.nearPOS ? 'pos' : 'mgmt'); });
 mmRuntime.abtn.addEventListener('click', doAction);
 mmRuntime.$('mm-rotb').addEventListener('click', () => rotateShelf(1));
+mmRuntime.$('mm-rotlb').addEventListener('click', () => rotateShelf(-1));
 mmRuntime.$('mm-canb').addEventListener('click', () => cancelShelf());
     },
   };

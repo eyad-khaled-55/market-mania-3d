@@ -58,29 +58,70 @@ function updateRestocker(dt0, w, idx) {
     const { smoothTo, slotItem, pileP, doorP, snd, waitPt, addFloat } = mmRuntime;
     const dt = dt0 * mmRuntime.workerCand(w).sk, r = workerAgent(w, idx);
     smoothTo(r.w, 'mv', r.moving ? 1 : 0, dt, 9); smoothTo(r.w, 'car', r.qty > 0 ? 1 : 0, dt, 6);
+    // أولوية الرص: الفاضي أولًا ثم الأقل نسبة امتلاء (مخزون/سعة)، وكسر التعادل
+    // بالمخزون الأقل ثم رقم القسم الأصغر — أي قسم غير مليان يدخل في دوره بعد
+    // الأفرغ منه، فلا قسم فاضي يتساب لصالح شبه مليان ولا شبه المليان يتنسى.
+    // التوفر الفعلي يخصم كرتونة محجوزة لكل عامل رص آخر في طريقه لنفس المصدر
+    // والصنف (وللمنظّم المتجه لكرتونة الاستلام)، فمحدش يمشي لكرتونة متاخدة.
+    const avail = (id, src) => {
+      let n = (src === 'store' ? mmRuntime.g.store : mmRuntime.g.door)[id] || 0;
+      for (const a of Object.values(mmRuntime.g.agents || {})) {
+        if (a.uid === w.uid || (a.st !== 'toSrc' && a.st !== 'pick') || a.id !== id) continue;
+        if (a.role === 'restock' && a.src === src) n -= mmRuntime.carton;
+        else if (a.role === 'organizer' && src === 'door') n -= mmRuntime.carton;
+      }
+      return n;
+    };
+    const pickSection = () => {
+      // حجز لكل قسم لوحده: مرصّفين يعبّوا قسمين لنفس الصنف مع بعض، ومحدش
+      // يعبّي نفس القسم مرتين. الفاضي من غير صنف ما بيتعيّنش تلقائيًا أبدًا.
+      const claimed = mmRuntime.claimedSections(w.uid), cap = mmRuntime.capOf(mmRuntime.g);
+      let bi = -1, br = 1e9, bs = 1e9;
+      for (let i = 0; i < mmRuntime.NS; i++) {
+        const sit = slotItem(mmRuntime.g, i); if (!sit || claimed.has(i)) continue;
+        const st = mmRuntime.secOf(mmRuntime.g, i).stock; if (st >= cap) continue;
+        if (avail(sit.id, 'store') <= 0 && avail(sit.id, 'door') <= 0) continue;
+        const ratio = st / cap;
+        if (ratio < br || (ratio === br && st < bs)) { br = ratio; bs = st; bi = i; }
+      }
+      return bi;
+    };
+    const assign = (bi) => {
+      const id = slotItem(mmRuntime.g, bi).id, src = avail(id, 'store') > 0 ? 'store' : 'door';
+      r.id = id; r.si = bi; r.src = src; r.path = [];
+      if (src === 'store') {
+        const q = pileP(mmRuntime.g, id), pt = [q[0], q[1] + (q[1] > mmRuntime.ENTRY_Z ? -0.85 : 0.85)];
+        r.path = r.z < mmRuntime.Z0 ? mmRuntime.routeFromRecv(r, mmRuntime.ROUTE_OUT().concat([pt]))
+          : (r.x >= mmRuntime.LX0 ? mmRuntime.ROUTE_OUT() : []).concat([pt]);
+      } else r.path = mmRuntime.routeToRecv(r, doorP(mmRuntime.g, id)[0]);
+      r.st = 'toSrc';
+    };
     if (r.st === 'idle') {
       r.id = null; r.t -= dt;
       if (r.t > 0) {
-        if (!r.path.length && Math.hypot(r.x-r.home[0], r.z-r.home[1]) > 0.2) r.path = (r.x < mmRuntime.LX0 ? mmRuntime.ROUTE_IN() : []).concat([r.home.slice()]);
+        if (!r.path.length && Math.hypot(r.x-r.home[0], r.z-r.home[1]) > 0.2) r.path = r.z < mmRuntime.Z0 ? mmRuntime.routeFromRecv(r, [r.home.slice()]) : (r.x < mmRuntime.LX0 ? mmRuntime.ROUTE_IN() : []).concat([r.home.slice()]);
         walkPath(r, dt, 2.6); if (!r.path.length) r.yaw += mmRuntime.angd(Math.PI, r.yaw) * Math.min(1, dt*6); return;
       }
-      // حجز لكل قسم لوحده: مرصّفين يعبّوا قسمين لنفس الصنف مع بعض، ومحدش
-      // يعبّي نفس القسم مرتين. الفاضي من غير صنف ما بيتعيّنش تلقائيًا أبدًا.
-      const claimed = mmRuntime.claimedSections(w.uid); let bi = -1, bs = 1e9;
-      for (let i=0;i<mmRuntime.NS;i++) { const sit=slotItem(mmRuntime.g,i); if(!sit||claimed.has(i)) continue; const id=sit.id, st=mmRuntime.secOf(mmRuntime.g,i).stock;
-        if (st < mmRuntime.capOf(mmRuntime.g)*0.6 && st < bs && (mmRuntime.g.store[id]>0||mmRuntime.g.door[id]>0)) { bs=st; bi=i; } }
-      if (bi<0) { r.t=1.2; return; }
-      const id=slotItem(mmRuntime.g,bi).id, src=mmRuntime.g.store[id]>0?'store':'door'; r.id=id; r.si=bi; r.src=src; r.path=[];
-      if (src==='store') { const q=pileP(mmRuntime.g,id); r.path=(r.x>=mmRuntime.LX0?mmRuntime.ROUTE_OUT():[]).concat([[q[0],q[1]+(q[1]>mmRuntime.ENTRY_Z?-0.85:0.85)]]); }
-      else r.path=(r.x<mmRuntime.LX0?mmRuntime.ROUTE_IN():[]).concat([[doorP(mmRuntime.g,id)[0]+1.15,doorP(mmRuntime.g,id)[1]]]);
-      r.st='toSrc'; return;
+      const bi = pickSection();
+      if (bi < 0) { r.t = 1.2; return; }
+      assign(bi); return;
     }
-    if (r.st==='toSrc') { if(walkPath(r,dt,3.8)){r.st='pick';r.t=.3;r.yaw=r.src==='store'?Math.PI:0;} return; }
+    if (r.st === 'toSrc') {
+      // قبل الالتقاط بس: لو الهدف اتغيّر/اتملا، أو ظهر قسم أفرغ نسبةً ومتاح
+      // وغير محجوز (قسم فضي أثناء المشي)، بدّل له بدل ما تكمل لشبه مليان.
+      // بعد الالتقاط الكرتونة في إيدك فتكمل لهدفك. التبديل لأفرغ بفرق مخزون
+      // حقيقي على الأقل، فلا تذبذب بين قسمين متساويين.
+      const cap = mmRuntime.capOf(mmRuntime.g), cur = slotItem(mmRuntime.g, r.si);
+      if (!cur || cur.id !== r.id || mmRuntime.secOf(mmRuntime.g, r.si).stock >= cap) { r.st = 'idle'; r.t = 0.1; r.id = null; r.path = []; return; }
+      const bi = pickSection();
+      if (bi >= 0 && bi !== r.si && mmRuntime.secOf(mmRuntime.g, bi).stock / cap < mmRuntime.secOf(mmRuntime.g, r.si).stock / cap) assign(bi);
+      if (walkPath(r, dt, 3.8)) { r.st = 'pick'; r.t = .3; r.yaw = r.src === 'store' ? Math.PI : 0; } return;
+    }   // عند الاستلام الكرتونة شماله (وشه للمحل)
     if (r.st==='pick') {
       r.t-=dt; if(r.t>0)return;
       const src=r.src==='store'?mmRuntime.g.store:mmRuntime.g.door, q=Math.min(mmRuntime.carton,src[r.id]||0);
       if(q<=0){r.st='idle';r.t=1;r.id=null;return;}
-      src[r.id]-=q; r.qty=q; snd('pick',.4); r.path=(r.x<mmRuntime.LX0?mmRuntime.ROUTE_IN():[]).concat([waitPt(r.si,0,-0.4)]); r.st='toShelf'; return;
+      src[r.id]-=q; r.qty=q; snd('pick',.4); r.path=r.src==='door' ? mmRuntime.routeFromRecv(r,[waitPt(r.si,0,-0.4)]) : (r.x<mmRuntime.LX0?mmRuntime.ROUTE_IN():[]).concat([waitPt(r.si,0,-0.4)]); r.st='toShelf'; return;
     }
     if (r.st==='toShelf') { if(walkPath(r,dt,3.8)){r.st='place';r.t=.9;r.yaw=Math.PI;} return; }
     if (r.st==='place') {
@@ -100,17 +141,17 @@ function updateOrganizer(dt0, w, idx) {
     if(o.st==='idle'){
       o.id=null;o.t-=dt;
       if(o.t>0){walkPath(o,dt,2.6);if(!o.path.length)o.yaw+=mmRuntime.angd(Math.PI,o.yaw)*Math.min(1,dt*6);return;}
-      // أي صنف واصل عند الباب، معروض أو لسه مالوش قسم؛ الحجز بالصنف بين المنظمين بس
+      // أي صنف واصل في منطقة الاستلام بره، معروض أو لسه مالوش قسم؛ الحجز بالصنف بين المنظمين بس
       const claimed=mmRuntime.claimedStock(w.uid); let bid=null,bn=0;
       for(const sit of mmRuntime.ITEMS){if(claimed.has(sit.id))continue;if((mmRuntime.g.door[sit.id]||0)>bn){bn=mmRuntime.g.door[sit.id];bid=sit.id;}}
       if(!bid){o.t=1.4;return;}
-      o.id=bid;o.path=(o.x<mmRuntime.LX0?mmRuntime.ROUTE_IN():[]).concat([[doorP(mmRuntime.g,bid)[0]+1.15,doorP(mmRuntime.g,bid)[1]]]);o.st='toSrc';return;
+      o.id=bid;o.path=mmRuntime.routeToRecv(o, doorP(mmRuntime.g,bid)[0]);o.st='toSrc';return;
     }
     if(o.st==='toSrc'){if(walkPath(o,dt,3.6)){o.st='pick';o.t=.35;o.yaw=0;}return;}
     if(o.st==='pick'){
       o.t-=dt;if(o.t>0)return; const q=Math.min(mmRuntime.carton,mmRuntime.g.door[o.id]||0);
       if(q<=0){o.st='idle';o.t=1;o.id=null;return;}
-      mmRuntime.g.door[o.id]-=q;o.qty=q;snd('pick',.4);o.path=(o.x>=mmRuntime.LX0?mmRuntime.ROUTE_OUT():[]).concat([mmRuntime.OPUT()]);o.st='toStore';return;
+      mmRuntime.g.door[o.id]-=q;o.qty=q;snd('pick',.4);o.path=mmRuntime.routeFromRecv(o, mmRuntime.ROUTE_OUT().concat([mmRuntime.OPUT()]));o.st='toStore';return;
     }
     if(o.st==='toStore'){if(walkPath(o,dt,3.6)){o.st='put';o.t=.6;o.yaw=Math.PI;}return;}
     if(o.st==='put'){
@@ -158,6 +199,14 @@ function updateWorkers(dt) {
 mmRuntime.ROUTE_OUT = () => [[mmRuntime.LX0 + 0.9, mmRuntime.ENTRY_Z], [mmRuntime.LX0 - 0.9, mmRuntime.ENTRY_Z], [mmRuntime.LX0 - 2.2, mmRuntime.ENTRY_Z]];
 mmRuntime.ROUTE_IN = () => [[mmRuntime.LX0 - 2.2, mmRuntime.ENTRY_Z], [mmRuntime.LX0 - 0.9, mmRuntime.ENTRY_Z], [mmRuntime.LX0 + 0.9, mmRuntime.ENTRY_Z]];
 mmRuntime.OPUT = () => [mmRuntime.LX0 - 3.3, mmRuntime.ENTRY_Z];
+// مسارات منطقة الاستلام بره: العامل يطلع من بوابة المحل لممر الرصيف جنوب الساحة
+// ويمشي فيه لحد الكرتونة، ويرجع بنفس الطريق — ما يعديش من حيطة ولا يسد البوابة.
+mmRuntime.routeToRecv = (o, tx) => {
+  const lane = mmRuntime.RECV.laneZ;
+  if (o.z < mmRuntime.Z0) return [[o.x, lane], [tx, lane]];
+  return (o.x < mmRuntime.LX0 ? mmRuntime.ROUTE_IN() : []).concat([mmRuntime.ENTRY_IN.slice(), [0, lane], [tx, lane]]);
+};
+mmRuntime.routeFromRecv = (o, inside) => [[o.x, mmRuntime.RECV.laneZ], [0, mmRuntime.RECV.laneZ], mmRuntime.ENTRY_IN.slice()].concat(inside);
 mmRuntime.claimedStock = (uid) => new Set(Object.values(mmRuntime.g.agents || {}).filter((a) => a.uid !== uid && a.role === 'organizer' && a.id && a.st !== 'idle').map((a) => a.id));
 mmRuntime.claimedSections = (uid) => new Set(Object.values(mmRuntime.g.agents || {}).filter((a) => a.uid !== uid && a.role === 'restock' && a.id && a.st !== 'idle' && Number.isInteger(a.si)).map((a) => a.si));
     },

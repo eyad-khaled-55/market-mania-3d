@@ -10,6 +10,7 @@ export function install_catalog(mmRuntime) {
   mmRuntime.tfp = tfp;
   mmRuntime.tfa = tfa;
   mmRuntime.doorP = doorP;
+  mmRuntime.recvShelfP = recvShelfP;
   mmRuntime.pileP = pileP;
   mmRuntime.slotItem = slotItem;
   mmRuntime.waitPt = waitPt;
@@ -173,15 +174,26 @@ function pickSection(g, id, o) {
 
 function itemKey(k) { return typeof k === 'number' ? (mmRuntime.ITEMS[k] || {}).id : k; }   // رقم = ترتيب الكتالوج
 
-// كراتين الاستلام: رفوف استلام حقيقية على المنصة نفسها، خانة مميزة لكل صنف
-// واصل (معروض أو لأ): ٨ خانات على الطول × ٤ صفوف عمق × ٤ مستويات = ١٢٨،
-// تكفي الكتالوج كله واصل مع بعض. الأقرب للاعب (الصف الشرقي) بيتملي الأول،
-// و[2] ارتفاع الخانة عشان التصويب يميّز المستويات.
+// كراتين الاستلام: في النص الشرقي من منطقة الاستلام بره المحل (RECV)، خانة
+// مميزة لكل صنف واصل (معروض أو لأ): ٨ خانات × ٣ صفوف × ٥ مستويات فوق بعض
+// (٢٤×٥=١٢٠ خانة، تكفي الكتالوج كله ١٠٠ صنف من غير تصادم)،
+// و[2] ارتفاع الخانة عشان التصويب يميّز المستويات. الحفظ نفسه (g.door) ما اتغيرش؛
+// اللي اتغير مكانها الفيزيائي بس: بره بدل المنصة اللي كانت جوه.
 function doorP(gg, k) {
   const id = itemKey(k), list = gg ? mmRuntime.ITEMS.filter((it) => (gg.door[it.id] || 0) > 0) : [];
   let i = list.findIndex((it) => it.id === id); if (i < 0) i = list.length;
-  const per = 32, level = Math.min(3, Math.floor(i / per)), j = i % per;
-  return [-17.85 - Math.floor(j / 8) * 0.55, -4.2 + (j % 8) * 0.5, 0.38 + level * 0.6];
+  const per = 24, level = Math.min(4, Math.floor(i / per)), j = i % per;
+  return [-7.95 + (j % 8) * 0.58, -15.8 - Math.floor(j / 8) * 0.6, 0.38 + level * 0.6];
+}
+
+// رفوف/تلاجات مشتراة لسه ما اتحطتش: وحدات فيزيائية في النص الغربي من منطقة
+// الاستلام بره، ٣×٢ في الصف، والزيادة فوقها بإزاحة صغيرة (شراء بالجملة).
+// وشها للجنوب (للشارع) عشان اللاعب يشيلها من ممر الرصيف ويدخل بيها البوابة.
+function recvShelfP(gg, b) {
+  const list = (gg && gg.unplaced) || [];
+  let i = list.indexOf(b); if (i < 0) i = list.length;
+  const stack = Math.floor(i / 6), j = i % 6;
+  return [-12.2 + (j % 3) * 1.45 + stack * 0.16, -15.75 - Math.floor(j / 3) * 1.05 - stack * 0.08];
 }
 
 // خانات رفوف المخزن: خانة مميزة لكل صنف في الكتالوج (معروض أو لأ)، صفوف رفوف

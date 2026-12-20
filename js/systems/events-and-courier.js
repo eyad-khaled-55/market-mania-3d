@@ -81,18 +81,18 @@ function demandMul() {
     const { customerRate } = mmRuntime; return 1 / customerRate().fP; }
 
 function updateCourier(dt) {
-    const { deliverSupplyOrder, toast, addFloat, snd, navPath } = mmRuntime;
+    const { deliverSupplyOrder, toast, addFloat, snd } = mmRuntime;
     const c = mmRuntime.g.courier;
     if (c.st === 'drop') {
       c.t += dt; c.moving = false;
       if (c.t > 0.9) {
         deliverSupplyOrder(c); if (c.invoice) toast('🧾 فاتورة ' + mmRuntime.supplierById(c.invoice.supplier).short + ' ' + c.invoice.total + ' ج · الاستحقاق يوم ' + c.invoice.dueDay, 4200);
-        addFloat(mmRuntime.DROP_SPOT[0], 2.0, mmRuntime.DROP_SPOT[1], 'وصلت الطلبية 🚚', '#9be7ff'); snd('crate');
-        c.st = 'out'; c.path = navPath(c.x, c.z, mmRuntime.ENTRY_IN[0], mmRuntime.ENTRY_IN[1]).concat([mmRuntime.ENTRY_OUT.slice()]);
+        addFloat(mmRuntime.DROP_SPOT[0], 2.0, mmRuntime.DROP_SPOT[1], 'وصلت الطلبية في منطقة الاستلام بره 🚚', '#9be7ff'); snd('crate');
+        c.st = 'out'; c.path = [[-2.2, mmRuntime.RECV.laneZ], mmRuntime.ENTRY_OUT.slice()];   // يمشي من الشارع، ما دخلش المحل أصلًا
       }
       return;
     }
-    if (!c.path) c.path = [mmRuntime.ENTRY_IN.slice()].concat(navPath(mmRuntime.ENTRY_IN[0], mmRuntime.ENTRY_IN[1], mmRuntime.DROP_SPOT[0], mmRuntime.DROP_SPOT[1]));
+    if (!c.path) c.path = [[-2.2, mmRuntime.RECV.laneZ], mmRuntime.DROP_SPOT.slice()];   // من الشارع لمدخل منطقة الاستلام بره، من غير دخول المحل
     const t = c.path[0] || mmRuntime.DROP_SPOT;
     const dx = t[0] - c.x, dz = t[1] - c.z, d = Math.hypot(dx, dz);
     if (d > 0.09) {
@@ -101,7 +101,7 @@ function updateCourier(dt) {
       c.yaw += mmRuntime.angd(Math.atan2(dx, dz), c.yaw) * Math.min(1, dt * 11); c.moving = true; { const pp = Math.floor(c.phase / Math.PI); c.phase += st * 3.88; if (Math.floor(c.phase / Math.PI) !== pp) { const dd = Math.hypot(c.x - mmRuntime.player.x, c.z - mmRuntime.player.z); if (dd < 8) snd('stepc', 1.2 * (1 - dd / 8.5)); } }
     } else {
       c.moving = false;
-      c.path.shift(); if (!c.path.length) { if (c.st === 'in') { c.st = 'drop'; c.t = 0; c.yaw = 0; } else mmRuntime.g.courier = null; }
+      c.path.shift(); if (!c.path.length) { if (c.st === 'in') { c.st = 'drop'; c.t = 0; c.yaw = -Math.PI / 2; } else mmRuntime.g.courier = null; }   // وشه غربًا للساحة وهو بيسلّم
     }
   }
 
@@ -114,7 +114,7 @@ mmRuntime.evbT = 0;
 mmRuntime.evcEl.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) callTech(); });
 // توافق فقط؛ الظهور بيستخدم customerRate
   // ---------- المندوب ----------
-mmRuntime.DROP_SPOT = [-17.1, mmRuntime.DOCK.z];
+mmRuntime.DROP_SPOT = [-3.3, mmRuntime.RECV.z];   // مدخل منطقة الاستلام الشرقي على الرصيف، بره المحل وجنب ممر المشاة من غير ما يسده
     },
   };
 }

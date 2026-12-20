@@ -8,8 +8,9 @@ import { shelvesPanel } from './shelves.js';
 
 export function install_management(mmRuntime) {
   // عرض مبسط مشترك للقوائم الداخلية: عنوان وسطر فايدة وملخص، وتفاصيل مطوية.
+  mmRuntime.sumGrid = (cards) => '<div class="mm-sumgrid">' + cards.map((c) => '<div class="mm-sumcard ' + (c[2] || '') + '"><small>' + c[0] + '</small><b>' + c[1] + '</b></div>').join('') + '</div>';
   mmRuntime.simpleHead = (title, line, cards) => '<section class="mm-simple-head"><h2>' + title + '</h2><p>' + line + '</p>' +
-    (cards && cards.length ? '<div class="mm-sumgrid">' + cards.map((c) => '<div class="mm-sumcard ' + (c[2] || '') + '"><small>' + c[0] + '</small><b>' + c[1] + '</b></div>').join('') + '</div>' : '') + '</section>';
+    (cards && cards.length ? mmRuntime.sumGrid(cards) : '') + '</section>';
   mmRuntime.simpleFold = (title, body, cls) => '<details class="mm-fold ' + (cls || '') + '"><summary>' + title + '</summary><div class="mm-fold-b">' + body + '</div></details>';
   const accounts = accountsPanel(mmRuntime);
   const workers = workersPanel(mmRuntime);
@@ -19,6 +20,7 @@ export function install_management(mmRuntime) {
   const shelves = shelvesPanel(mmRuntime);
   mmRuntime.rateOf = accounts.rateOf;
   mmRuntime.accHTML = accounts.accHTML;
+  mmRuntime.accSummary = accounts.accSummary;
   mmRuntime.staffHTML = workers.staffHTML;
   mmRuntime.shortagePlan = ordering.shortagePlan;
   mmRuntime.cartBarHTML = ordering.cartBarHTML;

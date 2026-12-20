@@ -14,7 +14,7 @@ function shelfQueueHTML() {
       '<button class="mm-btn2" data-fit="refund:0">استرجع غير الموضوع كله · +' + refund + ' ج</button></div>';
   }
 
-function fitHTML() {
+function fitHTML(embedded) {   // embedded: جوه قائمة التطوير الموحدة، من غير عنوان مكرر
     const { syncBays, slotItem, icoImg, slotOf } = mmRuntime;
     syncBays(mmRuntime.g);
     const cards = [];
@@ -41,9 +41,9 @@ function fitHTML() {
         '<button class="mm-buy" data-fit="buy:' + k + '">🪙 اشتري وحطها في المحل</button></div>';
     }).join('');
     let emptySecs = 0; for (let b = 0; b < mmRuntime.NB; b++) if (mmRuntime.bayPlaced(mmRuntime.g, b)) for (let sd = 0; sd < 2; sd++) if (!slotItem(mmRuntime.g, b * 2 + sd)) emptySecs++;
-    return mmRuntime.simpleHead('🏪 الرفوف', 'اشتري رفوف، وحط أي منتج مناسب في أي قسم فاضي.', [
-      ['رفوفك', cards.length, ''], ['أقسام فاضية', emptySecs, emptySecs ? 'good' : ''], ['مستنية تتحط', mmRuntime.g.unplaced.length, mmRuntime.g.unplaced.length ? 'bad' : 'good']]) +
-      shelfQueueHTML() + '<div class="mm-sec">اشتري رف جديد</div><div class="mm-ups">' + buyCards + '</div><div class="mm-sec">رفوفك اللي في المحل (' + cards.length + ')</div><div class="mm-ups" style="flex-wrap:wrap">' + cards.join('') + '</div>' +
+    return (embedded ? '' : mmRuntime.simpleHead('🏪 الرفوف', 'اشتري رفوف، وحط أي منتج مناسب في أي قسم فاضي.', [
+      ['رفوفك', cards.length, ''], ['أقسام فاضية', emptySecs, emptySecs ? 'good' : ''], ['مستنية تتحط', mmRuntime.g.unplaced.length, mmRuntime.g.unplaced.length ? 'bad' : 'good']])) +
+      shelfQueueHTML() + '<div class="mm-sec">اشتري رف جديد</div><div class="mm-ups mm-shelfbuy">' + buyCards + '</div><div class="mm-sec">رفوفك اللي في المحل (' + cards.length + ')</div><div class="mm-ups mm-shelfcards" style="flex-wrap:wrap">' + cards.join('') + '</div>' +
       mmRuntime.simpleFold('إزاي الرفوف بتشتغل؟', '<div class="mm-chip">كل رف أو تلاجة قسمين. أي منتج مناسب ينفع في أي قسم فاضي، وينفع يتكرر في كذا مكان.</div><div class="mm-chip">تقدر ترص بإيدك من الكرتونة على طول. ولو شلت منتج من قسم، بضاعته ترجع المخزن.</div><div class="mm-chip">الرف الخشب للناشف، وتلاجة المشروبات للمشروبات واللبن، وتلاجة اللحوم للحوم والجبن.</div>');
   }
 

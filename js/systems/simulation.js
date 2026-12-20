@@ -98,16 +98,66 @@ export function install_simulation(mmRuntime) {
 
     const qc = mmRuntime.actors.filter((a) => a.state === 'toQueue' || a.state === 'queue' || a.state === 'atCounter' || a.state === 'atCounter2');
     qc.sort((x, y) => x.qid - y.qid);
-    const hired = !!cashierAssignments().second, occ1 = qc.some((a) => a.state === 'atCounter'), occ2 = qc.some((a) => a.state === 'atCounter2');
-    const slots = [];
-    if (!occ1) slots.push({ p: mmRuntime.SERVICE_SPOT, face: mmRuntime.TILL_SPOT, key: 'service1' });
-    if (hired && !occ2) slots.push({ p: mmRuntime.SERVICE2, face: mmRuntime.TILL2_SPOT, key: 'service2' });
-    for (let k = 1; k < mmRuntime.QUEUE_SPOTS.length; k++) slots.push({ p: mmRuntime.QUEUE_SPOTS[k], face: mmRuntime.QUEUE_SPOTS[k - 1], key: 'queue' + k });
-    qc.filter((a) => a.state === 'toQueue' || a.state === 'queue').forEach((a, i) => {
-      // أماكن كفاية لأقصى زحمة، ولو حصل أكتر بنمد الطابور شرقًا بدل ما نشارك آخر مكان
-      const sl = slots[i] || { p: [mmRuntime.QUEUE_SPOTS[mmRuntime.QUEUE_SPOTS.length - 1][0] + (i - slots.length + 1), mmRuntime.QUEUE_SPOTS[mmRuntime.QUEUE_SPOTS.length - 1][1]], face: i ? (slots[i - 1] || {}).p || mmRuntime.QUEUE_SPOTS[mmRuntime.QUEUE_SPOTS.length - 1] : mmRuntime.SERVICE_SPOT, key: 'extra' + i };
-      if (a.slotKey !== sl.key && a.state === 'toQueue') a.queuePath = null;
-      a.slot = sl.p; a.facePt = sl.face; a.slotKey = sl.key;
+    // طابوران لما الكاشير التاني موظف: الزبون يختار الأقصر انتظارًا تقديريًا ويثبت عليه.
+    // قبل كده كان طابورًا واحدًا وكل أماكن الانتظار ورا الرئيسي، فالتاني ما يلاقيش حد عند
+    // نقطة خدمته إلا أول منتظر، والضغط كله يفضل على الأول.
+    const asg = cashierAssignments();
+    // الرئيسي مفتوح لو موظف أو اللاعب عليه (مهلة قصيرة لو اللاعب بعد لحظة)؛
+    // لو التاني موظف والرئيسي فاضي واللاعب بعيد، الكل عند التاني بدل طابور واقف
+    if (asg.main || mmRuntime.playerAtTill) { mmRuntime.mainWasOpen = true; mmRuntime.mainAwayT = 0; }
+    else if (asg.second && mmRuntime.mainWasOpen) { mmRuntime.mainAwayT = (mmRuntime.mainAwayT || 0) + dt; if (mmRuntime.mainAwayT >= 4) mmRuntime.mainWasOpen = false; }
+    else if (!asg.second) mmRuntime.mainWasOpen = false;
+    const mainOpen = !!asg.main || mmRuntime.playerAtTill || (mmRuntime.mainWasOpen && (mmRuntime.mainAwayT || 0) < 4);
+    const twoTills = !!asg.second && mainOpen, forcedTill = asg.second && !mainOpen ? 2 : 1;
+    const estOf = (a, till) => {   // زمن خدمة تقديري بنفس أرقام الخدمة الفعلية
+      const box = till === 2 ? mmRuntime.g.c2 : mmRuntime.g.c1;
+      if (box && box.cust === a) return Math.max(0, box.t || 0);   // اللي بيخدم: المتبقي فعلًا
+      if (till === 1 && mmRuntime.g.till.cust === a) return (mmRuntime.g.till.units || []).filter((u) => !u.scanned).length * mmRuntime.CONFIG.cashier2.perItem + mmRuntime.CONFIG.cashier2.pay;
+      const w = till === 2 ? asg.second : asg.main, sk = w ? mmRuntime.workerCand(w).sk : 1;
+      const q = (a.basket || []).reduce((s, b) => s + b.qty, 0);
+      return (q * mmRuntime.CONFIG.cashier2.perItem + mmRuntime.CONFIG.cashier2.pay) * (a.kind === 'elder' ? 1.4 : 1) / sk;
+    };
+    const loadOf = (till, skip) => qc.reduce((s, a) => s + (a !== skip && a.till === till ? estOf(a, till) : 0), 0);
+    qc.forEach((a) => { if (a.state === 'atCounter') a.till = 1; else if (a.state === 'atCounter2') a.till = 2; });
+    const waiting = qc.filter((a) => a.state === 'toQueue' || a.state === 'queue');
+    waiting.forEach((a) => {
+      if (!twoTills) {   // محطة واحدة مفتوحة: الكل عليها زي ما كان
+        if (a.till !== forcedTill) { a.queuePath = null; if (a.state === 'queue') a.state = 'toQueue'; }
+        a.till = forcedTill; return;
+      }
+      if (a.till !== 1 && a.till !== 2) {   // واصل جديد: الأقصر انتظارًا، وعند التساوي بالتناوب
+        const l1 = loadOf(1, a), l2 = loadOf(2, a);
+        a.till = Math.abs(l1 - l2) <= 0.75 ? (mmRuntime.queueLastPick === 1 ? 2 : 1) : (l1 < l2 ? 1 : 2);
+        mmRuntime.queueLastPick = a.till; a.qSwitches = 0; a.qSwitchT = 2.5 + (a.qid % 5) * 0.5;
+        return;
+      }
+      // ثبات: تبديل نادر بس، لو الفرق واضح والزبون مش في أول طابوره ولسه ما بيخدمش
+      if (a.qSwitchT == null) a.qSwitchT = (a.qid % 5) * 0.5;
+      a.qSwitchT -= dt;
+      if (a.qSwitchT > 0 || (a.qSwitches || 0) >= 2) return;
+      a.qSwitchT = 2.5;
+      if (waiting.find((x) => x.till === a.till) === a) return;   // أول الطابور ما يبدلش
+      const other = a.till === 1 ? 2 : 1;
+      const myWait = qc.reduce((s, x) => s + (x.till === a.till && x.qid < a.qid ? estOf(x, a.till) : 0), 0);
+      if (loadOf(other, a) < myWait - Math.max(5, myWait * 0.4)) {
+        a.till = other; a.qSwitches = (a.qSwitches || 0) + 1; a.queuePath = null;
+        if (a.state === 'queue') a.state = 'toQueue';
+      }
+    });
+    [1, 2].forEach((till) => {
+      if (!twoTills && till !== forcedTill) return;
+      const spots = till === 2 ? mmRuntime.QUEUE2_SPOTS : mmRuntime.QUEUE_SPOTS;
+      const occ = qc.some((a) => a.state === (till === 2 ? 'atCounter2' : 'atCounter'));
+      const slots = [];
+      if (!occ) slots.push({ p: spots[0], face: till === 2 ? mmRuntime.TILL2_SPOT : mmRuntime.TILL_SPOT, key: 'service' + till });
+      for (let k = 1; k < spots.length; k++) slots.push({ p: spots[k], face: spots[k - 1], key: 'queue' + till + '_' + k });
+      waiting.filter((a) => a.till === till).forEach((a, i) => {
+        // أماكن كفاية لأقصى زحمة، ولو حصل أكتر بنمد الذيل بعيدًا عن الطابور التاني
+        const dir = till === 2 ? -1 : 1, last = spots[spots.length - 1];
+        const sl = slots[i] || { p: [last[0] + dir * (i - slots.length + 1), last[1]], face: i ? (slots[i - 1] || {}).p || last : spots[0], key: 'extra' + till + '_' + i };
+        if (a.slotKey !== sl.key && a.state === 'toQueue') a.queuePath = null;
+        a.slot = sl.p; a.facePt = sl.face; a.slotKey = sl.key;
+      });
     });
 
     for (let i = mmRuntime.actors.length - 1; i >= 0; i--) {

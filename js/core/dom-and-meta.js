@@ -35,7 +35,8 @@ mmRuntime.box.innerHTML =
     '<div class="mm-panel on" id="mm-panel"></div>' +
     '<button class="mm-phonebtn" id="mm-pb"></button>' +
     '<button class="mm-phonebtn mm-actbtn" id="mm-act"></button>' +
-    '<button class="mm-phonebtn" id="mm-rotb" style="top:auto;bottom:128px;right:50%;transform:translateX(110%);font-size:15px;padding:8px 16px">⟳ لف الرف (R)</button>' +
+    '<button class="mm-phonebtn" id="mm-rotb" style="top:auto;bottom:128px;right:50%;transform:translateX(110%);font-size:15px;padding:8px 16px">⟳ لف ٩٠° (R)</button>' +
+    '<button class="mm-phonebtn" id="mm-rotlb" style="top:auto;bottom:172px;right:50%;transform:translateX(110%);font-size:15px;padding:8px 16px">⟲ لف عكس ٩٠° (Q)</button>' +
     '<button class="mm-phonebtn" id="mm-canb" style="top:auto;bottom:128px;right:50%;transform:translateX(-10%);font-size:15px;padding:8px 16px">↩ رجّعه</button>' +
     '<div class="mm-panel mm-sp" id="mm-sp"></div>' +
     '<button class="mm-phonebtn" id="mm-tillexit" style="top:auto;bottom:10px;right:10px">✕ اخرج من الكاشير</button>';

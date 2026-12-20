@@ -11,17 +11,46 @@ export function install_checkoutScene(mmRuntime) {
   mmRuntime.clockNow = clockNow;
   mmRuntime.drawTill2 = drawTill2;
 
-function tillUnits(g) { const T = g.till; return T.units && T.units.length ? T.units : (T.cust ? (T.cust.basket || []).flatMap((bb) => Array.from({ length: bb.qty }, () => ({ id: bb.id, scanned: false }))) : []); }
+function basketUnits(c) { return c ? (c.basket || []).flatMap((bb) => Array.from({ length: bb.qty }, () => ({ id: bb.id, scanned: false }))) : []; }
+function tillUnits(g) { const T = g.till; return T.units && T.units.length ? T.units : basketUnits(T.cust); }
+function autoBoxUnits(box) { return box && box.cust ? (box.units && box.units.length ? box.units : basketUnits(box.cust)) : []; }
 
-function tillUnitLayout(g) {   // مصدر واحد للرسم وشعاع اللمس: كل الوحدات، فهرس أصلي، خانات ثابتة مهما اتمسح
-  const units = tillUnits(g), n = units.length; if (!n) return [];
+function unitLayout(units, x0, x1, zc) {
+  const n = units.length; if (!n) return [];
   const cols = n <= 6 ? 3 : n <= 12 ? 4 : n <= 20 ? 5 : 6, rows = Math.ceil(n / cols);
-  const x0 = mmRuntime.BELT_X0 + 0.08, x1 = mmRuntime.BELT_X1 - 0.08, z0 = mmRuntime.TILL_Z - 0.40, z1 = mmRuntime.TILL_Z + 0.44;
+  const z0 = zc - 0.42, z1 = zc + 0.42;
   const cw = (x1 - x0) / cols, cd = (z1 - z0) / rows;
   // نفس مقياس نموذج الرف (k=1) تقريبًا، ويصغر موحّدًا مع الزحمة حتى لا تتداخل المنتجات.
   const scale = Math.max(0.62, Math.min(1.15, cw / 0.30, cd / 0.24));
   return units.map((u, i) => { const c = i % cols, r = Math.floor(i / cols);
     return { i: i, unit: u, x: x0 + (c + 0.5) * cw, z: z0 + (r + 0.5) * cd, y: 1.19, baseY: 1.09, scale: scale, w: Math.min(0.26, cw * 0.80), d: Math.min(0.24, cd * 0.80), h: 0.20, cw: cw, cd: cd }; });
+}
+
+function tillUnitLayout(g) {   // مصدر واحد للرسم وشعاع اللمس: كل الوحدات، فهرس أصلي، خانات ثابتة مهما اتمسح
+  return unitLayout(tillUnits(g), mmRuntime.BELT_X0 + 0.08, mmRuntime.BELT_X1 - 0.08, mmRuntime.TILL_Z + 0.02);
+}
+
+// رسم وحدات حزام واحدة للاعب أو الموظف: نفس drawProduct بتاع الرفوف،
+// والقطعة اللي الموظف بيمسحها دلوقتي بتتقدم ناحية القارئ (+x) مع تقدم زمنها.
+function drawBeltUnits(layout, box) {
+  const { drawProduct, tfOn, tfOff } = mmRuntime;
+  const nextI = box ? layout.findIndex((q) => !q.unit.scanned) : -1;
+  let frac = 0;
+  if (box && nextI >= 0 && box.dur && box.scanDur && layout.length) {
+    const per = box.scanDur / layout.length, elapsed = box.dur - Math.max(box.t, 0);
+    frac = Math.max(0, Math.min(1, (elapsed - nextI * per) / per));
+  }
+  for (const q of layout) {
+    let slide = 0;
+    if (box) slide = q.i === nextI ? frac * Math.min(0.18, q.cw * 0.35) : (q.unit.scanned ? Math.min(0.06, q.cw * 0.12) : 0);
+    else if (q.unit.scanned && mmRuntime.g.till.lastScan === q.i && mmRuntime.g.till.beam > 0) slide = (0.55 - mmRuntime.g.till.beam) * 0.10;
+    const px = q.x + slide;
+    // علامة المسح قاعدة خضراء رفيعة تحت المنتج، من غير ما تغطي شكله الحقيقي.
+    if (q.unit.scanned) mmRuntime.boxShape(px, q.baseY + 0.004, q.z, q.w * 0.94, 0.008, q.d * 0.94, 0, '#2f9e5f', { emis: 0.22, noedge: true });
+    tfOn(px, q.z, Math.PI, 0, 0);
+    drawProduct(mmRuntime.IDX[q.unit.id], px, q.baseY, q.z, q.scale, 1);
+    tfOff();
+  }
 }
 
 function posButtons(g) {   // مستطيلات منطقية ٣٢٠×٢٠٠ واحدة لرسم الشاشة الفيزيائية ولمسها
@@ -92,28 +121,22 @@ function drawTill(g) {
   mmRuntime.boxShape(bcx, 1.10, beltZ - 0.50, bl + 0.1, 0.11, 0.035, 0, '#d8dde2', {});
   mmRuntime.boxShape(bcx, 1.10, beltZ + 0.50, bl + 0.1, 0.11, 0.035, 0, '#d8dde2', {});
   if (g.maint && g.maint.belt) { mmRuntime.boxShape(bcx, 1.10, beltZ - 0.53, 0.7, 0.16, 0.03, 0, '#8a2b20', {}); label3([bcx, 1.10, beltZ - 0.552], 'سير بطيء', 0.11, '#ffffff', { plane: true, yaw: Math.PI, w: 0.64, h: 0.14 }); }
-  if (T.cust && ['scan', 'pay', 'change', 'paying'].includes(T.state)) {
-    for (const q of tillUnitLayout(g)) {
-      const slide = q.unit.scanned && T.lastScan === q.i && T.beam > 0 ? (0.55 - T.beam) * 0.10 : 0;
-      const px = q.x + slide;
-      // علامة المسح قاعدة خضراء رفيعة تحت المنتج، من غير ما تغطي شكله الحقيقي.
-      if (q.unit.scanned) mmRuntime.boxShape(px, q.baseY + 0.004, q.z, q.w * 0.94, 0.008, q.d * 0.94, 0, '#2f9e5f', { emis: 0.22, noedge: true });
-      // نفس drawProduct بتاع الرفوف بالظبط، واقف على سطح السير ووشه للكاشير.
-      tfOn(px, q.z, Math.PI, 0, 0);
-      drawProduct(mmRuntime.IDX[q.unit.id], px, q.baseY, q.z, q.scale, 1);
-      tfOff();
-    }
-  }
+  // الحزام للاعب لو هو اللي بيخدم، وإلا لزبون الكاشير الموظف (g.c1) — أولوية اللاعب زي ما هي
+  const emp1 = !T.cust && g.c1 && g.c1.cust ? g.c1 : null;
+  const beltLayout = T.cust && ['scan', 'pay', 'change', 'paying'].includes(T.state) ? tillUnitLayout(g)
+    : emp1 ? unitLayout(autoBoxUnits(emp1), mmRuntime.BELT_X0 + 0.08, mmRuntime.BELT_X1 - 0.08, beltZ) : [];
+  if (beltLayout.length) drawBeltUnits(beltLayout, emp1);
+  const beamOn = T.beam > 0 || (emp1 && emp1.beam > 0), beamI = emp1 ? emp1.lastScan : T.lastScan;
   // جهاز QR/باركود ثابت على قاعدة + قارئ يدوي في حامل، وكلاهما على الكاونتر
   mmRuntime.boxShape(mmRuntime.SCAN_X, 1.06, beltZ, 0.34, 0.07, 0.36, 0, '#252b32', { grad: true });
-  mmRuntime.boxShape(mmRuntime.SCAN_X, 1.105, beltZ, 0.24, 0.018, 0.26, 0, T.beam > 0 ? '#ff2d2d' : '#5b1220', { emis: T.beam > 0 ? 0.9 : 0.18 });
+  mmRuntime.boxShape(mmRuntime.SCAN_X, 1.105, beltZ, 0.24, 0.018, 0.26, 0, beamOn ? '#ff2d2d' : '#5b1220', { emis: beamOn ? 0.9 : 0.18 });
   mmRuntime.boxShape(mmRuntime.SCAN_X + 0.13, 1.28, beltZ + 0.15, 0.055, 0.42, 0.055, 0, '#39424c', {});
   boxR(mmRuntime.SCAN_X + 0.02, 1.54, beltZ + 0.08, 0.30, 0.18, 0.24, 0, -0.38, 0, '#20262e', { grad: true });
-  boxR(mmRuntime.SCAN_X - 0.02, 1.50, beltZ - 0.015, 0.20, 0.11, 0.018, 0, -0.38, 0, T.beam > 0 ? '#ff3030' : '#7a1020', { emis: 0.75, noedge: true });
-  boxR(mmRuntime.SCAN_X + 0.02, 1.52, beltZ + 0.205, 0.20, 0.11, 0.018, 0, -0.38, 0, T.beam > 0 ? '#ff3030' : '#a11224', { emis: 0.65, noedge: true });
-  mmRuntime.boxShape(mmRuntime.SCAN_X - 0.02, 1.68, beltZ + 0.08, 0.07, 0.035, 0.07, 0, T.beam > 0 ? '#4ade80' : '#ffd166', { emis: 0.7, noedge: true });
-  if (T.beam > 0) {
-    const q = tillUnitLayout(g).find((x) => x.i === T.lastScan) || { x: mmRuntime.BELT_X1 - 0.16, z: beltZ, y: 1.19 };
+  boxR(mmRuntime.SCAN_X - 0.02, 1.50, beltZ - 0.015, 0.20, 0.11, 0.018, 0, -0.38, 0, beamOn ? '#ff3030' : '#7a1020', { emis: 0.75, noedge: true });
+  boxR(mmRuntime.SCAN_X + 0.02, 1.52, beltZ + 0.205, 0.20, 0.11, 0.018, 0, -0.38, 0, beamOn ? '#ff3030' : '#a11224', { emis: 0.65, noedge: true });
+  mmRuntime.boxShape(mmRuntime.SCAN_X - 0.02, 1.68, beltZ + 0.08, 0.07, 0.035, 0.07, 0, beamOn ? '#4ade80' : '#ffd166', { emis: 0.7, noedge: true });
+  if (beamOn) {
+    const q = beltLayout.find((x) => x.i === beamI) || { x: mmRuntime.BELT_X1 - 0.16, z: beltZ, y: 1.19 };
     pushFace([[mmRuntime.SCAN_X - 0.02, 1.50, beltZ - 0.03], [mmRuntime.SCAN_X + 0.08, 1.50, beltZ - 0.03], [q.x + 0.08, q.y + 0.08, q.z + 0.08], [q.x - 0.08, q.y + 0.08, q.z - 0.08]], null, [255, 35, 35], [1, 1, 1], { alpha: 0.48, unlit: true, noedge: true });
     mmRuntime.boxShape(q.x, q.y + 0.10, q.z, 0.035, 0.035, 0.30, 0, '#ff2020', { emis: 1, noedge: true });
   }
@@ -159,13 +182,25 @@ function drawTill2(g) {
   mmRuntime.boxShape(tx, 1.5, tz + 0.05, 0.9, 0.62, 0.08, 0, '#262d35', { grad: true });
   mmRuntime.boxShape(tx, 1.5, tz + 0.0, 0.8, 0.52, 0.02, 0, c2 && c2.cust ? '#2f7d4f' : '#14365a', {});
   mmRuntime.boxShape(tx, 1.15, tz + 0.05, 0.16, 0.3, 0.16, 0, '#39424c', {});
+  // سير الكاشير التاني غرب الشاشة، ومنتجات زبون الموظف عليه بنفس drawProduct
+  const b2x0 = tx - 1.72, b2x1 = tx - 0.62, b2cx = (b2x0 + b2x1) / 2, b2z = tz + 0.02;
+  mmRuntime.boxShape(b2cx, 1.045, b2z, (b2x1 - b2x0) + 0.08, 0.06, 1.02, 0, '#3b4148', { grad: true });
+  mmRuntime.boxShape(b2cx, 1.082, b2z, b2x1 - b2x0, 0.014, 0.92, 0, '#20242a', {});
+  for (let k = 0; k < 6; k++) mmRuntime.boxShape(b2x0 + (k + 0.5) * (b2x1 - b2x0) / 6, 1.093, b2z, 0.025, 0.005, 0.88, 0, '#343b44', { noedge: true });
+  mmRuntime.boxShape(b2cx, 1.10, b2z - 0.50, (b2x1 - b2x0) + 0.08, 0.11, 0.035, 0, '#d8dde2', {});
+  mmRuntime.boxShape(b2cx, 1.10, b2z + 0.50, (b2x1 - b2x0) + 0.08, 0.11, 0.035, 0, '#d8dde2', {});
+  if (c2 && c2.cust) drawBeltUnits(unitLayout(autoBoxUnits(c2), b2x0 + 0.06, b2x1 - 0.06, b2z), c2);
   mmRuntime.boxShape(tx - 0.5, 1.06, bz - 0.22, 0.26, 0.1, 0.2, 0, '#39424c', { grad: true });
-  mmRuntime.boxShape(tx - 0.5, 1.12, bz - 0.22, 0.2, 0.02, 0.14, 0, c2 && c2.cust && c2.t % 0.5 < 0.25 ? '#ff4d4d' : '#8fe3c8', {});
+  mmRuntime.boxShape(tx - 0.5, 1.12, bz - 0.22, 0.2, 0.02, 0.14, 0, c2 && c2.beam > 0 ? '#ff4d4d' : '#8fe3c8', { emis: c2 && c2.beam > 0 ? 0.8 : 0.2 });
   mmRuntime.boxShape(tx, 2.62, tz - 0.22, 1.9, 0.36, 0.06, 0, mmRuntime.v2Theme(g).accent, {});
   label3([tx, 2.62, tz - 0.255], 'كاشير ٢', 0.27, '#ffffff', { plane: true, yaw: Math.PI, w: 1.7, h: 0.31 }); label3([tx, 2.62, tz - 0.185], 'كاشير ٢', 0.27, '#ffffff', { plane: true, yaw: 0, w: 1.7, h: 0.31 });
   mmRuntime.boxShape(tx, 2.85, tz - 0.22, 0.03, 0.3, 0.03, 0, '#4a4a4a');
   const p = mmRuntime.SERVICE2;
   pushFace([[p[0] - 0.22, 0.014, p[1] - 0.1], [p[0] + 0.22, 0.014, p[1] - 0.1], [p[0] + 0.22, 0.014, p[1] + 0.1], [p[0] - 0.22, 0.014, p[1] + 0.1]], null, [255, 226, 150], [1, 1, 1], { alpha: 0.45 });
+  for (let i = 1; i < Math.min(6, mmRuntime.QUEUE2_SPOTS.length); i++) {   // علامات طابور التاني زي الرئيسي
+    const q = mmRuntime.QUEUE2_SPOTS[i];
+    pushFace([[q[0] - 0.22, 0.014, q[1] - 0.1], [q[0] + 0.22, 0.014, q[1] - 0.1], [q[0] + 0.22, 0.014, q[1] + 0.1], [q[0] - 0.22, 0.014, q[1] + 0.1]], null, [255, 226, 150], [1, 1, 1], { alpha: 0.45 });
+  }
 }
 
   return {

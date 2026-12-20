@@ -203,19 +203,36 @@ function finishAutoSale(c, total) {
     addFloat(c.x, 1.85, c.z, '+' + total, '#ffd166'); snd('coin');
   }
 
+function autoUnits(c) { return (c.basket || []).flatMap((bb) => Array.from({ length: bb.qty }, () => ({ id: bb.id, scanned: false }))); }
+
+function initAutoBox(box) {   // وحدات الحزام للموظف: نفس توسعة سلة اللاعب، وجزء المسح من زمن الخدمة الأصلي
+    box.units = autoUnits(box.cust);
+    const scan = box.units.length * mmRuntime.CONFIG.cashier2.perItem, raw = scan + mmRuntime.CONFIG.cashier2.pay;
+    box.dur = Math.max(box.t, 0.001); box.scanDur = raw > 0 ? box.dur * scan / raw : 0;
+    box.beam = 0; box.lastScan = -1;
+  }
+
 function updateAutoCashier(dt, box, worker, spot, service, state) {
     if (!worker || mmRuntime.g.phase !== 'playing') return;
-    if (box.cust && box.cust.state !== state) box.cust = null;
+    if (box.cust && box.cust.state !== state) { box.cust = null; box.units = []; box.beam = 0; box.lastScan = -1; }
     if (!box.cust) {
       const c = mmRuntime.actors.filter((a) => a.state === 'queue' && Math.hypot(a.x - service[0], a.z - service[1]) <= 0.5).sort((x,y)=>x.qid-y.qid)[0];
       if (!c) return;
       c.state = state; c.yaw = Math.atan2(spot[0]-c.x, spot[1]-c.z); box.cust = c; box.workerUid = worker.uid;
       const q = c.basket.reduce((a,b)=>a+b.qty,0);
       box.t = (q * mmRuntime.CONFIG.cashier2.perItem + mmRuntime.CONFIG.cashier2.pay) * (c.kind === 'elder' ? 1.4 : 1) / mmRuntime.workerCand(worker).sk;
-      box.total = c.basket.reduce((a,b)=>a+b.qty*mmRuntime.priceOf(b.id),0); return;
+      box.total = c.basket.reduce((a,b)=>a+b.qty*mmRuntime.priceOf(b.id),0);
+      initAutoBox(box); return;
     }
+    if (!box.units || !box.dur) initAutoBox(box);   // صندوق قديم/مستعاد من غير وحدات: يتبنى من السلة الحالية
+    box.beam = Math.max(0, (box.beam || 0) - dt);
     box.t -= dt;
-    if (box.t <= 0) { const c = box.cust, total = box.total; box.cust = null; finishAutoSale(c, total); }
+    // المسح بيحصل قطعة قطعة خلال جزء المسح، وبعده جزء الدفع والكل ممسوح على الحزام
+    const elapsed = box.dur - Math.max(box.t, 0), per = box.units.length ? box.scanDur / box.units.length : 0;
+    const target = per > 0 ? Math.min(box.units.length, Math.floor(elapsed / per)) : box.units.length;
+    let scanned = box.units.filter((u) => u.scanned).length;
+    while (scanned < target) { box.units[scanned].scanned = true; box.lastScan = scanned; box.beam = 0.55; scanned++; mmRuntime.snd('beep', 0.3); }
+    if (box.t <= 0) { const c = box.cust, total = box.total; box.cust = null; box.units = []; box.beam = 0; box.lastScan = -1; finishAutoSale(c, total); }
   }
 
 function updateC1(dt) {

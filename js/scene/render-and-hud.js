@@ -33,12 +33,15 @@ function draw() {
       if (waiting && !mmRuntime.playerAtTill) pushRing(mmRuntime.SERVICE_SPOT[0], mmRuntime.SERVICE_SPOT[1], 0.56, 'rgba(255,209,102,' + (0.45 + 0.35 * Math.sin(mmRuntime.clock * 5)).toFixed(2) + ')', 3.5);
     }
     { const asg = cashierAssignments();
+      // الكاشير واقف شمال الكاونتر ووشه جنوبًا ناحية الزبون والحزام والشاشة (اتجاه الشخص = (sin yaw, cos yaw))،
+      // مش باصص شمال لبره المحل. الزاوية محسوبة من وقفته لمكان الزبون عشان تفضل صح لو اتحركت المحطة.
+      const faceYaw = (spot, svc) => Math.atan2(svc[0] - spot[0], svc[1] - spot[1]);
       if (asg.second) drawPerson({
-        x:mmRuntime.TILL2_SPOT[0],z:mmRuntime.TILL2_SPOT[1],yaw:Math.PI,scale:1.04,phase:mmRuntime.clock*6,moving:false,hop:mmRuntime.g.c2.cust?Math.abs(Math.sin(mmRuntime.clock*10))*.04:0,
+        x:mmRuntime.TILL2_SPOT[0],z:mmRuntime.TILL2_SPOT[1],yaw:faceYaw(mmRuntime.TILL2_SPOT, mmRuntime.SERVICE2),scale:1.04,phase:mmRuntime.clock*6,moving:false,hop:mmRuntime.g.c2.cust?Math.abs(Math.sin(mmRuntime.clock*10))*.04:0,
         skin:'#c98a5f',shirt:'#2a9d8f',pants:'#26324a',hair:'#1b1b1b',shoe:'#2a2a30',lash:1,style:'tee',tag:1,
         w:{off:mmRuntime.g.c2.cust?1:0},offerPulse:mmRuntime.g.c2.cust?.5+.5*Math.sin(mmRuntime.clock*6):0,hairStyle:'hijab',veil:'#e06c9f',apron:'#f4efe2',longSleeve:true,mood:'happy',t:mmRuntime.clock,seed:2.2+asg.second.uid });
       if (asg.main && !mmRuntime.tillMode && !mmRuntime.playerAtTill) drawPerson({
-        x:mmRuntime.TILL_SPOT[0],z:mmRuntime.TILL_SPOT[1],yaw:Math.PI,scale:1.02,phase:mmRuntime.clock*6,moving:false,hop:mmRuntime.g.c1.cust?Math.abs(Math.sin(mmRuntime.clock*10))*.04:0,
+        x:mmRuntime.TILL_SPOT[0],z:mmRuntime.TILL_SPOT[1],yaw:faceYaw(mmRuntime.TILL_SPOT, mmRuntime.SERVICE_SPOT),scale:1.02,phase:mmRuntime.clock*6,moving:false,hop:mmRuntime.g.c1.cust?Math.abs(Math.sin(mmRuntime.clock*10))*.04:0,
         skin:'#dda173',shirt:'#457b9d',pants:'#26324a',hair:'#1b1b1b',shoe:'#2a2a30',style:'tee',tag:1,
         w:{off:mmRuntime.g.c1.cust?1:0},offerPulse:mmRuntime.g.c1.cust?.5+.5*Math.sin(mmRuntime.clock*6):0,hairStyle:'short',apron:'#f4efe2',longSleeve:true,mood:'happy',t:mmRuntime.clock,seed:7.7+asg.main.uid });
     }
@@ -155,6 +158,7 @@ function updateHud() {
       const labA = !showA ? '' : mmRuntime.aim && mmRuntime.aim.kind === 'sign' ? (mmRuntime.g.shopOpen ? '🔴 اقلب اليافطة: مغلق (E)' : '🟢 اقلب اليافطة: مفتوح (E)') : mmRuntime.aim && mmRuntime.aim.kind === 'broom' ? (mmRuntime.g.broomHeld ? '🧹 رجّع المقشة (E)' : '🧹 خد المقشة (E)') : mmRuntime.aim && mmRuntime.aim.kind === 'maint' ? '🔧 صلّح بـ ' + mmRuntime.MAINT_COST[mmRuntime.aim.what] + ' ج (E)' : mmRuntime.aim && mmRuntime.aim.kind === 'v2clean' ? (mmRuntime.cleanJob ? '🧹 بيكنس…' : mmRuntime.g.broomHeld ? '🧹 اكنس (E)' : '🧹 هات المقشة الأول') : mmRuntime.aim && mmRuntime.aim.kind === 'v2collect' ? '🛵 اجمع ' + mmRuntime.ITEMS[mmRuntime.IDX[mmRuntime.aim.id]].name + ' للطلب' : mmRuntime.aim && mmRuntime.aim.kind === 'v2deliver' ? '🛵 سلّم الطلب للمندوب' : mmRuntime.holdBay >= 0 ? (holdSpotFree() ? '✋ حط الرف هنا (E)' + (mmRuntime.holdNew && mmRuntime.g.unplaced.length ? ' · متبقي ' + mmRuntime.g.unplaced.length : '') : '🚫 ' + poseProblem(mmRuntime.holdBay, holdPose())) : mmRuntime.aim.kind === 'grab' ? '✋ شيل الرف ' + mmRuntime.BAY_TYPES[mmRuntime.g.bays[mmRuntime.aim.bay]].name : (mmRuntime.aim.kind === 'door' ? (mmRuntime.DS[mmRuntime.aim.door].want ? '🚪 اقفل الباب' : '🚪 افتح الباب') : mmRuntime.aim.kind === 'pick' ? '📦 شيل كرتونة ' + mmRuntime.ITEMS[mmRuntime.IDX[mmRuntime.aim.id]].name : mmRuntime.aim.kind === 'place' ? '🛒 حطها على رف ' + mmRuntime.ITEMS[mmRuntime.IDX[mmRuntime.aim.id]].name : '📥 رجّعها للمخزن');
       if (mmRuntime.abtn.dataset.l !== labA) { mmRuntime.abtn.dataset.l = labA; mmRuntime.abtn.innerHTML = labA; mmRuntime.abtn.style.display = showA ? 'block' : 'none'; }
       mmRuntime.$('mm-rotb').style.display = mmRuntime.holdBay >= 0 && mmRuntime.g.phase === 'playing' && !mmRuntime.ui.open ? 'block' : 'none';
+      mmRuntime.$('mm-rotlb').style.display = mmRuntime.holdBay >= 0 && mmRuntime.g.phase === 'playing' && !mmRuntime.ui.open ? 'block' : 'none';
       mmRuntime.$('mm-canb').style.display = mmRuntime.holdBay >= 0 && mmRuntime.g.phase === 'playing' && !mmRuntime.ui.open ? 'block' : 'none';
       mmRuntime.$('mm-canb').textContent = mmRuntime.holdNew ? '⏸ وقّف الوضع' : '↩ رجّعه';
     }
@@ -178,9 +182,9 @@ function updateHud() {
       else if (mmRuntime.actors.some((a) => a.state === 'queue' || a.state === 'atCounter') && !mmRuntime.playerAtTill) hint = 'فيه زبون مستني على الكاشير';
       else if (mmRuntime.holdBay >= 0) hint = mmRuntime.holdNew ? 'شايل رف جديد · متبقي في قائمة الوضع ' + mmRuntime.g.unplaced.length + ' · اللي بعده ييجي تلقائيًا' : 'شايل رف · امشي للمكان الجديد وبعدين دوس «حط الرف هنا»';
       else if (mmRuntime.player.carry) hint = 'شايل كرتونة ' + mmRuntime.ITEMS[mmRuntime.IDX[mmRuntime.player.carry]].name + ' (' + mmRuntime.player.carryQty + ') · حطها في أي قسم مناسب فاضي أو عبّي قسمها';
-      else if (mmRuntime.unlocked().some((it) => mmRuntime.sectionsOf(mmRuntime.g, it.id).some((s) => mmRuntime.secOf(mmRuntime.g, s).stock === 0) && (mmRuntime.g.store[it.id] > 0 || mmRuntime.g.door[it.id] > 0))) hint = 'فيه قسم فضي · هات كرتونته من المخزن أو الباب';
+      else if (mmRuntime.unlocked().some((it) => mmRuntime.sectionsOf(mmRuntime.g, it.id).some((s) => mmRuntime.secOf(mmRuntime.g, s).stock === 0) && (mmRuntime.g.store[it.id] > 0 || mmRuntime.g.door[it.id] > 0))) hint = 'فيه قسم فضي · هات كرتونته من المخزن أو منطقة الاستلام بره';
       else if (mmRuntime.unlocked().some((it) => mmRuntime.shelfStock(mmRuntime.g, it.id) === 0)) hint = 'صنف خلص من كل أقسامه ومفيش بضاعة · روح لمكتب الإدارة 🛠️ واطلب من المورد 🚚';
-      else if (mmRuntime.ITEMS.some((it) => mmRuntime.g.door[it.id] > 0)) hint = 'وصلت طلبية عند الباب 🚚 · فكّها على أي أقسام مناسبة';
+      else if (mmRuntime.ITEMS.some((it) => mmRuntime.g.door[it.id] > 0)) hint = 'وصلت طلبية في منطقة الاستلام بره المحل 🚚 · هاتها ورصها على أي أقسام مناسبة';
       else hint = 'الزباين بياخدوا حاجتهم لوحدهم · استناهم على الكاشير';
     }
     if (mmRuntime.g.tut || mmRuntime.ui.open || mmRuntime.paused || mmRuntime.tillMode) hint = '';

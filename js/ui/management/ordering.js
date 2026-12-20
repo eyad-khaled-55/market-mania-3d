@@ -55,7 +55,7 @@ function orderHTML() {
       const low = mmRuntime.unitsAll(it.id) < mmRuntime.carton;
       return '<div class="mm-or' + (low ? ' low' : '') + '" data-order-row data-cat="' + it.cat + '" data-low="' + (low ? 1 : 0) + '" data-search="' + mmRuntime.v2Esc((it.name + ' ' + it.id).toLowerCase()) + '"><div class="mm-ce">' + icoImg(it.id) + '</div>' +
         '<div class="mm-oi"><b>' + it.name + '</b><small>كرتونة ' + mmRuntime.carton + ' بـ ' + supplierCartonPrice(ensureSupply().selected,it) + ' ج' + (mmRuntime.g.costMul > 1 ? ' · غلاء النهاردة 📈' : '') + (() => { const cheap = mmRuntime.SUPPLIERS.slice().sort((a,b)=>supplierCartonPrice(a.id,it)-supplierCartonPrice(b.id,it))[0]; return cheap.id === ensureSupply().selected ? ' · ده الأرخص هنا 💰' : ' · الأرخص عند ' + cheap.short + ' بـ ' + supplierCartonPrice(cheap.id,it) + ' ج'; })() + '</small>' +
-        '<small>عندك ' + mmRuntime.unitsAll(it.id) + ' · على الرف ' + sh + (nSec ? '' : ' (مش معروض)') + ' · في المخزن ' + st + (dr ? ' · عند الباب ' + dr : '') + (inc ? ' · جاي ' + inc : '') + '</small></div>' +
+        '<small>عندك ' + mmRuntime.unitsAll(it.id) + ' · على الرف ' + sh + (nSec ? '' : ' (مش معروض)') + ' · في المخزن ' + st + (dr ? ' · في الاستلام بره ' + dr : '') + (inc ? ' · جاي ' + inc : '') + '</small></div>' +
         '<div class="mm-qty"><button data-o="' + it.id + '" data-d="-1" aria-label="نقص كرتونة">−</button>' +
         '<input data-oqty="' + it.id + '" inputmode="numeric" autocomplete="off" aria-label="كراتين ' + it.name + '" value="' + n + '">' +
         '<button data-o="' + it.id + '" data-d="1">+</button><button class="alt" data-o="' + it.id + '" data-d="5">+5</button><button class="alt" data-o="' + it.id + '" data-d="10">+10</button>' +

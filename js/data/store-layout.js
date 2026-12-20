@@ -28,7 +28,10 @@ mmRuntime.STOR_STAGES = [   // ملحق غربي خارج البيع دايمً�
   { w: 9, z0: -14, z1: 1, need: 20 }, { w: 11, z0: -14, z1: 1, need: 27 },
 ];
 mmRuntime.BROOM_SPOT = [-19.25, -5.02];
-mmRuntime.DOCK = { x: -18.75, z: -2.6, hw: 1.15, hd: 1.95 };
+mmRuntime.DOCK = { x: -18.75, z: -2.6, hw: 1.15, hd: 1.95 };   // قديم: منصة جوه المحل — ما عادتش مكان تسليم (توافق بس)
+// منطقة الاستلام بره المحل: ساحة على الرصيف الشمالي غرب البوابة (x -13..-3.4، z -17.65..-15.15)
+// بعيد عن البوابة (x ±2.4) وممر المشاة وطوابير الكاشير جوه، وجنوبها ممر مشي على الرصيف قبل الأسفلت.
+mmRuntime.RECV = { x: -8.2, z: -16.4, hw: 4.8, hd: 1.25, laneZ: -17.45 };
 mmRuntime.CARTS_SPOT = [2.18, -11.7];
 mmRuntime.DOOR_Z0 = 2.0;
 mmRuntime.DOOR_Z1 = 3.6;
@@ -60,12 +63,21 @@ mmRuntime.QUEUE_SPOTS = [
 mmRuntime.TILL_R = 0.78;
 mmRuntime.TILL_FACE = mmRuntime.TILL_ROT + Math.PI;
 mmRuntime.PICK_Z = -2.6;
-// منصة استلام غرب المحل جوه البداية   // الكاشير واقف ورا الكاونتر ووشه للجوّه (المحل)
+// الكاشير واقف ورا الكاونتر ووشه للجوّه (المحل)
 mmRuntime.TILL2_X = -11.25 * mmRuntime.SC - 4.5;
 mmRuntime.TILL2_Z = -25 * mmRuntime.SC;
 mmRuntime.till2W = (lx, lz) => { const c = Math.cos(mmRuntime.TILL_ROT), sn = Math.sin(mmRuntime.TILL_ROT); return [mmRuntime.TILL2_X + lx * c + lz * sn, mmRuntime.TILL2_Z - lx * sn + lz * c]; };
 mmRuntime.SERVICE2 = mmRuntime.till2W(0, -0.87);
 mmRuntime.TILL2_SPOT = mmRuntime.till2W(0, 0.89);
+// طابور الكاشير التاني: مراية طابور الرئيسي ورا محطته، وذيله يلف غربًا بعيدًا عن طابور الرئيسي
+mmRuntime.QUEUE2_SPOTS = [
+  mmRuntime.SERVICE2,
+  [mmRuntime.SERVICE2[0], mmRuntime.SERVICE2[1] + 1.05], [mmRuntime.SERVICE2[0], mmRuntime.SERVICE2[1] + 2.10],
+  [mmRuntime.SERVICE2[0], mmRuntime.SERVICE2[1] + 3.15], [mmRuntime.SERVICE2[0], mmRuntime.SERVICE2[1] + 4.20],
+  [mmRuntime.SERVICE2[0], mmRuntime.SERVICE2[1] + 5.25], [mmRuntime.SERVICE2[0] - 1.00, mmRuntime.SERVICE2[1] + 5.60],
+  [mmRuntime.SERVICE2[0] - 2.00, mmRuntime.SERVICE2[1] + 5.60], [mmRuntime.SERVICE2[0] - 3.00, mmRuntime.SERVICE2[1] + 5.60],
+  [mmRuntime.SERVICE2[0] - 4.00, mmRuntime.SERVICE2[1] + 5.60],
+];
 // محطة مستقلة تمامًا للتطويرات والإدارة شرق البوابة، بعيدًا عن كاونتر الكاشير
 mmRuntime.MGMT_X = -16.8;
 mmRuntime.MGMT_Z = -13.72;

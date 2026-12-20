@@ -232,7 +232,7 @@ function drawHands() {
   }
 
 function guideTarget0() {
-    const { slotItem, doorP, slotOf, bayP, pileP } = mmRuntime;
+    const { slotItem, doorP, slotOf, bayP, pileP, recvShelfP } = mmRuntime;
     if (mmRuntime.g.phase !== 'playing') return null;
     if (mmRuntime.g.tut) {
       const st = mmRuntime.g.tut.step;
@@ -240,8 +240,8 @@ function guideTarget0() {
       if (st === 1) return null;
       if (st === 5 && !mmRuntime.playerAtTill) return { x: mmRuntime.TILL_SPOT[0], z: mmRuntime.TILL_SPOT[1], icon: 'till' };
       if (st === 2 && !mmRuntime.player.carry) {
-        for (const q of mmRuntime.ITEMS) if (mmRuntime.g.door[q.id] > 0) { const _d = doorP(mmRuntime.g, q.id); return { x: _d[0] + 0.9, z: _d[1], icon: q.id }; }
-        return { x: mmRuntime.DOCK.x + 1.2, z: mmRuntime.DOCK.z, icon: 'till' };
+        for (const q of mmRuntime.ITEMS) if (mmRuntime.g.door[q.id] > 0) { const _d = doorP(mmRuntime.g, q.id); return { x: _d[0], z: _d[1], icon: q.id }; }
+        return { x: mmRuntime.RECV.x, z: mmRuntime.RECV.z, icon: 'till' };
       }
     }
     if (mmRuntime.player.carry) {
@@ -252,6 +252,10 @@ function guideTarget0() {
       const _q = pileP(mmRuntime.g, mmRuntime.player.carry); return { x: _q[0], z: _q[1], icon: mmRuntime.player.carry };
     }
     if (mmRuntime.actors.some((a) => a.state === 'queue' || a.state === 'atCounter') && !mmRuntime.playerAtTill) return { x: mmRuntime.TILL_SPOT[0], z: mmRuntime.TILL_SPOT[1], icon: 'till' };
+    if (!mmRuntime.player.carry && mmRuntime.holdBay < 0 && (mmRuntime.g.unplaced || []).length) {
+      const _q = recvShelfP(mmRuntime.g, mmRuntime.g.unplaced[0]);
+      return { x: _q[0], z: _q[1], icon: 'till' };   // رفوف واصلة مستنية في منطقة الاستلام بره
+    }
     if (!mmRuntime.player.carry) {
       let bi = -1, bs = 2;
       for (let i = 0; i < mmRuntime.NS; i++) { const q = slotItem(mmRuntime.g, i); if (!q) continue; const gid = q.id, st = mmRuntime.secOf(mmRuntime.g, i).stock; if (st < bs && (mmRuntime.g.store[gid] > 0 || mmRuntime.g.door[gid] > 0)) { bs = st; bi = i; } }

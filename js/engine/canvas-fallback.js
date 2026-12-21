@@ -176,31 +176,85 @@ function screenCanvas(kind) {
       c.fillStyle = '#9ff0cf'; c.font = '700 13px ' + mmRuntime.EMOJI_FONT; c.textAlign = 'right'; c.fillText('ماركت مانيا · الكاشير', mmRuntime.TSW - 10, 13);
       c.textAlign = 'left'; c.fillStyle = T.led === 'amber' ? '#ffb703' : '#4ade80'; c.beginPath(); c.arc(14, 13, 4, 0, 7); c.fill();
       const PN = { cash: ['كاش', '💵'], card: ['كارت', '💳'], wallet: ['محفظة', '📱'] };
+      // مرحلة 5 (عرض بس): خطوات دفع واضحة ١ مسح ← ٢ دفع ← ٣ باقي، بنود
+      // الفاتورة بسعرها المثبت، وإجمالي/باقي كبار. مستطيلات الأزرار نفسها
+      // من posButtons (رسم ولمس واحد) والحسابات ما اتلمستش.
+      const W = mmRuntime.TSW, F = mmRuntime.EMOJI_FONT;
+      const rr = (x, y, w, h, r) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); };
+      const step = T.state === 'scan' ? 0 : (T.state === 'pay' || T.state === 'paying') ? 1 : T.state === 'change' ? 2 : T.state === 'done' ? 3 : -1;
+      const steps = (y) => {
+        ['١ · مسح المنتجات', '٢ · الدفع', '٣ · الباقي'].forEach((t, i) => {
+          const x = W - 10 - (i + 1) * 100 + 4;   // RTL: الخطوة الأولى يمين
+          c.fillStyle = i === step ? '#ffd166' : i < step ? '#175c48' : 'rgba(255,255,255,.08)';
+          c.strokeStyle = i === step ? '#fff3d6' : '#3f9d7c'; c.lineWidth = 1.5;
+          rr(x, y, 96, 22, 11); c.fill(); c.stroke();
+          c.fillStyle = i === step ? '#3a2408' : i < step ? '#9ff0cf' : '#6fae97';
+          c.font = '900 12.5px ' + F; c.textAlign = 'center';
+          c.fillText((i < step ? '✓ ' : '') + t, x + 48, y + 11.5, 92);
+        });
+      };
+      const drawBtns = () => {
+        for (const b of posButtons(mmRuntime.g)) {
+          if (b.disabled) { c.fillStyle = '#2c3833'; c.strokeStyle = '#4a5a53'; }
+          else if (b.want) { const gd = c.createLinearGradient(0, b.y, 0, b.y + b.h); gd.addColorStop(0, '#ffd166'); gd.addColorStop(1, '#f4a72c'); c.fillStyle = gd; c.strokeStyle = '#fff3d6'; }
+          else { c.fillStyle = '#175c48'; c.strokeStyle = '#7ee0c0'; }
+          c.lineWidth = 2; rr(b.x, b.y, b.w, b.h, 10); c.fill(); c.stroke();
+          c.fillStyle = b.disabled ? '#7d8b86' : b.want ? '#3a2408' : '#ffffff';
+          c.font = '900 ' + (b.h > 40 ? 20 : 17) + 'px ' + F; c.textAlign = 'center';
+          c.fillText(b.label + (b.disabled ? ' ✕' : ''), b.x + b.w / 2, b.y + b.h / 2 + 1, b.w - 6);
+        }
+      };
       c.textAlign = 'center';
       if (!T.cust && T.state !== 'done') {
-        c.fillStyle = '#9ff0cf'; c.font = '800 34px ' + mmRuntime.EMOJI_FONT; c.fillText('جاهز', mmRuntime.TSW / 2, 82);
-        c.fillStyle = '#6fae97'; c.font = '700 16px ' + mmRuntime.EMOJI_FONT; c.fillText('مستني الزبون الجاي على السير', mmRuntime.TSW / 2, 124);
-        if (mmRuntime.g.maint && mmRuntime.g.maint.belt) { c.fillStyle = '#ffb3a3'; c.fillText('⚠ السير بطيء · محتاج صيانة', mmRuntime.TSW / 2, 160); }
+        c.fillStyle = '#9ff0cf'; c.font = '900 40px ' + F; c.fillText('✓ جاهز', W / 2, 78);
+        c.fillStyle = '#cfe9dc'; c.font = '800 16px ' + F; c.fillText('مستني الزبون الجاي على السير', W / 2, 118);
+        c.fillStyle = '#6fae97'; c.font = '700 13px ' + F; c.fillText('١ دوس المنتجات على السير · ٢ اختار الدفع · ٣ طلّع الباقي', W / 2, 146, W - 16);
+        if (mmRuntime.g.maint && mmRuntime.g.maint.belt) { c.fillStyle = '#ffb3a3'; c.font = '800 15px ' + F; c.fillText('⚠ السير بطيء · محتاج صيانة', W / 2, 174); }
+      } else if (T.state === 'change') {
+        const remain = Math.max(0, T.change - (T.given || 0));
+        c.textAlign = 'right'; c.fillStyle = '#ffd166'; c.font = '900 15px ' + F;
+        c.fillText('٣ · الباقي للزبون', W - 10, 40);
+        c.fillStyle = '#ffffff'; c.font = '900 34px ' + F;
+        c.fillText(remain + ' ج', W - 10, 68);
+        c.textAlign = 'left'; c.fillStyle = '#cfe9dc'; c.font = '800 13.5px ' + F;
+        c.fillText('الإجمالي ' + T.total + ' · دفع ' + T.tender, 10, 42);
+        c.fillText('الباقي كله ' + T.change + ' · طلّعت ' + (T.given || 0), 10, 64);
+        if (T.err > 0) { c.fillStyle = '#ff9a86'; c.fillText('⚠ لسه فاضل ' + remain, 10, 78); }
+        drawBtns();
       } else {
-        const last = (T.lines || []).slice(-1)[0], chg = T.state === 'change';
-        c.fillStyle = '#8fcbb4'; c.font = '700 14px ' + mmRuntime.EMOJI_FONT;
-        if (!chg) c.fillText(last ? mmRuntime.ITEMS[mmRuntime.IDX[last.id]].emoji + ' ' + mmRuntime.ITEMS[mmRuntime.IDX[last.id]].name + ' ×' + last.q : 'فاتورة جديدة', mmRuntime.TSW / 2, 40, mmRuntime.TSW - 16);
-        c.fillStyle = '#ffffff'; c.font = '900 ' + (chg ? 26 : 38) + 'px ' + mmRuntime.EMOJI_FONT;
-        c.fillText((T.state === 'done' ? (T.lastTotal || 0) : T.total) + ' ج', mmRuntime.TSW / 2, chg ? 44 : 76);
-        let st = '', col = '#9ff0cf';
-        if (T.state === 'scan') st = 'دوس المنتج نفسه على السير · ' + T.scanI + '/' + ((T.units || []).length);
-        else if (T.state === 'pay') { st = 'الزبون اختار ' + PN[T.want || 'cash'][1] + ' ' + PN[T.want || 'cash'][0] + (T.change ? ' · هيدفع ' + T.tender : ''); col = '#ffd166'; }
-        else if (T.state === 'change') { st = 'دفع ' + T.tender + ' · الباقي ' + T.change + ' · طلّعت ' + (T.given || 0); col = '#ffd166'; }
-        else if (T.state === 'paying') st = 'جاري الدفع…';
-        else if (T.state === 'done') { st = '✓ تم · شكرًا'; col = '#8be28b'; }
-        c.fillStyle = T.err > 0 ? '#ff9a86' : col; c.font = '800 15px ' + mmRuntime.EMOJI_FONT; c.fillText(T.err > 0 ? '⚠ ' + st : st, mmRuntime.TSW / 2, chg ? 70 : 104, mmRuntime.TSW - 12);
-        if (T.state === 'scan') { const n = Math.max(1, (T.units || []).length); c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(20, 132, mmRuntime.TSW - 40, 12); c.fillStyle = '#35d07f'; c.fillRect(20, 132, (mmRuntime.TSW - 40) * T.scanI / n, 12); }
-        for (const b of posButtons(mmRuntime.g)) {
-          c.fillStyle = b.disabled ? '#33413c' : b.want ? '#b9821e' : '#175c48';
-          c.strokeStyle = b.want ? '#ffd166' : '#3f9d7c'; c.lineWidth = 2;
-          c.beginPath(); if (c.roundRect) c.roundRect(b.x, b.y, b.w, b.h, 7); else c.rect(b.x, b.y, b.w, b.h); c.fill(); c.stroke();
-          c.fillStyle = b.disabled ? '#7d8b86' : '#ffffff'; c.font = '900 ' + (b.h > 40 ? 19 : 17) + 'px ' + mmRuntime.EMOJI_FONT;
-          c.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 1, b.w - 6);
+        steps(32);
+        const lines = T.lines || [];
+        if (T.state === 'scan') {
+          // بنود الفاتورة يمين (آخر ٤) والإجمالي كبير شمال
+          c.textAlign = 'right'; c.font = '800 14px ' + F;
+          if (!lines.length) { c.fillStyle = '#8fcbb4'; c.fillText('فاتورة جديدة · دوس أول منتج على السير', W - 12, 84, 196); }
+          lines.slice(-4).forEach((l, i) => {
+            const it = mmRuntime.ITEMS[mmRuntime.IDX[l.id]];
+            c.fillStyle = i === Math.min(3, lines.length - 1) ? '#ffffff' : '#a9d8c4';
+            c.fillText(it.emoji + ' ' + it.name + ' ×' + l.q + '  =  ' + (l.q * l.p) + ' ج', W - 12, 74 + i * 22, 196);
+          });
+          c.fillStyle = 'rgba(255,209,102,.14)'; c.strokeStyle = '#ffd166'; c.lineWidth = 1.5;
+          rr(10, 58, 104, 78, 12); c.fill(); c.stroke();
+          c.textAlign = 'center'; c.fillStyle = '#ffd166'; c.font = '800 13px ' + F; c.fillText('الإجمالي', 62, 76);
+          c.fillStyle = '#ffffff'; c.font = '900 32px ' + F; c.fillText(T.total + ' ج', 62, 108, 100);
+          c.fillStyle = T.err > 0 ? '#ff9a86' : '#9ff0cf'; c.font = '900 15px ' + F;
+          c.fillText((T.err > 0 ? '⚠ ' : '') + 'دوس المنتج نفسه على السير · اتمسح ' + T.scanI + ' من ' + ((T.units || []).length), W / 2, 156, W - 12);
+          const n = Math.max(1, (T.units || []).length);
+          c.fillStyle = 'rgba(255,255,255,.18)'; rr(16, 172, W - 32, 14, 7); c.fill();
+          c.fillStyle = '#35d07f'; if (T.scanI > 0) { rr(16 + (W - 32) * (1 - T.scanI / n), 172, (W - 32) * T.scanI / n, 14, 7); c.fill(); }
+        } else {
+          const done = T.state === 'done';
+          c.fillStyle = '#ffd166'; c.font = '800 14px ' + F;
+          c.fillText(done ? 'الإجمالي المدفوع' : 'الإجمالي', W / 2, 68);
+          c.fillStyle = '#ffffff'; c.font = '900 44px ' + F;
+          c.fillText((done ? (T.lastTotal || 0) : T.total) + ' ج', W / 2, 100);
+          let st = '', col = '#9ff0cf';
+          if (T.state === 'pay') { st = 'الزبون اختار ' + PN[T.want || 'cash'][1] + ' ' + PN[T.want || 'cash'][0] + (T.change ? ' · هيدفع ' + T.tender + ' والباقي ' + T.change : '') + ' · دوس طريقة الدفع'; col = '#ffd166'; }
+          else if (T.state === 'paying') st = 'جاري الدفع…';
+          else if (done) { st = '✓ تم الدفع · شكرًا، الزبون الجاي'; col = '#8be28b'; }
+          c.fillStyle = T.err > 0 ? '#ff9a86' : col; c.font = '900 14.5px ' + F;
+          c.fillText((T.err > 0 ? '⚠ ' : '') + st, W / 2, 124, W - 12);
+          drawBtns();
         }
       }
     }

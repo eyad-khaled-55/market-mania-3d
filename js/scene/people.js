@@ -18,6 +18,8 @@ function drawPerson(P) {
     const dep = (P.x - cam.p[0]) * cam.f[0] + (1.0 - cam.p[1]) * cam.f[1] + (P.z - cam.p[2]) * cam.f[2];
     autoLod = dep > 9 ? 2 : dep > 5.2 ? 1 : 0;
   }
+  // v2-24: موديل محوّل قريب (LOD0) خلف flag؛ بعيد/هويات خاصة = إجرائي كما هو
+  if (mmRuntime.drawModelPerson && mmRuntime.drawModelPerson(P, P.lod === undefined ? autoLod : P.lod)) return;
   const s = P.scale, yaw = P.yaw, t = P.t || 0, seed = P.seed || 0;
   const w = P.w || {};
   const mv = w.mv !== undefined ? w.mv : (P.moving ? 1 : 0);

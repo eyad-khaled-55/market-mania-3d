@@ -2,6 +2,7 @@
 // نُقل ميكانيكيًا من v2-8: نفس المنطق والأرقام وترتيب التهيئة؛ الحالة المشتركة عبر mmRuntime.
 export function install_menus(mmRuntime) {
   mmRuntime.howTo = howTo;
+  mmRuntime.showTutCard = showTutCard;
   mmRuntime.showStart = showStart;
   mmRuntime.confirmPanel = confirmPanel;
   mmRuntime.showSettings = showSettings;
@@ -46,6 +47,54 @@ function howTo() {
     mmRuntime.box.querySelector('#mm-back').onclick = () => (mmRuntime.g.phase === 'start' ? showStart() : showPause());
   }
 
+// بطاقة التعليم الأولى / المساعدة (مرحلة 5، واجهة بس): ٦ خطوات اختيارية
+// قابلة للتخطي. mode: 'first' أول محل جديد، 'help' إعادة فتح من الاستراحة،
+// 'info' قراءة من القائمة الرئيسية من غير ما تستهلك أول مرة.
+// الحالة في meta.tutSeen (حقل إضافي آمن جنب tutDone): بعد الإكمال/التخطي
+// ما تظهرش تاني إلا بطلب اللاعب، واللاعب القديم (متابعة) ما بتظهرلوش أصلًا.
+function showTutCard(mode) {
+    const { setPanel, hidePanel, saveMeta, toast } = mmRuntime;
+    const steps = [
+      ['🎮 التحكم', 'لاب: WASD للحركة والماوس للنظر، E تفاعل، F كاشير/إدارة، Esc تحرير الماوس. موبايل: اسحب شمال تتحرك ويمين تبص حواليك.'],
+      ['🔴 افتح المحل', 'كل يوم يبدأ مغلق. رصّ ورتّب الأول، وبعدين اقلب يافطة «مفتوح» عند باب الشارع بـ E.'],
+      ['🚚 اطلب منتجات', 'من كمبيوتر الإدارة افتح «المورد»، زوّد كراتين بالـ + ودوس «اطلب». المندوب هيوصلها لمنطقة الاستلام بره.'],
+      ['📦 عبّي الرفوف', 'خد الكرتونة بـ E وحطها في أي قسم فاضي مناسب: الناشف للرف الخشب، والمشروبات واللحوم لتلاجاتهم.'],
+      ['🧾 الكاشير', 'روح للكاشير الفيزيائي ودوس F. دوس كل منتج نفسه على السير، وبعد آخر قطعة اختار الدفع من الشاشة وطلّع الباقي.'],
+      ['🌙 إنهاء اليوم', 'اليوم من ١٢ لـ ٩ وبيخلص لما آخر زبون يمشي. شوف حسابك (إيجار وكهربا ومرتبات وصافي)، والحفظ بيتم آخر اليوم.'],
+    ];
+    const first = mode === 'first', info = mode === 'info';
+    setPanel('<section class="mm-tutcard"><h2>🎓 ' + (first ? 'أهلًا بيك في محلك!' : 'التعليم والمساعدة') + '</h2>' +
+      '<p class="sub">' + (first ? '٦ خطوات سريعة تخليك تبدأ صح. التعليم اختياري وتقدر تتخطاه في أي وقت.' : '٦ خطوات الأساس: تحكم، فتح، طلب، تعبئة، كاشير، وإنهاء اليوم.') + '</p>' +
+      '<div class="mm-tutsteps">' + steps.map((s, i) =>
+        '<div class="mm-tutstep"><span class="n">' + (i + 1) + '</span><div><b>' + s[0] + '</b><small>' + s[1] + '</small></div></div>').join('') + '</div>' +
+      '<div class="mm-tutbtns">' +
+      (info ? '<button class="mm-btn" id="mm-tut-ok">تمام، فهمت</button>'
+        : '<button class="mm-btn" id="mm-tut-go">🎓 ' + (first ? 'ابدأ التعليم خطوة بخطوة' : 'ابدأ التعليم من الأول') + '</button>' +
+          '<button class="mm-btn2" id="mm-tut-no">' + (first ? 'تخطّي · هلعب لوحدي' : 'إغلاق') + '</button>') +
+      '</div>' +
+      (first ? '<p class="mm-tutnote">تقدر ترجع للتعليم في أي وقت من زر «🎓 التعليم والمساعدة» في شاشة الاستراحة (⚙️).</p>' : '') +
+      '</section>');
+    mmRuntime.panel.classList.add('menu');
+    const back = () => { if (info || mmRuntime.g.phase !== 'playing') showStart(); else showPause(); };
+    const ok = mmRuntime.box.querySelector('#mm-tut-ok');
+    if (ok) ok.onclick = back;
+    const go = mmRuntime.box.querySelector('#mm-tut-go');
+    if (go) go.onclick = () => {
+      mmRuntime.meta.tutSeen = true; saveMeta();
+      mmRuntime.g.tut = { step: 0, ordered: false, placed: false, priced: false, sold: false };
+      mmRuntime.paused = false; hidePanel(); mmRuntime.panel.classList.remove('menu');
+    };
+    const no = mmRuntime.box.querySelector('#mm-tut-no');
+    if (no) no.onclick = () => {
+      if (first) {   // التخطي قرار نهائي لحد ما اللاعب يطلب التعليم بنفسه
+        mmRuntime.meta.tutSeen = true; mmRuntime.meta.tutDone = true; saveMeta();
+        mmRuntime.g.tut = null; mmRuntime.paused = false; hidePanel(); mmRuntime.panel.classList.remove('menu');
+        toast('تمام · كمّل يومك، والتعليم موجود في الاستراحة لو احتجته', 3000);
+      } else back();
+    };
+    const f = go || ok; if (f) f.focus();
+  }
+
 function showStart() {
     if (mmRuntime.togglePhoto) mmRuntime.togglePhoto(false);   // القائمة الرئيسية: لا تصوير ولا HUD مخفي
     const { loadSave, setPanel, stageRect, achCount, dailyBestToday, showAch, dailyIntro, sandboxIntro } = mmRuntime;
@@ -64,6 +113,7 @@ function showStart() {
       '<div class="mm-row2"><button class="mm-btn2" id="mm-how">❓ طريقة اللعب</button><button class="mm-btn2" id="mm-set">⚙️ الإعدادات</button></div>' +
       '<div class="mm-row2"><button class="mm-btn2" id="mm-ach">🏆 الإنجازات ' + achCount() + '/' + mmRuntime.CONFIG.achievements.length + '</button><button class="mm-btn2" id="mm-daily">📅 التحدي اليومي' + (dailyBestToday() != null ? ' · ' + dailyBestToday() : '') + '</button><button class="mm-btn2" id="mm-sb">🧪 التجربة</button></div>' +
       '<div class="mm-keys">💻 <b>W</b> قدام · <b>S</b> ورا · <b>A</b> شمال · <b>D</b> يمين · نقرة واحدة تمسك الماوس وبعدها النظر بحركته لوحده · <b>Esc</b> تحرير · <b>E</b> تفاعل · <b>F</b> كاشير/إدارة &nbsp;|&nbsp; 👆 أو باللمس</div>' +
+      '<button class="mm-btn2" id="mm-tuthelp">🎓 التعليم والمساعدة</button>' +
       '</section></div>');
     mmRuntime.panel.classList.add('menu');
     const b = mmRuntime.box.querySelector('#mm-go');
@@ -72,6 +122,7 @@ function showStart() {
     if (c) c.onclick = () => continueRun(sd);
     mmRuntime.box.querySelector('#mm-set').onclick = () => showSettings(showStart);
     mmRuntime.box.querySelector('#mm-how').onclick = howTo;
+    mmRuntime.box.querySelector('#mm-tuthelp').onclick = () => showTutCard('info');
     mmRuntime.box.querySelector('#mm-ach').onclick = () => showAch(showStart);
     mmRuntime.box.querySelector('#mm-daily').onclick = dailyIntro;
     mmRuntime.box.querySelector('#mm-sb').onclick = sandboxIntro;
@@ -95,7 +146,7 @@ function showSettings(back) {
     mmRuntime.panel.classList.add('menu');
     mmRuntime.box.querySelector('#s-snd').onclick = (e) => { mmRuntime.meta.sound = !mmRuntime.meta.sound; saveMeta(); sndSetOn(mmRuntime.meta.sound); sndInit(); if (mmRuntime.meta.sound) snd('ding'); e.target.textContent = mmRuntime.meta.sound ? 'شغال' : 'مقفول'; };
     mmRuntime.box.querySelector('#s-sens').oninput = (e) => { mmRuntime.meta.sens = +e.target.value / 100; mmRuntime.box.querySelector('#s-sv').textContent = mmRuntime.meta.sens.toFixed(1) + '×'; saveMeta(); };
-    mmRuntime.box.querySelector('#s-tut').onclick = (e) => { mmRuntime.meta.tutDone = !mmRuntime.meta.tutDone; saveMeta(); e.target.textContent = mmRuntime.meta.tutDone ? 'متخطّي' : 'هيشتغل'; };
+    mmRuntime.box.querySelector('#s-tut').onclick = (e) => { mmRuntime.meta.tutDone = !mmRuntime.meta.tutDone; if (!mmRuntime.meta.tutDone) mmRuntime.meta.tutSeen = false; saveMeta(false, true); e.target.textContent = mmRuntime.meta.tutDone ? 'متخطّي' : 'هيشتغل'; };
     mmRuntime.box.querySelector('#s-back').onclick = back;
     mmRuntime.box.querySelector('#s-reset').onclick = () => confirmPanel('تمسح كل التقدم؟', 'المحل المحفوظ وأعلى نتيجة والإنجازات ونتايج التحدي والتعليم هيرجعوا من الأول. مش هينفع تتراجع.', 'امسح كله', resetAll, () => showSettings(back));
   }
@@ -103,7 +154,7 @@ function showSettings(back) {
 function resetAll() {
     const { clearSave, saveMeta } = mmRuntime;
     mmRuntime.runMode = 'story'; clearSave(); mmRuntime.best = 0; try { mmRuntime.store.set(0); } catch (e) {}
-    mmRuntime.meta.tutDone = false; mmRuntime.meta.ach = {}; mmRuntime.meta.earned = 0; mmRuntime.meta.daily = {}; mmRuntime.meta.dailyBest = null; saveMeta(true);
+    mmRuntime.meta.tutDone = false; mmRuntime.meta.tutSeen = false; mmRuntime.meta.ach = {}; mmRuntime.meta.earned = 0; mmRuntime.meta.daily = {}; mmRuntime.meta.dailyBest = null; saveMeta(true);
     toMenu(true);
   }
 
@@ -124,6 +175,7 @@ function showPause() {
       (mmRuntime.runMode === 'sandbox' ? '<button class="mm-btn2" id="p-tools" style="border-color:#7ee0c0;color:#9af0d2">🧪 أدوات التجربة</button>' : '') +
       '<div class="mm-row2"><button class="mm-btn2" id="p-ach">🏆 الإنجازات</button><button class="mm-btn2" id="p-set">⚙️ الإعدادات</button></div>' +
       '<button class="mm-btn2" id="p-photo">📸 وضع التصوير</button>' +
+      '<button class="mm-btn2" id="p-tut">🎓 التعليم والمساعدة</button>' +
       '<button class="mm-btn2" id="p-how">❓ إزاي ألعب</button>' +
       '<button class="mm-btn2" id="p-menu">🏠 القايمة الرئيسية</button></div>');
     mmRuntime.panel.classList.add('menu');
@@ -133,6 +185,7 @@ function showPause() {
     { const tb = mmRuntime.box.querySelector('#p-tools'); if (tb) tb.onclick = sbTools; }
     mmRuntime.box.querySelector('#p-photo').onclick = () => { mmRuntime.paused = false; hidePanel(); togglePhoto(true); };
     mmRuntime.box.querySelector('#p-how').onclick = howTo;
+    mmRuntime.box.querySelector('#p-tut').onclick = () => showTutCard('help');
     mmRuntime.box.querySelector('#p-menu').onclick = () => confirmPanel('ترجع للقايمة؟', mmRuntime.runMode === 'sandbox' ? 'وضع التجربة مش بيتحفظ · محلك الأصلي سليم زي ما هو.' : mmRuntime.runMode === 'daily' ? 'التحدي هيضيع · تقدر تجرّبه تاني.' : 'اليوم الحالي هيضيع · الحفظ بيتعمل آخر كل يوم.', 'ارجع للقايمة', () => toMenu(false), showPause);
   }
 
@@ -144,7 +197,11 @@ function startRun() {
     clearSave();
     mmRuntime.actors = []; mmRuntime.floats = []; mmRuntime.queueSeq = 0; mmRuntime.player.x = mmRuntime.MGMT_SPOT[0]; mmRuntime.player.z = mmRuntime.MGMT_SPOT[1]; mmRuntime.player.yaw = Math.PI; mmRuntime.look.pitch = 0; mmRuntime.player.carry = null; mmRuntime.player.carryQty = 0;
     mmRuntime.g = fresh(1, mmRuntime.E.startCash, {}); mmRuntime.g.evPlan = null; hidePanel(); mmRuntime.panel.classList.remove('menu'); closeShop(); mmRuntime.paused = false;
-    if (!mmRuntime.meta.tutDone) { mmRuntime.g.tut = { step: 0, ordered: false, placed: false, priced: false, sold: false }; }
+    // أول محل جديد بس: بطاقة تعليم اختيارية (موقوفة لحد ما يختار). اللي شافها
+    // قبل كده ولسه ما خلصش/تخطاش يكمل التعليم الموجه زي ما كان، والمتابعة
+    // (لاعب قديم عنده تقدم) ما بتظهرلوش البطاقة أبدًا.
+    if (!mmRuntime.meta.tutDone && !mmRuntime.meta.tutSeen) { mmRuntime.paused = true; showTutCard('first'); }
+    else if (!mmRuntime.meta.tutDone) { mmRuntime.g.tut = { step: 0, ordered: false, placed: false, priced: false, sold: false }; }
   }
 
 function continueRun(sd) {

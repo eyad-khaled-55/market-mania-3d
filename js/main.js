@@ -11,6 +11,7 @@ import { install_lighting } from './engine/lighting.js';
 import { install_camera } from './engine/camera.js';
 import { install_geometry } from './engine/geometry.js';
 import { install_people } from './scene/people.js';
+import { install_models } from './scene/models.js';
 import { install_audio } from './audio/audio.js';
 import { install_products } from './scene/products.js';
 import { install_text } from './scene/text-and-icons.js';
@@ -77,6 +78,7 @@ const modules = {
   camera: install_camera(mmRuntime),
   geometry: install_geometry(mmRuntime),
   people: install_people(mmRuntime),
+  models: install_models(mmRuntime),
   audio: install_audio(mmRuntime),
   products: install_products(mmRuntime),
   text: install_text(mmRuntime),
@@ -140,6 +142,7 @@ modules.lighting.init();
 modules.camera.init();
 modules.geometry.init();
 modules.people.init();
+modules.models.init();
 modules.audio.init();
 modules.products.init();
 modules.text.init();

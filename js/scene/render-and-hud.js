@@ -50,11 +50,11 @@ function draw() {
       if (asg.second) drawPerson({
         x:mmRuntime.TILL2_SPOT[0],z:mmRuntime.TILL2_SPOT[1],yaw:faceYaw(mmRuntime.TILL2_SPOT, mmRuntime.SERVICE2),scale:1.04,phase:mmRuntime.clock*6,moving:false,hop:mmRuntime.g.c2.cust?Math.abs(Math.sin(mmRuntime.clock*10))*.04:0,
         skin:'#c98a5f',shirt:'#2a9d8f',pants:'#26324a',hair:'#1b1b1b',shoe:'#2a2a30',lash:1,style:'tee',tag:1,
-        w:{off:mmRuntime.g.c2.cust?1:0},offerPulse:mmRuntime.g.c2.cust?.5+.5*Math.sin(mmRuntime.clock*6):0,hairStyle:'hijab',veil:'#e06c9f',apron:'#f4efe2',longSleeve:true,mood:'happy',t:mmRuntime.clock,seed:2.2+asg.second.uid });
+        modelKind:'cashier',staff:1,animHint:mmRuntime.g.c2.cust?'Scan':'Idle',w:{off:mmRuntime.g.c2.cust?1:0},offerPulse:mmRuntime.g.c2.cust?.5+.5*Math.sin(mmRuntime.clock*6):0,hairStyle:'hijab',veil:'#e06c9f',apron:'#f4efe2',longSleeve:true,mood:'happy',t:mmRuntime.clock,seed:2.2+asg.second.uid });
       if (asg.main && !mmRuntime.tillMode) drawPerson({   // القرب بس ما يخفيش الموظف وهو بيخدم
         x:mmRuntime.TILL_SPOT[0],z:mmRuntime.TILL_SPOT[1],yaw:faceYaw(mmRuntime.TILL_SPOT, mmRuntime.SERVICE_SPOT),scale:1.02,phase:mmRuntime.clock*6,moving:false,hop:mmRuntime.g.c1.cust?Math.abs(Math.sin(mmRuntime.clock*10))*.04:0,
         skin:'#dda173',shirt:'#457b9d',pants:'#26324a',hair:'#1b1b1b',shoe:'#2a2a30',style:'tee',tag:1,
-        w:{off:mmRuntime.g.c1.cust?1:0},offerPulse:mmRuntime.g.c1.cust?.5+.5*Math.sin(mmRuntime.clock*6):0,hairStyle:'short',apron:'#f4efe2',longSleeve:true,mood:'happy',t:mmRuntime.clock,seed:7.7+asg.main.uid });
+        modelKind:'cashier',staff:1,animHint:mmRuntime.g.c1.cust?'Scan':'Idle',w:{off:mmRuntime.g.c1.cust?1:0},offerPulse:mmRuntime.g.c1.cust?.5+.5*Math.sin(mmRuntime.clock*6):0,hairStyle:'short',apron:'#f4efe2',longSleeve:true,mood:'happy',t:mmRuntime.clock,seed:7.7+asg.main.uid });
     }
     { let wi = -1;
     for (const w of mmRuntime.workers()) {
@@ -64,11 +64,11 @@ function draw() {
       const look = w.role==='door' ? {skin:'#c98a5f',shirt:'#1d3557',pants:'#14213d',cap:'#14213d',style:'vest',apron:'#f2c200',beard:'stache',scale:1.06,build:1.12}
         : w.role==='organizer' ? {skin:'#c98a5f',shirt:['#2a9d8f','#457b9d','#6a994e','#9d4edd'][wi%4],pants:'#39424e',apron:'#f4efe2',scale:.98}
         : {skin:'#dda173',shirt:['#f3a712','#e4572e','#ffd166','#90be6d'][wi%4],pants:'#3b4a6b',cap:'#2a9d8f',apron:'#f4efe2',scale:1};
-      drawPerson(Object.assign({w:a.w,x:a.x,z:a.z,yaw:a.yaw,phase:a.phase,moving:a.moving,hop:a.st==='place'?Math.abs(Math.sin(mmRuntime.clock*9))*.03:0,stride:.6,
+      drawPerson(Object.assign({animHint:a.st==='place'?'Stock':a.st==='pick'?'Pick':(a.qty>0&&a.moving)?'Carry':undefined,w:a.w,x:a.x,z:a.z,yaw:a.yaw,phase:a.phase,moving:a.moving,hop:a.st==='place'?Math.abs(Math.sin(mmRuntime.clock*9))*.03:0,stride:.6,
         hair:'#2b1b12',shoe:'#26262b',hairStyle:'short',longSleeve:true,carry:a.qty>0?a.id:null,mood:w.role==='door'?'ok':'happy',t:mmRuntime.clock,seed:3.1+w.uid*1.37},look));
     } }
     if (mmRuntime.g.courier) { const c = mmRuntime.g.courier; const cw = c.w || (c.w = { mv: 1 }); smoothTo(cw, 'mv', c.moving ? 1 : 0, 1 / 60, 9 * 1); smoothTo(cw, 'car', c.st === 'in' ? 1 : 0, 1 / 60, 6); drawPerson({
-      w: cw, style: 'vest', apron: '#f2c200', stride: 0.62, x: c.x, z: c.z, yaw: c.yaw, scale: 1.0, phase: c.phase, moving: c.moving, hop: 0,
+      animHint:c.st==='in'?'Carry':undefined, w: cw, style: 'vest', apron: '#f2c200', stride: 0.62, x: c.x, z: c.z, yaw: c.yaw, scale: 1.0, phase: c.phase, moving: c.moving, hop: 0,
       skin: '#c98a5f', shirt: '#e4572e', pants: '#2d3047', hair: '#1b1b1b', shoe: '#26262b',
       hairStyle: 'short', cap: '#e4572e', beard: 'stache', carry: c.st === 'in' ? 'bread' : null, mood: 'happy', t: mmRuntime.clock, seed: 5.5,
     }); }
@@ -80,6 +80,9 @@ function draw() {
       const sway = 0;   // لا زحزحة جانبية تفصل الشخص عن سلته/عربيته أو مكانه في الطابور
       const drawYaw = a.yaw + (busy && !a.moving ? Math.sin(mmRuntime.clock * 0.8 + a.sway) * 0.035 : 0);
       drawPerson({
+        animHint: a.state === 'flee' ? 'Run' : (a.kind === 'trolley' || a.cart) && a.moving ? 'PushCart'
+          : a.state === 'shelfWait' ? 'Pick' : a.state === 'queue' ? 'Wait'
+          : (a.state === 'atCounter' || a.state === 'atCounter2') ? 'Pay' : undefined,
         x: a.x, z: a.z, yaw: drawYaw,
         scale: a.scale, phase: a.phase, moving: a.moving, hop: Math.abs(Math.sin(mmRuntime.clock * 12)) * a.hop * 0.3,
         skin: a.skin, shirt: a.shirt, pants: a.pants, hair: a.hair, shoe: a.shoe, veil: a.veil,
@@ -92,9 +95,11 @@ function draw() {
       });
       if ((a.kind === 'trolley' || a.cart) && a.state !== 'atCounter' && a.state !== 'atCounter2') {
         const cx = a.x + Math.sin(drawYaw) * 0.78, cz = a.z + Math.cos(drawYaw) * 0.78;
-        mmRuntime.wbox(cx, 0.52, cz, 0.62, 0.52, 0.92, drawYaw, '#b8c3cc', { grad: true });
-        mmRuntime.wbox(cx, 0.26, cz, 0.5, 0.05, 0.8, drawYaw, '#8e9aa6', {});
-        mmRuntime.wbox(a.x + Math.sin(drawYaw) * 0.38, 0.9, a.z + Math.cos(drawYaw) * 0.38, 0.6, 0.05, 0.05, drawYaw, '#6b7782', {});
+        if (!(mmRuntime.drawModel && mmRuntime.drawModel('cart', cx, 0, cz, drawYaw, 1, 1, 1, { region: 1, cacheId: 'cart' }))) {
+          mmRuntime.wbox(cx, 0.52, cz, 0.62, 0.52, 0.92, drawYaw, '#b8c3cc', { grad: true });
+          mmRuntime.wbox(cx, 0.26, cz, 0.5, 0.05, 0.8, drawYaw, '#8e9aa6', {});
+          mmRuntime.wbox(a.x + Math.sin(drawYaw) * 0.38, 0.9, a.z + Math.cos(drawYaw) * 0.38, 0.6, 0.05, 0.05, drawYaw, '#6b7782', {});
+        }
         let ci = 0; (a.basket || []).forEach((b) => { for (let u = 0; u < Math.min(b.qty, 3); u++) { mmRuntime.wbox(cx + (ci % 2 - 0.5) * 0.22, 0.86 + Math.floor(ci / 4) * 0.12, cz + ((ci >> 1) % 2 - 0.5) * 0.3, 0.18, 0.16, 0.24, drawYaw, mmRuntime.ITEMS[mmRuntime.IDX[b.id]].color, {}); ci++; } });
       }
       if ((mmRuntime.ENV.ov || mmRuntime.zoneOf(a.x, a.z) === mmRuntime.ENV.cz) && a.state !== 'leave') {

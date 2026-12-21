@@ -4,7 +4,7 @@ export function install_dom(mmRuntime) {
   mmRuntime.saveMeta = saveMeta;
   mmRuntime.toast = toast;
 
-function saveMeta(force) {
+function saveMeta(force, keepTut) {
     // دمج مع المخزن قبل الكتابة: تبويب قديم ما يمسحش إنجازات/earned أحدث
     // من تبويب تاني. force للمسح المتعمد بس (resetAll).
     try {
@@ -17,6 +17,10 @@ function saveMeta(force) {
             if (Number.isFinite(+mp.daily[k])) mmRuntime.meta.daily[k] = Math.max(+mmRuntime.meta.daily[k] || 0, +mp.daily[k]);
           });
           if (mp.dailyBest != null && Number.isFinite(+mp.dailyBest)) mmRuntime.meta.dailyBest = mmRuntime.meta.dailyBest == null ? +mp.dailyBest : Math.max(mmRuntime.meta.dailyBest, +mp.dailyBest);
+          // إكمال/تخطي التعليم من تبويب تاني ما يرجعش يظهر هنا (اتجاه واحد بس)،
+          // إلا لو اللاعب نفسه أعاد تفعيله من الإعدادات في التبويب ده (keepTut).
+          if (!keepTut && mp.tutDone) mmRuntime.meta.tutDone = true;
+          if (!keepTut && mp.tutSeen) mmRuntime.meta.tutSeen = true;
         }
       }
       localStorage.setItem(mmRuntime.CONFIG.metaKey, JSON.stringify(mmRuntime.meta));
@@ -77,7 +81,7 @@ mmRuntime.goalEl = mmRuntime.$('mm-goal');
 mmRuntime.gearEl = mmRuntime.$('mm-gear');
 mmRuntime.toastEl = mmRuntime.$('mm-toast');
 // ---------- إعدادات اللاعب (بتتحفظ لوحدها) ----------
-mmRuntime.meta = { tutDone: false, sens: 1, sound: true, ach: {}, earned: 0, daily: {}, dailyBest: null };
+mmRuntime.meta = { tutDone: false, tutSeen: false, sens: 1, sound: true, ach: {}, earned: 0, daily: {}, dailyBest: null };
 mmRuntime.runMode = 'story';
 // story | sandbox | daily
 mmRuntime.unlockSnd = () => { sndSetOn(mmRuntime.meta.sound); sndInit(); };
@@ -89,6 +93,7 @@ try {
     if (mp && typeof mp === 'object' && !Array.isArray(mp)) Object.assign(mmRuntime.meta, mp);
   } catch (e) {}
 mmRuntime.meta.tutDone = !!mmRuntime.meta.tutDone;
+mmRuntime.meta.tutSeen = !!mmRuntime.meta.tutSeen;   // حقل إضافي: meta قديمة من غيره = لسه ما شافش بطاقة التعليم
 mmRuntime.meta.sound = mmRuntime.meta.sound !== false;
 mmRuntime.meta.sens = Number.isFinite(+mmRuntime.meta.sens) ? mmRuntime.clamp(+mmRuntime.meta.sens, 0.4, 2) : 1;
 mmRuntime.meta.earned = Number.isFinite(+mmRuntime.meta.earned) ? Math.max(0, +mmRuntime.meta.earned) : 0;

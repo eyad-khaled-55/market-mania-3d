@@ -117,25 +117,37 @@ function posHTML() {   // إعدادات وإحصاءات بس في الإدار
 function homeHTML(night) {
     const { affordableCount, ensureV2, debtSummary, pendingList } = mmRuntime;
     const lowN = mmRuntime.lowItems().length, upN = affordableCount();
+    // وصف قصير تحت اسم كل بلاطة: الأيقونة والاسم والفايدة من نظرة واحدة (عرض بس).
+    const DESC = { order: 'اطلب بضاعة من الموردين', price: 'حدد سعر كل منتج', pos: 'طرق الدفع ومبيعات الكاشير',
+      online: 'اجمع الطلب وسلّمه للمندوب', town: 'سمعة وطقس ومنافس', style: 'اسم المحل وألوانه',
+      money: 'حساب اليوم والإحصائيات', staff: 'وظّف وطوّر فريق الشغل', develop: 'ترقيات ورفوف وتوسعة' };
     const tile = (id, cls) => {
       const a = mmRuntime.APPS.find((x) => x.id === id);
       // بلاطة التطوير الموحدة شايلة بادجات الثلاثة: رفوف مستنية الوضع (!) والمعلّق لبكرة (⏳) واللي تقدر تشتريه (عدد).
       const devBd = () => { const parts = []; if (mmRuntime.g.unplaced.length) parts.push('!'); if (pendingList().length) parts.push('⏳'); if (upN) parts.push(upN);
         return parts.map((p, i) => '<i' + (i ? ' style="left:' + (-5 + i * 19) + 'px"' : '') + '>' + p + '</i>').join(''); };
       const bd = a.id === 'online' && ensureV2(mmRuntime.g).online.length ? '<i>' + ensureV2(mmRuntime.g).online.length + '</i>' : a.id === 'town' && ensureV2(mmRuntime.g).dirt.length >= 3 ? '<i>!</i>' : a.id === 'order' && (debtSummary().overdue || (lowN && !mmRuntime.cartCount())) ? '<i>!</i>' : a.id === 'pos' && mmRuntime.g.till && (mmRuntime.g.till.state === 'pay' || mmRuntime.g.till.state === 'change') ? '<i>!</i>' : a.id === 'develop' ? devBd() : a.id === 'staff' && pendingList().length ? '<i>⏳</i>' : '';
-      return { bd: bd, html: '<button class="mm-app' + (cls ? ' ' + cls : '') + (a.id === 'develop' ? ' mm-devtile' : a.id === 'money' ? ' mm-moneytile' : '') + '" data-tab="' + a.id + '" style="--c:' + a.col + '"><span class="ic">' + a.ico + bd + '</span><b>' + a.name + '</b></button>' };
+      return { bd: bd, html: '<button class="mm-app' + (cls ? ' ' + cls : '') + (a.id === 'develop' ? ' mm-devtile' : a.id === 'money' ? ' mm-moneytile' : '') + '" data-tab="' + a.id + '" style="--c:' + a.col + '"><span class="ic">' + a.ico + bd + '</span><b>' + a.name + '</b><small>' + (DESC[a.id] || '') + '</small></button>' };
     };
-    const group = (name, ids, cls) => {
+    const group = (name, hint, ids, cls) => {
       const ts = ids.map((id) => tile(id, cls));
-      return { bd: ts.some((t) => t.bd), html: '<section class="mm-grp"><h3 class="mm-grp-h">' + name + '</h3><div class="mm-grp-b">' + ts.map((t) => t.html).join('') + '</div></section>' };
+      return { bd: ts.some((t) => t.bd), html: '<section class="mm-grp"><h3 class="mm-grp-h">' + name + '<small>' + hint + '</small></h3><div class="mm-grp-b">' + ts.map((t) => t.html).join('') + '</div></section>' };
     };
-    const stock = group('المخزون', ['order'], 'mm-big'), sell = group('البيع', ['price', 'online']), people = group('الناس', ['staff']);
-    const dev = group('التطوير', ['develop', 'style']), money = group('الفلوس والمتابعة', ['money', 'town']);
+    const stock = group('📦 المخزون', 'البضاعة اللي هتبيعها', ['order'], 'mm-big'), sell = group('🏷️ البيع', 'الأسعار وطلبات الأونلاين', ['price', 'online']), people = group('👥 الناس', 'فريق الشغل', ['staff']);
+    const dev = group('🛠️ التطوير', 'كبّر وطوّر محلك', ['develop', 'style']), money = group('🧮 الفلوس والمتابعة', 'أرقامك وسمعة الحي', ['money', 'town']);
     const more = (gs) => '<details class="mm-more"><summary>باقي الإدارة' + (gs.some((g) => g.bd) ? '<i class="mm-dot"></i>' : '') + '</summary><div class="mm-more-b">' + gs.map((g) => g.html).join('') + '</div></details>';
     // النهار: المخزون الأول وأكبر، ثم البيع والناس؛ الليل: المتابعة والتطوير الأول. الباقي على بعد لمسة واحدة، مفيش وصول اتشال.
     const body = night ? money.html + dev.html + stock.html + more([sell, people])
       : stock.html + sell.html + people.html + more([dev, money]);
-    return '<div class="mm-desk">' + '<div class="mm-posbar">' + tile('pos', 'mm-posfixed').html + '</div>' + body + '</div>';
+    // أهم معلومات اليوم أولًا قبل المجموعات (عرض بس، نفس أرقام اللعبة).
+    const onN = ensureV2(mmRuntime.g).online.length;
+    const sum = '<div class="mm-desk-sum">' +
+      '<div class="mm-sumcard"><small>' + (night ? '🌙 نهاية اليوم' : mmRuntime.g.shopOpen ? '🟢 المحل مفتوح' : '🔴 المحل مغلق') + '</small><b>اليوم ' + mmRuntime.g.day + '</b></div>' +
+      '<div class="mm-sumcard good"><small>مبيعات النهاردة</small><b>' + mmRuntime.g.dayCoins + ' ج</b></div>' +
+      '<div class="mm-sumcard"><small>زباين اتخدموا</small><b>' + mmRuntime.g.served + '</b></div>' +
+      '<div class="mm-sumcard' + (lowN ? ' bad' : ' good') + '"><small>أصناف قربت تخلص</small><b>' + lowN + '</b></div>' +
+      '<div class="mm-sumcard' + (onN ? '' : ' good') + '"><small>طلبات أونلاين</small><b>' + onN + '</b></div></div>';
+    return '<div class="mm-desk">' + '<div class="mm-posbar">' + tile('pos', 'mm-posfixed').html + '</div>' + sum + body + '</div>';
   }
 
 // قائمة واحدة للترقيات والرفوف والتوسعة: ملخص فوق، وثلاثة أزرار أقسام (نفس data-tab القديمة

@@ -59,7 +59,7 @@ function posButtons(g) {   // مستطيلات منطقية ٣٢٠×٢٠٠ وا�
     const names = { cash: '💵 كاش', card: '💳 كارت', wallet: '📱 محفظة' };
     mmRuntime.CONFIG.pay.forEach((m, i) => out.push({ id: 'pay:' + m, x: 8 + i * 104, y: 132, w: 96, h: 56, label: names[m], want: T.want === m, disabled: !(g.pos && g.pos.accept[m]) }));
   } else if (T.state === 'change' && T.cust) {
-    const bs = [['chg:1','+1'],['chg:5','+5'],['chg:10','+10'],['chg:20','+20'],['chg:50','+50'],['chg:100','+100'],['chg:clr','↺ مسح'],['chg:all','الكل ' + T.change],['chg:ok','✓ OK']];
+    const bs = [['chg:1','+1'],['chg:5','+5'],['chg:10','+10'],['chg:20','+20'],['chg:50','+50'],['chg:100','+100'],['chg:clr','↺ مسح'],['chg:all','الكل ' + T.change],['chg:ok','✓ تأكيد']];
     bs.forEach((b, i) => out.push({ id: b[0], x: 8 + (i % 3) * 104, y: 84 + Math.floor(i / 3) * 38, w: 96, h: 35, label: b[1], want: b[0] === 'chg:ok' }));
   }
   return out;
@@ -108,10 +108,16 @@ function drawTill(g) {
   const T = g.till, tx = mmRuntime.TILL_X, tz = mmRuntime.TILL_Z, fz = tz + mmRuntime.TILL_D / 2, bz = tz - mmRuntime.TILL_D / 2;
   const xr = mmRuntime.REG_X;
   // كاونتر كاشير واحد واضح: الزبون جنوبه والكاشير شماله
-  mmRuntime.boxShape(tx, 0.48, tz, mmRuntime.TILL_W, 0.96, mmRuntime.TILL_D, 0, '#f0efe9', { grad: true });
-  mmRuntime.boxShape(tx, 0.64, fz + 0.02, mmRuntime.TILL_W * 0.97, 0.56, 0.03, 0, mmRuntime.v2Theme(g).accent, {});
-  mmRuntime.boxShape(tx, 0.98, tz, mmRuntime.TILL_W + 0.14, 0.09, mmRuntime.TILL_D + 0.14, 0, '#f7f6f2', { grad: true });
-  mmRuntime.boxShape(tx, 0.92, tz, mmRuntime.TILL_W + 0.16, 0.03, mmRuntime.TILL_D + 0.16, 0, '#d5d4ce', {});
+  // v2-24 هجين: جسم الكاونتر موديل محوّل (عرضه/عمقه مضبوطين على TILL_W/D
+  // والحزام غرب والريجستر شرق زي اللعبة)، والحزام والشاشة والقارئ إجرائيون
+  // فوقه بنفس إحداثيات اللمس والبيع — لا حسابات ولا مخزون اتغيروا.
+  if (!(mmRuntime.drawModel && mmRuntime.drawModel('checkout', tx, 0, tz, 0,
+        mmRuntime.TILL_W / 2.02, 1, mmRuntime.TILL_D / 0.62, { region: 1, cacheId: 'checkout' }))) {
+    mmRuntime.boxShape(tx, 0.48, tz, mmRuntime.TILL_W, 0.96, mmRuntime.TILL_D, 0, '#f0efe9', { grad: true });
+    mmRuntime.boxShape(tx, 0.64, fz + 0.02, mmRuntime.TILL_W * 0.97, 0.56, 0.03, 0, mmRuntime.v2Theme(g).accent, {});
+    mmRuntime.boxShape(tx, 0.98, tz, mmRuntime.TILL_W + 0.14, 0.09, mmRuntime.TILL_D + 0.14, 0, '#f7f6f2', { grad: true });
+    mmRuntime.boxShape(tx, 0.92, tz, mmRuntime.TILL_W + 0.16, 0.03, mmRuntime.TILL_D + 0.16, 0, '#d5d4ce', {});
+  }
   shadowEllipse(tx, tz, mmRuntime.TILL_W * 0.62, 0.72, 0.18);
   // سير المنتجات غرب جهاز القراءة
   const bl = mmRuntime.BELT_X1 - mmRuntime.BELT_X0, bcx = (mmRuntime.BELT_X0 + mmRuntime.BELT_X1) / 2, beltZ = tz + 0.02;
@@ -175,9 +181,12 @@ function clockNow() { return mmRuntime._clk; }
 function drawTill2(g) {
     const { shadowEllipse, label3, pushFace } = mmRuntime;
   const tx = mmRuntime.TILL2_X, tz = mmRuntime.TILL2_Z, fz = tz - mmRuntime.TILL_D / 2, bz = tz + mmRuntime.TILL_D / 2, c2 = g.c2;
-  mmRuntime.boxShape(tx, 0.48, tz, mmRuntime.TILL_W, 0.96, mmRuntime.TILL_D, 0, '#f0efe9', { grad: true });
-  mmRuntime.boxShape(tx, 0.64, fz - 0.02, mmRuntime.TILL_W * 0.96, 0.56, 0.03, 0, '#3a3f46', {});
-  mmRuntime.boxShape(tx, 0.98, tz, mmRuntime.TILL_W + 0.14, 0.09, mmRuntime.TILL_D + 0.14, 0, '#f7f6f2', { grad: true });
+  if (!(mmRuntime.drawModel && mmRuntime.drawModel('checkout', tx, 0, tz, 0,
+        mmRuntime.TILL_W / 2.02, 1, mmRuntime.TILL_D / 0.62, { region: 1, cacheId: 'checkout' }))) {
+    mmRuntime.boxShape(tx, 0.48, tz, mmRuntime.TILL_W, 0.96, mmRuntime.TILL_D, 0, '#f0efe9', { grad: true });
+    mmRuntime.boxShape(tx, 0.64, fz - 0.02, mmRuntime.TILL_W * 0.96, 0.56, 0.03, 0, '#3a3f46', {});
+    mmRuntime.boxShape(tx, 0.98, tz, mmRuntime.TILL_W + 0.14, 0.09, mmRuntime.TILL_D + 0.14, 0, '#f7f6f2', { grad: true });
+  }
   shadowEllipse(tx, tz, 1.05, 0.72, 0.18);
   mmRuntime.boxShape(tx, 1.5, tz + 0.05, 0.9, 0.62, 0.08, 0, '#262d35', { grad: true });
   mmRuntime.boxShape(tx, 1.5, tz + 0.0, 0.8, 0.52, 0.02, 0, c2 && c2.cust ? '#2f7d4f' : '#14365a', {});

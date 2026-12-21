@@ -13,7 +13,9 @@ function drawProduct(i, x, y, z, k, region) {
     const wp = mmRuntime.TF ? mmRuntime.tfp(x, z) : [x, z];
     const cam = mmRuntime.cam;
     const dep = (wp[0] - cam.p[0]) * cam.f[0] + (y - cam.p[1]) * cam.f[1] + (wp[1] - cam.p[2]) * cam.f[2];
-    if (dep > 15 * k) {
+    // مرحلة 6: عند تدهور الجودة (q>=2) صندوق LOD من 10م بدل 15م؛
+    // الجودة العادية كما هي حرفيًا.
+    if (dep > ((mmRuntime.qLevel || 0) >= 2 ? 10 : 15) * k) {
       const dims = it.id === 'bread' ? [0.26, 0.15, 0.18, col] : it.id === 'milk' ? [0.115, 0.23, 0.115, '#f7fafc'] :
         it.id === 'apple' ? [0.14, 0.14, 0.14, col] : it.id === 'cheese' ? [0.17, 0.11, 0.13, col] :
         it.id === 'eggs' ? [0.19, 0.12, 0.14, '#f0e2c4'] : it.cat === 'drink' ? [0.075, 0.20, 0.075, col] :
@@ -23,6 +25,8 @@ function drawProduct(i, x, y, z, k, region) {
       return;
     }
   }
+  // v2-24: شكل موديل مميز لكل فئة خلف flag (البعيد صندوق LOD فوق كما هو)
+  if (mmRuntime.modelProduct && mmRuntime.modelProduct(i, x, y, z, k, region)) return;
   if (it.id === 'bread') {
     ball(x, y + 0.07 * k, z, 0.13 * k, 0.075 * k, 0.09 * k, col, { seg: 7, rings: 3, region });
     boxR(x - 0.05 * k, y + 0.105 * k, z, 0.05 * k, 0.018 * k, 0.10 * k, 0, 0, 0.5, '#a9743d', { region });

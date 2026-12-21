@@ -213,7 +213,16 @@ function drawEnvironment(g, carrying) {
     // LOD بعيد: خطوط خشب/أسلاك تلاجة أرفع من بكسل بعد 18م، بتتخطى بس
     const _wc = mmRuntime.tfp(sx, 0.55);
     const bayFar = Math.hypot(_wc[0] - mmRuntime.cam.p[0], _wc[1] - mmRuntime.cam.p[2]) > 18;
-    if (fr) {
+    // v2-24: إطار رف/تلاجة مجرّد من البضاعة المخبوزة (B) خلف flag؛
+    // اللافتات والأسعار والحرارة إجرائية فوقه، والمنتجات مخزون حقيقي بس.
+    const useModel = !!(mmRuntime.MODELS_ON && mmRuntime.drawModel);
+    if (fr && useModel) {
+      mmRuntime.drawModel('fridge_frame', sx, 0, 0.54, 0, 0.67, 1.02, 1,
+        { region: 1, cacheId: 'fridge:' + bt, glassAlpha: 0.18, recolor: { '33,89,185': fcol } });
+      mmRuntime.boxShape(sx + 0.42, 2.12, 0.965, 0.34, 0.16, 0.025, 0, '#101820', {});
+      label3([sx + 0.42, 2.12, 0.985], (g.maint && g.maint.fridge) ? '9°C !' : '3°C', 0.11, (g.maint && g.maint.fridge) ? '#ff9a86' : '#7ee0ff', { plane: true, yaw: 0, w: 0.30, h: 0.13 });
+      label3([sx - 0.28, 2.12, 0.965], bt === 'juice' ? '❄ عصاير' : '❄ لحوم وجبن', 0.12, '#ffffff', { plane: true, yaw: 0, w: 0.72, h: 0.16 });
+    } else if (fr) {
       // تلاجة ستانلس حقيقية: هيكل معدن، ضهر داخلي فاتح، أرفف سلك، زجاج، مقابض، تهوية وحرارة — صفر خشب
       mmRuntime.boxShape(sx, 1.04, 0.17, 1.24, 2.08, 0.09, 0, '#d7e2e8', { grad: true });
       for (let k = 0; k < (bayFar ? 0 : 7); k++) mmRuntime.boxShape(sx - 0.48 + k * 0.16, 1.04, 0.225, 0.018, 1.82, 0.012, 0, '#aebec8', { noedge: true });
@@ -235,6 +244,9 @@ function drawEnvironment(g, carrying) {
       mmRuntime.boxShape(sx + 0.42, 2.12, 0.965, 0.34, 0.16, 0.025, 0, '#101820', {});
       label3([sx + 0.42, 2.12, 0.985], (g.maint && g.maint.fridge) ? '9°C !' : '3°C', 0.11, (g.maint && g.maint.fridge) ? '#ff9a86' : '#7ee0ff', { plane: true, yaw: 0, w: 0.30, h: 0.13 });
       label3([sx - 0.28, 2.12, 0.965], bt === 'juice' ? '❄ عصاير' : '❄ لحوم وجبن', 0.12, '#ffffff', { plane: true, yaw: 0, w: 0.72, h: 0.16 });
+    } else if (useModel) {
+      mmRuntime.drawModel('shelf_frame', sx, 0, 0.55, 0, 0.82, 1.14, 1.55,
+        { region: 1, cacheId: 'shelf_frame', recolor: { '218,218,225': '#c9b18c' } });
     } else {
     for (let k = 0; k < 6; k++) {
       mmRuntime.boxShape(sx - 0.51 + k * 0.204, 1.02, 0.16, 0.19, 2.04, 0.07, 0, k % 2 ? '#a9713d' : '#96622f', { grad: true });
@@ -267,8 +279,16 @@ function drawEnvironment(g, carrying) {
       const stock = mmRuntime.secOf(g, s).stock;   // القسم ده بس
       mmRuntime.boxShape(hx, 2.3, 0.5, 0.56, 0.4, 0.1, 0, it.color, {});
       label3([hx, 2.3, 0.56], it.id, 0.27, '#fff', { kind:'icon', plane:true, yaw:0, w:0.48, h:0.35 });
-      const vis = stock <= 0 ? 0 : Math.max(1, Math.round(stock / cap * 6));
-      for (let n = 0; n < vis; n++) { const tk = Math.min(2, Math.floor(n / 2)); drawProduct(mmRuntime.IDX[it.id], hx - 0.13 + (n % 2) * 0.26, tiers[tk] + 0.05, 0.52 + TOFF[tk], 1.0, 1); }
+      if (useModel) {
+        // العدد المرئي = مخزون القسم الفعلي حرفيًا (لا تمثيل نسبي):
+        // أخذ/تفريغ/تعبئة ينعكس فورًا في نفس الإطار.
+        const tiersM = fr ? [0.74, 1.15, 1.56] : [0.16, 0.79, 1.41];
+        for (const slot of mmRuntime.shelfSlots(stock))
+          drawProduct(mmRuntime.IDX[it.id], hx + slot.dx, tiersM[slot.tier] + 0.02, 0.52 + slot.dz, slot.k, 1);
+      } else {
+        const vis = stock <= 0 ? 0 : Math.max(1, Math.round(stock / cap * 6));
+        for (let n = 0; n < vis; n++) { const tk = Math.min(2, Math.floor(n / 2)); drawProduct(mmRuntime.IDX[it.id], hx - 0.13 + (n % 2) * 0.26, tiers[tk] + 0.05, 0.52 + TOFF[tk], 1.0, 1); }
+      }
       const pr2 = g.prices[it.id] != null ? g.prices[it.id] : it.price;
       mmRuntime.boxShape(hx, 1.86, 0.982, 0.56, 0.30, 0.015, 0, '#f6efdd', { bias: 0.1 });
       mmRuntime.boxShape(hx, 1.995, 0.982, 0.56, 0.03, 0.015, 0, '#d94a3a', { noedge: true });

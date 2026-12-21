@@ -28,6 +28,13 @@ function doAction() {
     if (mmRuntime.g.phase !== 'playing' || mmRuntime.ui.open || mmRuntime.paused) return;
     if (mmRuntime.holdBay >= 0) { dropShelf(); return; }
     if (!mmRuntime.aim) return;
+    // G19: إعادة فحص مسافة/حجب وقت الفعل نفسه — تصويب قديم بعد ما اللاعب
+    // اتحرك/اتنقل ما ينفذش فعل من بعيد أو عبر رف.
+    if (Number.isFinite(mmRuntime.aim.x) && Number.isFinite(mmRuntime.aim.z)) {
+      const reach = Number.isFinite(mmRuntime.aim.reach) ? mmRuntime.aim.reach : 3.0;
+      if (Math.hypot(mmRuntime.player.x - mmRuntime.aim.x, mmRuntime.player.z - mmRuntime.aim.z) > reach + 0.35) { mmRuntime.aim = null; return; }
+      if (['pick', 'grab', 'place', 'ret', 'v2collect'].includes(mmRuntime.aim.kind) && mmRuntime.aimClear && !mmRuntime.aimClear(mmRuntime.aim.x, mmRuntime.aim.z)) { mmRuntime.aim = null; return; }
+    }
     if (mmRuntime.aim.kind === 'sign') { toggleSign(); return; }
     if (mmRuntime.aim.kind === 'door') { toggleDoor(mmRuntime.aim.door); return; }
     if (mmRuntime.aim.kind === 'grab') { grabShelf(mmRuntime.aim.bay, !!mmRuntime.aim.isNew); return; }
@@ -42,10 +49,15 @@ function doAction() {
     if (mmRuntime.aim.kind === 'v2deliver') { v2Deliver(ensureV2(mmRuntime.g).online.find((x) => x.id === mmRuntime.aim.order)); return; }
     const id = mmRuntime.aim.id;
     if (mmRuntime.aim.kind === 'pick') {
-      const src = mmRuntime.aim.src;
-      if ((src[id] || 0) > 0 && !mmRuntime.player.carry) {
-        const q = Math.min(mmRuntime.E.cartonSize, src[id]);
-        src[id] -= q; mmRuntime.player.carry = id; mmRuntime.player.carryQty = q; mmRuntime.player.cool = 0.3;
+      const srcName = mmRuntime.aim.srcName || (mmRuntime.aim.src === mmRuntime.g.door ? 'door' : 'store');
+      const stock = Math.max(0, Math.floor(mmRuntime.g[srcName][id] || 0));
+      // حجز كراتين العمال: اللاعب ياخد الفائض فوق المحجوز بس
+      const reserved = mmRuntime.cartonReserved ? mmRuntime.cartonReserved(srcName, id) : 0;
+      if (stock > 0 && stock - reserved <= 0 && !mmRuntime.player.carry) { toast('📦 الكرتونة دي محجوزة لعامل في طريقه ليها', 2200); snd('angry', 0.3); return; }
+      if (stock > reserved && !mmRuntime.player.carry) {
+        const got = mmRuntime.poolTake(mmRuntime.g, srcName, id, Math.min(mmRuntime.E.cartonSize, stock - reserved));
+        const q = got.qty;
+        mmRuntime.player.carry = id; mmRuntime.player.carryQty = q; mmRuntime.player.carryFresh = got.fresh; mmRuntime.player.cool = 0.3;
         addFloat(mmRuntime.player.x, 1.8, mmRuntime.player.z, 'كرتونة ' + mmRuntime.ITEMS[mmRuntime.IDX[id]].name, '#fff'); snd('pick');
       }
     } else if (mmRuntime.aim.kind === 'place') {
@@ -64,13 +76,14 @@ function doAction() {
       const wasEmpty = !mmRuntime.slotItem(mmRuntime.g, s2);
       if (wasEmpty) mmRuntime.g.slots[s2] = id;
       const qty = mmRuntime.player.carryQty || mmRuntime.E.cartonSize;
-      const put = mmRuntime.addSection(mmRuntime.g, s2, qty, 100);
+      const put = mmRuntime.addSection(mmRuntime.g, s2, qty, mmRuntime.player.carryFresh);   // G11: رص بصلاحية الكرتونة، لا تجديد
       if (mmRuntime.g.tut && mmRuntime.g.tut.step === 3) mmRuntime.g.tut.placed = true;
       addFloat(mmRuntime.player.x, 1.9, mmRuntime.player.z, wasEmpty ? mmRuntime.ITEMS[mmRuntime.IDX[id]].name + ' بقى معروض هنا ✓' : put >= mmRuntime.E.cartonSize ? 'القسم اتملا' : '+' + put, '#8be28b'); snd('putbox');
-      if (qty - put > 0) { mmRuntime.g.store[id] = (mmRuntime.g.store[id] || 0) + qty - put; addFloat(mmRuntime.player.x, 2.2, mmRuntime.player.z, 'الباقي رجع المخزن', '#fff'); }
+      if (qty - put > 0) { mmRuntime.poolAdd(mmRuntime.g, 'store', id, qty - put, mmRuntime.player.carryFresh); addFloat(mmRuntime.player.x, 2.2, mmRuntime.player.z, 'الباقي رجع المخزن', '#fff'); }
       mmRuntime.player.carry = null; mmRuntime.player.carryQty = 0;
     } else if (mmRuntime.aim.kind === 'ret') {
-      mmRuntime.aim.src[id] = (mmRuntime.aim.src[id] || 0) + (mmRuntime.player.carryQty || mmRuntime.E.cartonSize);
+      if (mmRuntime.player.carry !== id) return;   // G16: إرجاع مكرر بتصويب قديم ما يخلقش كرتونة من العدم
+      mmRuntime.poolAdd(mmRuntime.g, 'store', id, mmRuntime.player.carryQty || mmRuntime.E.cartonSize, mmRuntime.player.carryFresh);
       addFloat(mmRuntime.player.x, 1.8, mmRuntime.player.z, 'رجّعتها المخزن', '#fff'); snd('putbox');
       mmRuntime.player.carry = null; mmRuntime.player.carryQty = 0; mmRuntime.player.cool = 0.3;
     }
@@ -85,6 +98,7 @@ function renderDayEnd(flash) {
 function totalUnits() { return mmRuntime.listedItems(mmRuntime.g).reduce((s, it) => s + mmRuntime.unitsAll(it.id), 0); }
 
 function endDay(restored) {
+    if (!restored && (mmRuntime.g.phase === 'dayEnd' || mmRuntime.g.phase === 'gameOver')) return;   // نهاية يوم/تحدي مكررة: لا مصاريف/صلاحية مرتين
     if (mmRuntime.togglePhoto) mmRuntime.togglePhoto(false);   // وضع التصوير ما يتسربش لليل/القائمة/لعبة جديدة والHUD يفضل ظاهر
     const { exitTill, snd, v2EndDay, deliverSupplyOrder, fixedCosts, unlockAch, dailyFinish, payGoal, writeSave, hidePanel } = mmRuntime;
     exitTill();

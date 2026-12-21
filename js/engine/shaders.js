@@ -44,7 +44,7 @@ uniform vec3 uCam; uniform vec4 uLamp[12]; uniform int uNL;
 uniform sampler2DShadow uSh; uniform sampler2D uRef;
 uniform vec3 uLr, uLu, uLf, uLmin, uLinv, uToL;
 uniform vec4 uBox; uniform vec2 uRes; uniform float uMirror; uniform float uExp;
-uniform vec3 uFog; uniform float uTime; uniform float uDay;
+uniform vec3 uFog; uniform float uTime; uniform float uDay; uniform vec2 uShTexel;
 out vec4 o;
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float vn2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
@@ -55,7 +55,7 @@ float shadowAt(vec3 P, vec3 N){
   vec3 p = P + N*0.075;
   vec3 s = vec3((dot(p,uLr)-uLmin.x)*uLinv.x-1.0, (dot(p,uLu)-uLmin.y)*uLinv.y-1.0, (dot(p,uLf)-uLmin.z)*uLinv.z-1.0)*0.5+0.5;
   if(s.x<0.0||s.x>1.0||s.y<0.0||s.y>1.0||s.z>1.0) return 1.0;
-  float sum=0.0; vec2 t=vec2(1.0/2048.0,1.0/1024.0);
+  float sum=0.0; vec2 t=uShTexel;
   for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) sum+=texture(uSh, vec3(s.xy+vec2(float(x),float(y))*t*1.8, s.z-0.0026));
   return sum/9.0;
 }

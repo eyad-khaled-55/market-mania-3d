@@ -38,7 +38,7 @@ function goalProg() {
 function payGoal() {
     const { unlockAch, toast, snd } = mmRuntime;
     const gl = mmRuntime.g.goal;
-    if (gl.done) return;
+    if (!gl || gl.done) return;   // G16: مكافأة هدف مرة واحدة
     gl.done = true; mmRuntime.g.coins += gl.reward; mmRuntime.g.goalPaid = gl.reward; if (mmRuntime.runMode === 'story') unlockAch('goal');
     toast('🎯 الهدف اتحقق! +' + gl.reward + ' ج مكافأة', 3800); snd('goal');
   }
@@ -58,7 +58,7 @@ function goalChip(night) {
   }
 
 function tutSkip() {
-    const { saveMeta, toast } = mmRuntime; if (!mmRuntime.g.tut) return; if (mmRuntime.player.carry) { mmRuntime.g.door[mmRuntime.player.carry] = (mmRuntime.g.door[mmRuntime.player.carry] || 0) + (mmRuntime.player.carryQty || 0); mmRuntime.player.carry = null; mmRuntime.player.carryQty = 0; } mmRuntime.g.tut = null; mmRuntime.meta.tutDone = true; saveMeta(); mmRuntime.g.spawnIn = Math.min(mmRuntime.g.spawnIn, 1.5); toast('تمام · كمّل يومك', 2200); }
+    const { saveMeta, toast } = mmRuntime; if (!mmRuntime.g.tut) return; if (mmRuntime.player.carry) { mmRuntime.poolAdd(mmRuntime.g, 'door', mmRuntime.player.carry, mmRuntime.player.carryQty || 0, mmRuntime.player.carryFresh); mmRuntime.player.carry = null; mmRuntime.player.carryQty = 0; } mmRuntime.g.tut = null; mmRuntime.meta.tutDone = true; saveMeta(); mmRuntime.g.spawnIn = Math.min(mmRuntime.g.spawnIn, 1.5); toast('تمام · كمّل يومك', 2200); }
 
 function tutTick() {
     const { snd, saveMeta, toast } = mmRuntime;

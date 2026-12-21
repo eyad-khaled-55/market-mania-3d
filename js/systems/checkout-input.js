@@ -12,6 +12,7 @@ export function install_checkoutInput(mmRuntime) {
 function enterTill() {
     const { releasePointerLock, closeShop, toast } = mmRuntime;
     if (mmRuntime.g.phase !== 'playing' || mmRuntime.paused) return false;
+    if (mmRuntime.player.carry || mmRuntime.holdBay >= 0) { toast(mmRuntime.holdBay >= 0 ? '✋ حط الرف الأول وبعدين اقف على الكاشير' : '📦 سيب الكرتونة الأول وبعدين اقف على الكاشير', 2600); return false; }   // G19: لا نقل للكاشير وانت شايل
     releasePointerLock();   // الكاشير الفيزيائي محتاج مؤشر للنقر على السير والشاشة
     closeShop(); mmRuntime.tillMode = true; mmRuntime.stick = null; mmRuntime.lookP = null; mmRuntime.pend.x = 0; mmRuntime.pend.y = 0;
     mmRuntime.player.x = mmRuntime.TILL_SPOT[0]; mmRuntime.player.z = mmRuntime.TILL_SPOT[1]; mmRuntime.player.yaw = 0; mmRuntime.look.pitch = 0; mmRuntime.playerAtTill = true;

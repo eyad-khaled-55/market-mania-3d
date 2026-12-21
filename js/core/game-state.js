@@ -23,7 +23,8 @@ function fresh(day, coins, up) {
       prices: Object.fromEntries(mmRuntime.ITEMS.map((it) => [it.id, it.price])),
       store: Object.fromEntries(mmRuntime.ITEMS.map((it, i) => [it.id, i < mmRuntime.CONFIG.startItems ? mmRuntime.E.startStoreCartons * mmRuntime.E.cartonSize : 0])),
       door: Object.fromEntries(mmRuntime.ITEMS.map((it) => [it.id, 0])),
-      orders: [], cart: {}, courier: null, cogs: 0, refused: 0, stockouts: 0, sold: {}, fixed: null, net: 0, rescued: 0,
+      storeFresh: Object.fromEntries(mmRuntime.ITEMS.map((it) => [it.id, 100])), doorFresh: Object.fromEntries(mmRuntime.ITEMS.map((it) => [it.id, 100])),   // G11: صلاحية مخزن/استلام
+      orders: [], cart: {}, courier: null, cogs: 0, supplyExtra: {}, refused: 0, stockouts: 0, sold: {}, fixed: null, net: 0, rescued: 0,   // supplyExtra: فرق مورد مؤجل لحد البيع/الفقد (G10)
       staffLv: {}, bays: (() => { const a = new Array(mmRuntime.NB).fill(null); a[0] = 'shelf'; a[1] = 'juice'; a[2] = 'meat'; return a; })(), slots: (() => { const a = new Array(mmRuntime.NS).fill(null); a[0] = 'bread'; a[1] = 'apple'; a[2] = 'milk'; a[4] = 'cheese'; return a; })(), listed: { bread: 1, milk: 1, apple: 1, cheese: 1 }, room: { w: 0 }, shopOpen: false, bpos: mmRuntime.BAY_L.map((b) => b[0]), bplace: mmRuntime.BAY_L.map((b) => ({ x: b[0], z: b[1], a: b[2] })), pos: { accept: { cash: true, card: true, wallet: true } }, payStat: { cash: { n: 0, s: 0 }, card: { n: 0, s: 0 }, wallet: { n: 0, s: 0 } }, salesLog: [],
       r4: 1, pending: [], maint: { lamp: -1, belt: false, fridge: false, t: 110 }, broomHeld: false, v2: v2Fresh(day), till: { cust: null, state: 'idle', want: null, lines: [], total: 0, scanI: 0, scanT: 0, method: null, t: 0, flash: 0, drawer: 0, receipt: 0, led: 'green', doneT: 0, lastTotal: 0 } }; syncBays(gg); return gg;
   }
@@ -60,7 +61,7 @@ mmRuntime.handTap = 0;
 mmRuntime.tapX = 0;
 mmRuntime.tapY = 0;
 mmRuntime.angd = (a, b) => ((a - b + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
-mmRuntime.player = { x: mmRuntime.MGMT_SPOT[0], z: mmRuntime.MGMT_SPOT[1], yaw: Math.PI, phase: 0, moving: false, carry: null, carryQty: 0, lock: null, still: 0, cool: 0 };
+mmRuntime.player = { x: mmRuntime.MGMT_SPOT[0], z: mmRuntime.MGMT_SPOT[1], yaw: Math.PI, phase: 0, moving: false, carry: null, carryQty: 0, carryFresh: 100, lock: null, still: 0, cool: 0 };
 mmRuntime.holdBay = -1;
 mmRuntime.holdX0 = 0;
 mmRuntime.holdA = 0;

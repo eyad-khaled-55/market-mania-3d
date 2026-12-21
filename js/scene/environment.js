@@ -23,12 +23,14 @@ function drawEnvironment(g, carrying) {
       const fx1 = Math.min(mmRuntime.X1, fx0 + 4);
       for (let fz0 = mmRuntime.Z0; fz0 < mmRuntime.Z1 - 0.001; fz0 += 4) {
         const fz1 = Math.min(mmRuntime.Z1, fz0 + 4);
+        if (!mmRuntime.sphereVisible((fx0 + fx1) / 2, 0, (fz0 + fz1) / 2, 2.9, 0)) continue;
         quadF([fx0, 0, fz0], [fx1, 0, fz0], [fx1, 0, fz1], [fx0, 0, fz1], [0, 1, 0], mmRuntime.hex(mmRuntime.v2Floor(g).a), LU, { mat: 1, noedge: true });
       }
     }
   }
   else for (let ix = mmRuntime.LX0; ix < mmRuntime.X1; ix++) {
     for (let iz = mmRuntime.Z0; iz < mmRuntime.Z1; iz++) {
+      if (!mmRuntime.sphereVisible(ix + 0.5, 0, iz + 0.5, 0.72, 0)) continue;
       const store = false;
       const chk = ((ix + iz) & 1) === 0;
       const base = mmRuntime.hex(store ? (chk ? mmRuntime.C_CONC_A : mmRuntime.C_CONC_B) : (chk ? mmRuntime.v2Floor(g).a : mmRuntime.v2Floor(g).b));
@@ -208,17 +210,20 @@ function drawEnvironment(g, carrying) {
       return;
     }
     const fr = bt !== 'shelf', fcol = bt === 'juice' ? '#3f86b8' : '#a8423c';
+    // LOD بعيد: خطوط خشب/أسلاك تلاجة أرفع من بكسل بعد 18م، بتتخطى بس
+    const _wc = mmRuntime.tfp(sx, 0.55);
+    const bayFar = Math.hypot(_wc[0] - mmRuntime.cam.p[0], _wc[1] - mmRuntime.cam.p[2]) > 18;
     if (fr) {
       // تلاجة ستانلس حقيقية: هيكل معدن، ضهر داخلي فاتح، أرفف سلك، زجاج، مقابض، تهوية وحرارة — صفر خشب
       mmRuntime.boxShape(sx, 1.04, 0.17, 1.24, 2.08, 0.09, 0, '#d7e2e8', { grad: true });
-      for (let k = 0; k < 7; k++) mmRuntime.boxShape(sx - 0.48 + k * 0.16, 1.04, 0.225, 0.018, 1.82, 0.012, 0, '#aebec8', { noedge: true });
+      for (let k = 0; k < (bayFar ? 0 : 7); k++) mmRuntime.boxShape(sx - 0.48 + k * 0.16, 1.04, 0.225, 0.018, 1.82, 0.012, 0, '#aebec8', { noedge: true });
       mmRuntime.boxShape(sx - 0.62, 1.04, 0.52, 0.09, 2.12, 0.82, 0, '#9fb0bc', { grad: true });
       mmRuntime.boxShape(sx + 0.62, 1.04, 0.52, 0.09, 2.12, 0.82, 0, '#9fb0bc', { grad: true });
       mmRuntime.boxShape(sx, 2.12, 0.52, 1.34, 0.12, 0.86, 0, '#7f929f', { grad: true });
       mmRuntime.boxShape(sx, 0.10, 0.52, 1.30, 0.20, 0.84, 0, '#5d6d78', { grad: true });
       mmRuntime.boxShape(sx - 0.67, 1.04, 0.52, 0.03, 1.95, 0.76, 0, fcol, {}); mmRuntime.boxShape(sx + 0.67, 1.04, 0.52, 0.03, 1.95, 0.76, 0, fcol, {});
       [0.42, 0.95, 1.48].forEach((by) => {
-        for (let k = 0; k < 9; k++) mmRuntime.boxShape(sx - 0.52 + k * 0.13, by, 0.55, 0.018, 0.025, 0.68, 0, '#c7d3db', { noedge: true, bias: 0.2 });
+        for (let k = 0; k < (bayFar ? 0 : 9); k++) mmRuntime.boxShape(sx - 0.52 + k * 0.13, by, 0.55, 0.018, 0.025, 0.68, 0, '#c7d3db', { noedge: true, bias: 0.2 });
         mmRuntime.boxShape(sx, by, 0.24, 1.16, 0.03, 0.035, 0, '#8fa2af', { bias: 0.2 });
         mmRuntime.boxShape(sx, by - 0.005, 0.905, 1.18, 0.07, 0.035, 0, fcol, { bias: 0.2 });
         mmRuntime.boxShape(sx, by + 0.07, 0.30, 1.08, 0.025, 0.025, 0, '#eaf7ff', { emis: 0.55, noedge: true });   // نور داخلي
@@ -226,15 +231,17 @@ function drawEnvironment(g, carrying) {
       mmRuntime.boxShape(sx, 1.04, 0.968, 1.16, 1.82, 0.015, 0, '#d6ecf7', { alpha: 0.20, noedge: true });
       mmRuntime.boxShape(sx, 1.04, 0.985, 0.045, 1.86, 0.035, 0, '#718593', {});
       mmRuntime.boxShape(sx - 0.10, 1.05, 1.02, 0.035, 0.78, 0.045, 0, '#e2ebf0', {}); mmRuntime.boxShape(sx + 0.10, 1.05, 1.02, 0.035, 0.78, 0.045, 0, '#e2ebf0', {});   // مقابض
-      for (let k = 0; k < 6; k++) mmRuntime.boxShape(sx - 0.42 + k * 0.17, 0.10, 0.955, 0.11, 0.025, 0.02, 0, '#26313a', { noedge: true });   // تهوية
+      for (let k = 0; k < (bayFar ? 0 : 6); k++) mmRuntime.boxShape(sx - 0.42 + k * 0.17, 0.10, 0.955, 0.11, 0.025, 0.02, 0, '#26313a', { noedge: true });   // تهوية
       mmRuntime.boxShape(sx + 0.42, 2.12, 0.965, 0.34, 0.16, 0.025, 0, '#101820', {});
       label3([sx + 0.42, 2.12, 0.985], (g.maint && g.maint.fridge) ? '9°C !' : '3°C', 0.11, (g.maint && g.maint.fridge) ? '#ff9a86' : '#7ee0ff', { plane: true, yaw: 0, w: 0.30, h: 0.13 });
       label3([sx - 0.28, 2.12, 0.965], bt === 'juice' ? '❄ عصاير' : '❄ لحوم وجبن', 0.12, '#ffffff', { plane: true, yaw: 0, w: 0.72, h: 0.16 });
     } else {
     for (let k = 0; k < 6; k++) {
       mmRuntime.boxShape(sx - 0.51 + k * 0.204, 1.02, 0.16, 0.19, 2.04, 0.07, 0, k % 2 ? '#a9713d' : '#96622f', { grad: true });
-      mmRuntime.boxShape(sx - 0.56 + k * 0.204 + (k % 3) * 0.035, 1.02, 0.205, 0.018, 1.9, 0.012, 0, '#68401d', { noedge: true });
-      mmRuntime.boxShape(sx - 0.43 + k * 0.204, 0.55 + (k % 3) * 0.55, 0.208, 0.055, 0.09, 0.012, 0, '#5e3a1a', { noedge: true });
+      if (!bayFar) {
+        mmRuntime.boxShape(sx - 0.56 + k * 0.204 + (k % 3) * 0.035, 1.02, 0.205, 0.018, 1.9, 0.012, 0, '#68401d', { noedge: true });
+        mmRuntime.boxShape(sx - 0.43 + k * 0.204, 0.55 + (k % 3) * 0.55, 0.208, 0.055, 0.09, 0.012, 0, '#5e3a1a', { noedge: true });
+      }
     }
     mmRuntime.boxShape(sx - 0.6, 1.02, 0.5, 0.09, 2.08, 0.80, 0, '#835322', { grad: true });
     mmRuntime.boxShape(sx + 0.6, 1.02, 0.5, 0.09, 2.08, 0.80, 0, '#835322', { grad: true });
@@ -243,7 +250,7 @@ function drawEnvironment(g, carrying) {
     [0.42, 0.95, 1.48].forEach((by, ti) => {
       const o = [0.2, 0.05, -0.1][ti];
       for (let k = 0; k < 4; k++) mmRuntime.boxShape(sx, by, 0.22 + k * 0.20 + o, 1.2, 0.075, 0.185, 0, k % 2 ? '#c08a4e' : '#b27a3f', { grad: true, bias: 0.2 });
-      for (let k = 0; k < 5; k++) mmRuntime.boxShape(sx - 0.42 + (k % 2) * 0.22, by + 0.043, 0.27 + k * 0.14 + o, 0.62 - (k % 3) * 0.12, 0.008, 0.016, 0, '#7a4d20', { noedge: true, bias: 0.2 });
+      for (let k = 0; k < (bayFar ? 0 : 5); k++) mmRuntime.boxShape(sx - 0.42 + (k % 2) * 0.22, by + 0.043, 0.27 + k * 0.14 + o, 0.62 - (k % 3) * 0.12, 0.008, 0.016, 0, '#7a4d20', { noedge: true, bias: 0.2 });
       mmRuntime.boxShape(sx, by + 0.055, 0.935 + o, 1.2, 0.09, 0.035, 0, '#8a5a2b', { bias: 0.1 });
       mmRuntime.boxShape(sx, by + 0.03, 0.93 + o, 1.16, 0.075, 0.012, 0, '#f6f0e2', { bias: 0.1 });
     });
@@ -271,19 +278,17 @@ function drawEnvironment(g, carrying) {
     }
     shadowEllipse(sx, 0.62, 0.6, 0.34, 0.1);
   }
-  // مسافة قص الرفوف من قطر المحل المفتوح الحالي + هامش: الرقم الثابت القديم (26م) كان
-  // بيخفي رفوف آخر المحل الموسع بالكامل (40×30م، قطرها 50م) من أبعد ركن جوه المحل.
-  const _cullRect = stageRect(g);
-  const cullR = Math.hypot(_cullRect.x1 - _cullRect.x0, _cullRect.z1 - _cullRect.z0) + 2;
+  // قصّ frustum لكل رف (رئيسي+مرآة+هامش ظل) بدل قصّ مسافة كان بيبني كل
+  // رفوف المحل الموسع في كل إطار مهما كانت الكاميرا باصة فين.
   for (let b = 0; b < mmRuntime.NB; b++) {
-    const ddx = mmRuntime.bayX(b) - mmRuntime.cam.p[0], ddz = mmRuntime.bayZ(b) - mmRuntime.cam.p[2];
-    if (ddx * ddx + ddz * ddz > cullR * cullR && g.hold !== b) continue;
+    if (g.hold !== b && !mmRuntime.sphereVisible(mmRuntime.bayX(b), 1.1, mmRuntime.bayZ(b), 1.05, 2.6)) continue;
     tfOn(mmRuntime.bayX(b), 0.55, mmRuntime.bayA(b), 0, mmRuntime.bayZ(b) - 0.55); drawBay(b); tfOff();
   }
   // رفوف/تلاجات واصلة مستنية في منطقة الاستلام بره (وشها للشارع)، لحد ما تتشال وتدخل
   for (const b of (g.unplaced || [])) {
     if (g.hold === b) continue;
     const q = recvShelfP(g, b);
+    if (!mmRuntime.sphereVisible(q[0], 1.1, q[1], 1.05, 2.6)) continue;
     tfOn(q[0], 0.55, Math.PI, 0, q[1] - 0.55); drawBay(b, q[0]); tfOff();
   }
 
@@ -296,7 +301,7 @@ function drawEnvironment(g, carrying) {
       mmRuntime.boxShape(x, 2.68, z, 1.75, 0.06, 0.07, 0, '#ffffff', { noedge: true });
       label3([x, 3.02, z + 0.042], txt, 0.28, '#ffffff', { plane:true, yaw:0, w:1.58, h:0.50 }); label3([x, 3.02, z - 0.042], txt, 0.28, '#ffffff', { plane:true, yaw:Math.PI, w:1.58, h:0.50 });
     };
-    const _R = stageRect(g), hangIn = (x, z, t, c) => { if (x < _R.x1 - 0.5 && z < _R.z1 - 0.5) hang(x, z, t, c); };
+    const _R = stageRect(g), hangIn = (x, z, t, c) => { if (x < _R.x1 - 0.5 && z < _R.z1 - 0.5 && mmRuntime.sphereVisible(x, 3.4, z, 1.15, 2.6)) hang(x, z, t, c); };
     hangIn(-12.5, -8, 'خضار وفواكه', '#2e9e5b'); hangIn(12.5, -12, 'ألبان وبيض', '#2a6fb0');
     hangIn(-12.5, 12, 'لحوم ودواجن', '#d64541'); hangIn(-4, 6, 'بقالة معلبة', '#e8a13c');
     hangIn(6.5, 6, 'وجبات خفيفة', '#8e44ad'); hangIn(9, 12, 'مجمدات', '#3f86b8'); hangIn(18, 4, 'مشروبات', '#2e9e5b');
@@ -322,19 +327,22 @@ function drawEnvironment(g, carrying) {
   }
 
   // ------- الكاشير -------
-  drawTill(g); drawManagement(g);
-  if (mmRuntime.lvl(g, 'till2')) drawTill2(g);
+  if (mmRuntime.sphereVisible(mmRuntime.TILL_X, 1.1, mmRuntime.TILL_Z, 2.7, 2.6)) drawTill(g);
+  if (mmRuntime.sphereVisible(mmRuntime.MGMT_X, 1.2, mmRuntime.MGMT_Z, 2.2, 2.6)) drawManagement(g);
+  if (mmRuntime.lvl(g, 'till2') && mmRuntime.sphereVisible(mmRuntime.TILL2_X, 1.1, mmRuntime.TILL2_Z, 2.7, 2.6)) drawTill2(g);
 
   {
     const fx = mmRuntime.FRIDGE.x, fz = mmRuntime.FRIDGE.z, on = !!(g.phase === 'playing' && g.nearPC), pulse = g.blink;
+    if (mmRuntime.sphereVisible(fx, 0.9, fz, 0.95, 2.0)) {
     // تلاجة على الحيطة الشمال
     mmRuntime.boxShape(fx, 0.8, fz, 0.5, 1.6, 0.7, 0, '#dfe6ea', { grad: true });
     mmRuntime.boxShape(fx + 0.26, 1.1, fz - 0.2, 0.03, 0.5, 0.05, 0, '#8a949c', { noedge: true });
     mmRuntime.boxShape(fx + 0.26, 0.55, fz - 0.2, 0.03, 0.3, 0.05, 0, '#8a949c', { noedge: true });
     mmRuntime.boxShape(fx + 0.255, 0.95, fz, 0.012, 0.02, 0.68, 0, '#9aa6ae', { noedge: true });
     shadowEllipse(fx + 0.1, fz, 0.5, 0.5, 0.12);
+    }
   }
-  if (mmRuntime.lvl(g, 'island')) {
+  if (mmRuntime.lvl(g, 'island') && mmRuntime.sphereVisible(mmRuntime.ISLAND.x, 1.0, mmRuntime.ISLAND.z, 2.3, 2.6)) {
     const ix = mmRuntime.ISLAND.x, iz = mmRuntime.ISLAND.z;
     mmRuntime.boxShape(ix, 0.45, iz, mmRuntime.ISLAND.hw * 2, 0.9, mmRuntime.ISLAND.hd * 2 - 0.04, 0, '#8a5a2b', { grad: true });
     mmRuntime.boxShape(ix, 0.93, iz, mmRuntime.ISLAND.hw * 2 + 0.1, 0.07, mmRuntime.ISLAND.hd * 2 + 0.08, 0, mmRuntime.C_WOOD_L, { grad: true, bias: 0.15 });
@@ -349,7 +357,7 @@ function drawEnvironment(g, carrying) {
     shadowEllipse(ix, iz, 1.2, 0.55, 0.16);
   }
   // ===== منطقة الاستلام بره المحل: ساحة مرسومة على الرصيف غرب البوابة =====
-  {
+  if (mmRuntime.sphereVisible(mmRuntime.RECV.x, 1.2, mmRuntime.RECV.z, 5.3, 2.6)) {
     const RV = mmRuntime.RECV, x0 = RV.x - RV.hw, x1 = RV.x + RV.hw, z0 = RV.z - RV.hd, z1 = RV.z + RV.hd;
     // أرضية الساحة وحدودها الصفرا وخطوط مائلة عند المدخل الشرقي
     mmRuntime.boxShape(RV.x, 0.02, RV.z, RV.hw * 2, 0.04, RV.hd * 2, 0, '#b9b3a4', { grad: true, noedge: true });
@@ -376,6 +384,7 @@ function drawEnvironment(g, carrying) {
     if (!(g.door[it.id] > 0)) continue;
     // خانة كرتونة مميزة لكل صنف واصل في ركن البضاعة بره، معروض أو لسه مالوش قسم
     const dp = doorP(g, it.id), x = dp[0], PZ = dp[1], Y = dp[2], cn = Math.ceil((g.door[it.id] || 0) / mmRuntime.E.cartonSize);
+    if (!mmRuntime.sphereVisible(x, Y, PZ, 0.5, 2.0)) continue;
     mmRuntime.boxShape(x, Y, PZ, 0.40, 0.38, 0.42, 0, '#c8955a', { grad: true });
     mmRuntime.boxShape(x, Y + 0.20, PZ, 0.42, 0.04, 0.44, 0, '#a9743d', {});
     mmRuntime.boxShape(x, Y, PZ - 0.215, 0.24, 0.22, 0.012, 0, it.color, { noedge: true });

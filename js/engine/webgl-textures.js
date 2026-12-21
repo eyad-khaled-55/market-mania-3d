@@ -2,6 +2,22 @@
 // نُقل ميكانيكيًا من v2-8: نفس المنطق والأرقام وترتيب التهيئة؛ الحالة المشتركة عبر mmRuntime وحالة المحرك الخاصة عبر glRuntime.
 export function install_glTextures(mmRuntime, glRuntime) {
   glRuntime.labelTex = labelTex;
+  glRuntime.evictLabels = evictLabels;
+
+// طرد LRU لحد limit، من غير ما نمس خامة مستخدمة في ملصقات الإطار الحالي
+// (كانت بتتمسح وتترسم سودا/فاضية إطار). لو الكل مستخدم الكاش بيعدي الحد
+// مؤقتًا وبيتنضف في بداية الإطار اللي بعده.
+function evictLabels(limit) {
+  if (glRuntime.texCache.size <= limit) return;
+  const inUse = new Set();
+  for (const l of glRuntime.labels) inUse.add(l.e);
+  for (const [key, e] of glRuntime.texCache) {
+    if (glRuntime.texCache.size <= limit) break;
+    if (inUse.has(e)) continue;
+    if (glRuntime.gl) glRuntime.gl.deleteTexture(e.tex);
+    glRuntime.texCache.delete(key);
+  }
+}
 
 function labelTex(kind, text, color, bold, size) {
     const { drawIcon } = mmRuntime;
@@ -37,7 +53,7 @@ function labelTex(kind, text, color, bold, size) {
     glRuntime.gl.texParameteri(glRuntime.gl.TEXTURE_2D, glRuntime.gl.TEXTURE_WRAP_S, glRuntime.gl.CLAMP_TO_EDGE); glRuntime.gl.texParameteri(glRuntime.gl.TEXTURE_2D, glRuntime.gl.TEXTURE_WRAP_T, glRuntime.gl.CLAMP_TO_EDGE);
     e.tex = t; e.bk = bk;
     glRuntime.gl.activeTexture(_au);
-    while (glRuntime.texCache.size >= 400) { const oldKey = glRuntime.texCache.keys().next().value; glRuntime.gl.deleteTexture(glRuntime.texCache.get(oldKey).tex); glRuntime.texCache.delete(oldKey); }
+    evictLabels(399);
     glRuntime.texCache.set(key, e);
     return e;
   }
@@ -46,6 +62,7 @@ function labelTex(kind, text, color, bold, size) {
     init() {
 // نص/أيقونة معلّقة في الفراغ → sprite بعمق حقيقي
 glRuntime.BUCK = [8, 10, 12, 14, 17, 20, 24, 29, 35, 42, 50, 60, 72, 86, 100, 120];
+glRuntime.R.texCacheSize = function () { return glRuntime.texCache.size; };
 glRuntime.R.label = function (t, d, base) {
     if (t.kind === 'bubble') return;
     const e = labelTex(t.kind === 'icon' ? 'icon' : 'text', t.text, t.color, t.bold, t.kind === 'icon' ? t.size * 1.0 : t.size);

@@ -58,7 +58,7 @@ function fitAction(str) {
       if (bad) { toast(bad, 3000); snd('angry', 0.35); renderShop(); return; }
       mmRuntime.g.slots[s2] = id; mmRuntime.g.sec[s2] = { stock: 0, fresh: 100 }; mmRuntime.ui.pick = -1; snd('shelf', 0.6);
     }
-    else if (a === 'rm') { const s2 = +p[1], it = slotItem(mmRuntime.g, s2); if (!it) return; const q = mmRuntime.g.sec[s2]; if (q.stock > 0) mmRuntime.g.store[it.id] = (mmRuntime.g.store[it.id] || 0) + q.stock; mmRuntime.g.sec[s2] = { stock: 0, fresh: 100 }; mmRuntime.g.slots[s2] = null; snd('click', 0.5); }   // بضاعة القسم ده بس؛ أقسام نفس الصنف التانية زي ما هي
+    else if (a === 'rm') { const s2 = +p[1], it = slotItem(mmRuntime.g, s2); if (!it) return; const q = mmRuntime.g.sec[s2]; if (q.stock > 0) mmRuntime.poolAdd(mmRuntime.g, 'store', it.id, q.stock, q.fresh); mmRuntime.g.sec[s2] = { stock: 0, fresh: 100 }; mmRuntime.g.slots[s2] = null; snd('click', 0.5); }   // بضاعة القسم ده بس؛ أقسام نفس الصنف التانية زي ما هي
     if (mmRuntime.g.phase === 'dayEnd') writeSave();
     renderShop();
   }

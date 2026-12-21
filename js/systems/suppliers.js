@@ -79,7 +79,8 @@ function supplierCartonPrice(sid, it, hike) {
     const x = mmRuntime.supplierById(sid); let h = 0; const t = x.id + ':' + it.id;
     for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0;
     const vary = 0.97 + (h % 7) * 0.01;
-    return Math.max(1, Math.round(it.cost * mmRuntime.E.cartonSize * x.cat[it.cat] * vary * (hike === false ? 1 : (mmRuntime.g.costMul || 1))));
+    const mul = hike === false ? 1 : (Number.isFinite(+mmRuntime.g.costMul) && +mmRuntime.g.costMul > 0 ? +mmRuntime.g.costMul : 1);   // G21
+    return Math.max(1, Math.round(it.cost * mmRuntime.E.cartonSize * x.cat[it.cat] * vary * mul));
   }
 
 function quantityPct(sid, n) { return mmRuntime.supplierById(sid).tiers.reduce((m, t) => n >= t[0] ? t[1] : m, 0); }
@@ -89,10 +90,10 @@ function quoteSupply(sid, cartons, opts) {
     let n = 0, subtotal = 0, base = 0;
     Object.keys(cartons || {}).forEach((id) => {
       const q = mmRuntime.cleanQty(cartons[id]); if (!q || mmRuntime.IDX[id] == null) return;
-      const it = mmRuntime.ITEMS[mmRuntime.IDX[id]], price = opts.prices && opts.prices[id] != null ? Math.round(+opts.prices[id]) : supplierCartonPrice(x.id, it, opts.hike);
+      const it = mmRuntime.ITEMS[mmRuntime.IDX[id]], rawPrice = opts.prices && opts.prices[id] != null ? Math.round(+opts.prices[id]) : NaN, price = Number.isFinite(rawPrice) && rawPrice >= 0 ? rawPrice : supplierCartonPrice(x.id, it, opts.hike);   // G21: سعر تالف/سالب ما يعملش total سالب/NaN
       items[id] = q; prices[id] = price; n += q; subtotal += q * price; base += q * mmRuntime.E.cartonSize * it.cost;
     });
-    const qtyPct = opts.qtyPct != null ? +opts.qtyPct : quantityPct(x.id, n);
+    const qtyPct = opts.qtyPct != null && Number.isFinite(+opts.qtyPct) ? Math.max(0, Math.min(100, +opts.qtyPct)) : quantityPct(x.id, n);   // G21
     const qtyOff = Math.round(subtotal * qtyPct / 100);
     const total = subtotal - qtyOff;   // سعر المورد الثابت، وخصم الكمية بس
     return { supplier:x.id, items:items, prices:prices, cartons:n, kinds:Object.keys(items).length, subtotal:subtotal, qtyPct:qtyPct, qtyOff:qtyOff, negPct:0, negOff:0, total:total, base:base, extra:total - base, eta:x.eta, terms:x.terms };
@@ -140,7 +141,7 @@ function processSupplyDay() {
       const inv = { id:ensureSupply().seq++, contractId:c.id, supplier:c.supplier, day:mmRuntime.g.day, dueDay:mmRuntime.g.day + c.terms,
         items:Object.assign({}, c.items), prices:Object.assign({}, c.prices), qtyPct:c.qtyPct, negPct:c.negPct, total:c.total, base:c.base, extra:c.extra, paid:0, lateCounted:false };
       ensureSupply().invoices.push(inv);   // الفاتورة تتسجل لحظة خروج التوصيلة: الدين وحظر المتأخر ما يستنوش التسليم، والتسليم بيمنع التكرار بالid
-      mmRuntime.g.extra += +inv.extra || 0;   // فرق المورد وspent مع التسجيل، وإلا حارس التسليم بالid هيمنع حسابهم أصلًا (زي الطلب الفوري)
+      mmRuntime.deferSupplyExtra(inv);   // G10: فرق المورد مؤجل من التسجيل (حارس التسليم بالid يمنع تأجيله مرتين)، وspent مع التسجيل
       mmRuntime.supplyRel(inv.supplier).spent += +inv.total || 0;
       mmRuntime.g.orders.push({ eta:mmRuntime.supplierById(c.supplier).eta, items:items, supplier:c.supplier, contractId:c.id, invoice:inv });
       notes.push('توصيلة عقد ' + mmRuntime.supplierById(c.supplier).short + ' في الطريق');
@@ -149,13 +150,31 @@ function processSupplyDay() {
   }
 
 function deliverSupplyOrder(o) {
-    Object.keys(o.items || {}).forEach((id) => { mmRuntime.g.door[id] = (mmRuntime.g.door[id] || 0) + o.items[id]; });
-    if (o.invoice && !ensureSupply().invoices.some((v) => v.id === o.invoice.id)) {
-      ensureSupply().invoices.push(Object.assign({}, o.invoice, { paid:0 }));
-      mmRuntime.g.extra += +o.invoice.extra || 0;   // فرق المورد عن التكلفة الأساسية مرة واحدة؛ السداد نقدية بس
-      mmRuntime.supplyRel(o.invoice.supplier).spent += +o.invoice.total || 0;
+    if (!o || typeof o !== 'object' || o.delivered) return false;   // تسليم مكرر لنفس الطلب: لا بضاعة مرتين
+    // طلب عقد: الفاتورة مسجلة من لحظة الإرسال، وعلم delivered عليها هو
+    // اللي يميّز «في الطريق» من «اتسلّم» فطلب مكرر بنفس الفاتورة ما يسلّمش تاني
+    let inv = null;
+    if (o.invoice && Number.isFinite(+o.invoice.id)) {
+      inv = ensureSupply().invoices.find((v) => v.id === +o.invoice.id) || null;
+      if (inv && inv.delivered) { o.delivered = true; o.items = {}; return false; }
+    }
+    o.delivered = true;
+    const items = o.items && typeof o.items === 'object' ? o.items : {};
+    Object.keys(items).forEach((id) => {
+      const n = Math.floor(+items[id]);
+      if (mmRuntime.IDX[id] != null && Number.isFinite(n) && n > 0) mmRuntime.poolAdd(mmRuntime.g, 'door', id, Math.min(1e12, n), 100);   // G11: بضاعة مورد جديدة في الاستلام بصلاحية 100
+    });
+    if (o.invoice && Number.isFinite(+o.invoice.id)) {
+      if (!inv) {
+        inv = Object.assign({}, o.invoice, { paid:0 });
+        ensureSupply().invoices.push(inv);
+        mmRuntime.deferSupplyExtra(o.invoice);   // G10: فرق المورد مؤجل مرة واحدة؛ السداد نقدية بس
+        mmRuntime.supplyRel(o.invoice.supplier).spent += +o.invoice.total || 0;
+      }
+      inv.delivered = true;
     }
     o.items = {};
+    return true;
   }
 
 function payInvoice(id, amount) {
@@ -178,6 +197,7 @@ function sanitizeOrder(o) {
     if (mmRuntime.SUPPLIERS.some((x) => x.id === o.supplier)) out.supplier = o.supplier;
     if (Number.isFinite(+o.contractId)) out.contractId = +o.contractId;
     if (o.invoice && mmRuntime.SUPPLIERS.some((x) => x.id === o.invoice.supplier) && Number.isFinite(+o.invoice.id)) out.invoice = o.invoice;
+    if (o.delivered) out.delivered = true;
     return out;
   }
 

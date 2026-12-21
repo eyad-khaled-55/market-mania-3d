@@ -38,8 +38,11 @@ function pushRing(x, z, r, color, w) {
     mmRuntime.bgStrokes.push({ pts: pts, color: color, w: w || 3 });
   }
 
-function drawFaces(list, from, to) {
+function drawFaces(list, from, to, q) {
     const { faceRGB } = mmRuntime;
+    // مستوى تفاصيل Canvas عند تدهور الجودة بس: q>=2 تعبئة مسطحة بدل
+    // تدرج لكل وجه، q>=3 من غير حد لكل وجه. الجودة الكاملة زي ما هي.
+    const flatFill = q >= 2, noEdge = q >= 3;
     for (let i = from; i < to; i++) {
       const f = list[i];
       if (f.screen) { drawCanvasPlane(f.screen); continue; }
@@ -50,15 +53,15 @@ function drawFaces(list, from, to) {
       for (let k = 2; k < s.length; k += 2) mmRuntime.ctx.lineTo(s[k], s[k + 1]);
       mmRuntime.ctx.closePath();
       if (f.a !== 1) mmRuntime.ctx.globalAlpha = f.a;
-      if (f.g) {
+      if (f.g && !flatFill) {
         const gd = mmRuntime.ctx.createLinearGradient(0, f.y0, 0, f.y1);
         gd.addColorStop(0, faceRGB(f, 1));
         gd.addColorStop(1, faceRGB(f, f.g));
         mmRuntime.ctx.fillStyle = gd;
-      } else mmRuntime.ctx.fillStyle = faceRGB(f, 1);
+      } else mmRuntime.ctx.fillStyle = faceRGB(f, f.g ? (1 + f.g) / 2 : 1);
       mmRuntime.ctx.fill();
       if (f.up && f.a === 1) { mmRuntime.ctx.strokeStyle = faceRGB(f, 1.22); mmRuntime.ctx.lineWidth = 1.1; mmRuntime.ctx.lineJoin = 'round'; mmRuntime.ctx.stroke(); }
-      else if (f.a === 1 && f.ed && f.w > 2.5 && f.h > 2.5) {
+      else if (!noEdge && f.a === 1 && f.ed && f.w > 2.5 && f.h > 2.5) {
         // حد خفيف غامق: بيقفل الفواصل بين الأوجه ويدّي حدود نضيفة
         mmRuntime.ctx.strokeStyle = faceRGB(f, 0.74); mmRuntime.ctx.lineWidth = 0.8; mmRuntime.ctx.lineJoin = 'round';
         mmRuntime.ctx.stroke();

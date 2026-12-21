@@ -25,7 +25,7 @@ function startEvent(type) {
     } else if (type === 'hike') {
       mmRuntime.g.costMul = C.hikeMul; mmRuntime.g.ev = { type: type, done: false };
       banner('📈 المورد غلّى الأسعار!', 'كل البضاعة أغلى ٥٠٪ النهاردة · اطلب بس اللي لازم، أو غلّي أسعارك', 'bad'); snd('order');
-      mmRuntime.g.evLog.push('📈 المورد غلّى الأسعار النهاردة' + (mmRuntime.g.extra ? ' · دفعت ' + mmRuntime.g.extra + ' ج زيادة' : ''));
+      mmRuntime.g.evLog.push('📈 المورد غلّى الأسعار النهاردة');   // extra فيها صيانة/غرامات كمان، فمش فرق مورد لوحدها
     } else {
       mmRuntime.g.ev = { type: type, left: C.promoSeconds, done: false };
       banner('🎉 يوم عروض في الحي!', 'زباين أكتر لمدة ' + C.promoSeconds + ' ثانية · جهّز الرفوف والكاشير', 'good'); snd('ding');
@@ -54,9 +54,10 @@ function callTech() {
 
 function spoilCold() {
     const { snd } = mmRuntime;
-    const ev = mmRuntime.g.ev; ev.done = true; ev.ok = false; ev.fixing = false;
+    const ev = mmRuntime.g.ev; if (!ev || ev.done) return;   // G16: بوظان مكرر ما يخسرش مرتين
+    ev.done = true; ev.ok = false; ev.fixing = false;
     let lost = 0, val = 0;
-    mmRuntime.COLD.forEach((id) => mmRuntime.sectionsOf(mmRuntime.g, id).forEach((s) => { const q = mmRuntime.g.sec[s], n = Math.ceil(q.stock * mmRuntime.CONFIG.events.spoil); if (n > 0) { q.stock -= n; if (q.stock <= 0) { q.stock = 0; q.fresh = 100; } lost += n; val += n * mmRuntime.costOf(id); } }));   // نسبة البوظان على كل قسم لوحده
+    mmRuntime.COLD.forEach((id) => mmRuntime.sectionsOf(mmRuntime.g, id).forEach((s) => { const q = mmRuntime.g.sec[s], n = Math.ceil(q.stock * mmRuntime.CONFIG.events.spoil); if (n > 0) { q.stock -= n; if (q.stock <= 0) { q.stock = 0; q.fresh = 100; } lost += n; val += n * mmRuntime.costOf(id) + mmRuntime.recognizeSupplyExtra(id, n); } }));   // نسبة البوظان على كل قسم لوحده، وفرق المورد المؤجل يدخل الخسارة (G10)
     mmRuntime.g.loss += val; mmRuntime.g.spoiled += lost;
     banner('🤢 البضاعة باظت', lost ? 'رميت ' + lost + ' قطعة من التلاجة (-' + val + ' ج) · الفني صلّحها' : 'التلاجة اتصلحت بس مكنش فيها حاجة', 'bad'); snd('angry', 0.8);
     mmRuntime.g.evLog.push('🧊 التلاجة باظت ورميت ' + lost + ' قطعة (-' + val + ' ج)');

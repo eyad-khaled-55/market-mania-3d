@@ -14,9 +14,10 @@ mmRuntime.sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 mmRuntime.dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 mmRuntime.cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 mmRuntime.norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-mmRuntime.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+mmRuntime.clamp = (v, a, b) => (Number.isNaN(v) ? a : v < a ? a : v > b ? b : v);   // G21: NaN ما يعديش من clamp
 mmRuntime.lerp = (a, b, t) => a + (b - a) * t;
-mmRuntime.hex = (c) => { if (c.length === 4) c = '#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3]; const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+mmRuntime._hexCache = Object.create(null);
+mmRuntime.hex = (c) => { let r = mmRuntime._hexCache[c]; if (!r) { let s2 = c; if (s2.length === 4) s2 = '#' + s2[1] + s2[1] + s2[2] + s2[2] + s2[3] + s2[3]; const n = parseInt(s2.slice(1), 16); r = [(n >> 16) & 255, (n >> 8) & 255, n & 255]; mmRuntime._hexCache[c] = r; } return r; };
 mmRuntime.mixc = (a, b, t) => [mmRuntime.lerp(a[0], b[0], t), mmRuntime.lerp(a[1], b[1], t), mmRuntime.lerp(a[2], b[2], t)];
 mmRuntime.css = (c, L) => 'rgb(' + mmRuntime.clamp(Math.round(c[0] * L[0]), 0, 255) + ',' + mmRuntime.clamp(Math.round(c[1] * L[1]), 0, 255) + ',' + mmRuntime.clamp(Math.round(c[2] * L[2]), 0, 255) + ')';
 mmRuntime.rot = (p, yaw, pitch, roll) => {

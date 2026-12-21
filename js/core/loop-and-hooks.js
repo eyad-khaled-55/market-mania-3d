@@ -19,16 +19,41 @@ function frame(now) {
     const raw = Number.isFinite(raw0) ? mmRuntime.clamp(raw0, 0, 0.25) : 0;
     const dt = Math.min(0.05, raw);
     mmRuntime.last = now; mmRuntime.fdt = dt;
-    const t0 = performance.now();
-    advance(dt);
-    draw();
-    // جودة تلقائية: لو الجهاز بطيء نقلل الدقة شوية عشان السلاسة
-    mmRuntime.qAvg += (Math.min(raw, 0.1) - mmRuntime.qAvg) * 0.05;
-    mmRuntime.qTime += raw;
-    if (mmRuntime.qTime > 2.5) {
-      if (mmRuntime.qAvg > 0.05 && mmRuntime.qLevel < mmRuntime.qLevels.length - 1) { mmRuntime.qLevel++; mmRuntime.qTime = 0; resize(); }
-      else if (mmRuntime.qAvg < 0.0185 && mmRuntime.qLevel > 0 && mmRuntime.qTime > 12) { mmRuntime.qLevel--; mmRuntime.qTime = 0; mmRuntime.qAvg = 0.02; resize(); }
-      else if (mmRuntime.qTime > 12) mmRuntime.qTime = 3;
+    const perf = mmRuntime._perf || (mmRuntime._perf = { draws: 0, skipped: 0, errors: 0, lastDraw: 0 });
+    // رسم مخفّض خلف القوائم/الإيقاف/الإدارة: المشهد ثابت أو ورا لوحة،
+    // فـ5-10 إطارات/ثانية كفاية لأي تغيّر، واللعب نفسه بمعدل كامل.
+    // المحاكاة وHUD الإدارة النهارية بيكملوا كل إطار زي ما هم.
+    const g = mmRuntime.g;
+    const throttleMs = mmRuntime.paused ? 200
+      : (mmRuntime.ui.open || (g && g.phase !== 'playing')) ? 100 : 0;
+    try {
+      advance(dt);
+      if (!throttleMs || now - perf.lastDraw >= throttleMs) {
+        perf.lastDraw = now; perf.draws++;
+        draw();
+      } else perf.skipped++;
+      perf.errors = 0;
+    } catch (e) {
+      // قاطع أخطاء: استثناء متكرر ما يفضلش يتكرر كل إطار للأبد.
+      perf.errors++;
+      console.error(e);
+      if (perf.errors >= 5) {
+        cancelAnimationFrame(mmRuntime.raf);
+        if (mmRuntime.toast) mmRuntime.toast('⚠️ حصل خطأ متكرر ووقفنا اللعبة عشان ما تعلّقش · حدّث الصفحة', 8000);
+      }
+      return;
+    }
+    // جودة تلقائية أثناء اللعب الكامل بس (مش خلف القوائم): هبوط أبكر من
+    // قبل (34ms بدل 50ms) فالجهاز البطيء يخفف قبل ما يبقى تقطيع واضح،
+    // وجهاز 30fps ثابت (33.3ms) ما بيهبطش.
+    if (!throttleMs) {
+      mmRuntime.qAvg += (Math.min(raw, 0.1) - mmRuntime.qAvg) * 0.05;
+      mmRuntime.qTime += raw;
+      if (mmRuntime.qTime > 2.0) {
+        if (mmRuntime.qAvg > 0.034 && mmRuntime.qLevel < mmRuntime.qLevels.length - 1) { mmRuntime.qLevel++; mmRuntime.qTime = 0; resize(); }
+        else if (mmRuntime.qAvg < 0.0185 && mmRuntime.qLevel > 0 && mmRuntime.qTime > 12) { mmRuntime.qLevel--; mmRuntime.qTime = 0; mmRuntime.qAvg = 0.02; resize(); }
+        else if (mmRuntime.qTime > 12) mmRuntime.qTime = 3;
+      }
     }
   }
 
@@ -52,7 +77,7 @@ mmRuntime.raf = requestAnimationFrame(frame);
     skip: function (s) { mmRuntime.g.timeLeft -= s; }, endDay: endDay, resize: resize, till: function () { return mmRuntime.g.till; }, staff: function () { return mmRuntime.g.staff; }, hire: function (k, v) { return v === false ? (mmRuntime.workers(k)[0] ? fireStaff(mmRuntime.workers(k)[0].uid) : false) : queueStaff(k, 1); }, ev: function () { return mmRuntime.g.ev; }, plan: function (t) { mmRuntime.g.evPlan = t ? { type: t, at: mmRuntime.g.timeLeft + 1, fired: false } : null; }, startEvent: startEvent, callTech: callTech, rs: function () { return mmRuntime.g.rs; }, gd: function () { return mmRuntime.g.gd; }, gg: function () { return mmRuntime.g; },
     look: function (y, p) { if (y != null) mmRuntime.player.yaw = y; if (p != null) mmRuntime.look.pitch = p; }, view: function () { return { yaw: mmRuntime.player.yaw, pitch: mmRuntime.look.pitch, x: mmRuntime.player.x, z: mmRuntime.player.z, closing: mmRuntime.g.closing, failing: mmRuntime.g.failing, n: mmRuntime.actors.length, ov: mmRuntime.ovMix, cm: mmRuntime.camMix }; },
     step: function (n) { for (let i = 0; i < n; i++) update(1 / 30); },
-    advance: advance, draw: draw,
+    advance: advance, draw: draw, frame: frame, setQ: function (v) { mmRuntime.qLevel = v; },
     ach: function () { return mmRuntime.meta.ach; }, unlockAch: unlockAch, startSandbox: startSandbox, startDaily: startDaily, dailyInfo: dailyInfo, dailyIntro: dailyIntro, showAch: showAch, sbTools: sbTools, mode: function () { return mmRuntime.runMode; }, showStart: showStart,
         pay: payWith, scanUnit: scanUnit, atTill: function () { return mmRuntime.playerAtTill; }, cam: function () { return mmRuntime.camMix; }, aimf: function () { return mmRuntime.aim; },
     tick: function (n) { try { mmRuntime.fdt = 1 / 60; for (let i = 0; i < (n || 1); i++) { update(1 / 60); draw(); } } catch (e) { try { window.__err = (e && e.stack ? e.stack.slice(0, 500) : String(e)); } catch (x) {} } },
@@ -72,7 +97,10 @@ mmRuntime.raf = requestAnimationFrame(frame);
     dynamic: () => ({ NB: mmRuntime.NB, NS: mmRuntime.NS, bays: mmRuntime.g.bays.length, placed: mmRuntime.g.bays.filter((t,i)=>mmRuntime.bayPlaced(mmRuntime.g,i)).length, unplaced: mmRuntime.g.unplaced.slice(), placementPaused: !!mmRuntime.g.placementPaused, dayEndSave: mmRuntime.dayEndSave }), buyShelves: buyShelves, startShelfQueue: startShelfQueue, cleanQty: mmRuntime.cleanQty, cartTotal: mmRuntime.cartTotal, cartCount: mmRuntime.cartCount, giveUp: giveUp,
     pending: () => pendingList().map((e) => Object.assign({}, e)), queueStaff: queueStaff, fireStaff: fireStaff, roster: () => mmRuntime.workers().map((w)=>Object.assign({},w)), projectedRoster: projectedRoster, agents: () => mmRuntime.g.agents, cashierAssignments: cashierAssignments, c1: () => mmRuntime.g.c1, guardCalmV: mmRuntime.guardCalmV, guardCrowdV: mmRuntime.guardCrowdV, wagesNow: wagesNow, staffCap: staffCap,
     suppliers: mmRuntime.SUPPLIERS, supply: () => ensureSupply(), supplierCartonPrice: (sid,id,hike) => supplierCartonPrice(sid, mmRuntime.ITEMS[mmRuntime.IDX[id]], hike), quoteSupply: quoteSupply, signContract: signContract, cancelContract: cancelContract, processSupplyDay: processSupplyDay, payInvoice: payInvoice, debtSummary: debtSummary, supplierBlocked: mmRuntime.supplierBlocked, deliverSupplyOrder: deliverSupplyOrder, queuePatience: (d) => mmRuntime.CONFIG.queuePatienceSeconds(d || mmRuntime.g.day), shelfPatience: (d) => mmRuntime.CONFIG.patienceSeconds(d || mmRuntime.g.day), projectedStaff: projectedStaffLevels, projectedUpgrade: projectedUpgradeLevel, wagesProjected: mmRuntime.wagesProjected,
-    glr: mmRuntime.GLR, DS: mmRuntime.DS, toggleDoor: toggleDoor, aimf2: function () { return mmRuntime.aim; }, dbg: function () { return { f: mmRuntime.faces.length, bg: mmRuntime.bgFaces.length, t: mmRuntime.texts.length, W: mmRuntime.W, H: mmRuntime.H, focal: Math.round(mmRuntime.cam.focal), px: Math.round(mmRuntime.cam.px), py: Math.round(mmRuntime.cam.py), phase: mmRuntime.g.phase }; },
+    glr: mmRuntime.GLR, DS: mmRuntime.DS, toggleDoor: toggleDoor, aimf2: function () { return mmRuntime.aim; }, dbg: function () { const pf = mmRuntime._perf || { draws: 0, skipped: 0, errors: 0 };
+      return { f: mmRuntime.faces.length, bg: mmRuntime.bgFaces.length, t: mmRuntime.texts.length, W: mmRuntime.W, H: mmRuntime.H, focal: Math.round(mmRuntime.cam.focal), px: Math.round(mmRuntime.cam.px), py: Math.round(mmRuntime.cam.py), phase: mmRuntime.g.phase,
+        perf: { draws: pf.draws, skipped: pf.skipped, errors: pf.errors, qLevel: mmRuntime.qLevel,
+          shadowW: mmRuntime.GLR.dbg.shadowW, reflDiv: mmRuntime.GLR.dbg.reflDiv, texCache: mmRuntime.GLR.dbg.texCache } }; },
   };
 return function stop() {
     cancelAnimationFrame(mmRuntime.raf);

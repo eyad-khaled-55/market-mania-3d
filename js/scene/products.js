@@ -7,6 +7,22 @@ function drawProduct(i, x, y, z, k, region) {
     const { ball, boxR, cylY, frustum } = mmRuntime;
   const it = mmRuntime.ITEMS[i], col = it.color;
   k = k || 1;
+  // LOD بعيد: بعد 15م المنتج ~8px، صندوق واحد بنفس الأبعاد واللون بدل
+  // أسطوانات/كرات متعددة. القريب زي ما هو حرفيًا.
+  {
+    const wp = mmRuntime.TF ? mmRuntime.tfp(x, z) : [x, z];
+    const cam = mmRuntime.cam;
+    const dep = (wp[0] - cam.p[0]) * cam.f[0] + (y - cam.p[1]) * cam.f[1] + (wp[1] - cam.p[2]) * cam.f[2];
+    if (dep > 15 * k) {
+      const dims = it.id === 'bread' ? [0.26, 0.15, 0.18, col] : it.id === 'milk' ? [0.115, 0.23, 0.115, '#f7fafc'] :
+        it.id === 'apple' ? [0.14, 0.14, 0.14, col] : it.id === 'cheese' ? [0.17, 0.11, 0.13, col] :
+        it.id === 'eggs' ? [0.19, 0.12, 0.14, '#f0e2c4'] : it.cat === 'drink' ? [0.075, 0.20, 0.075, col] :
+        mmRuntime.CANS.has(it.id) ? [0.10, 0.10, 0.10, col] : it.cat === 'meat' ? [0.17, 0.08, 0.13, col] :
+        [0.14, 0.19, 0.056, col];
+      boxR(x, y + dims[1] * k / 2, z, dims[0] * k, dims[1] * k, dims[2] * k, 0, 0, 0, dims[3], { region, grad: true });
+      return;
+    }
+  }
   if (it.id === 'bread') {
     ball(x, y + 0.07 * k, z, 0.13 * k, 0.075 * k, 0.09 * k, col, { seg: 7, rings: 3, region });
     boxR(x - 0.05 * k, y + 0.105 * k, z, 0.05 * k, 0.018 * k, 0.10 * k, 0, 0, 0.5, '#a9743d', { region });

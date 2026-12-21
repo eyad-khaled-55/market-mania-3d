@@ -78,6 +78,15 @@ mmRuntime.QUEUE2_SPOTS = [
   [mmRuntime.SERVICE2[0] - 2.00, mmRuntime.SERVICE2[1] + 5.60], [mmRuntime.SERVICE2[0] - 3.00, mmRuntime.SERVICE2[1] + 5.60],
   [mmRuntime.SERVICE2[0] - 4.00, mmRuntime.SERVICE2[1] + 5.60],
 ];
+// ذيل إضافي محدود للطوابير الكبيرة (G4): يكمل بعد آخر نقطة ثم يلف راجعًا في
+// صف موازٍ شمالي، فلا يخرج من المحل أبدًا مهما كبر الطابور. سعة كل طابور
+// ١٠ نقاط أساسية + ٩ إضافية = ١٩، فوق سقف الزبائن الطبيعي (١٧).
+mmRuntime.QUEUE_EXTRA = (() => { const l = mmRuntime.QUEUE_SPOTS[mmRuntime.QUEUE_SPOTS.length - 1];
+  return [[l[0] + 1, l[1]], [l[0] + 2, l[1]], [l[0] + 3, l[1]], [l[0] + 3, l[1] - 1.13],
+    [l[0] + 2, l[1] - 1.13], [l[0] + 1, l[1] - 1.13], [l[0], l[1] - 1.13], [l[0] - 1, l[1] - 1.13], [l[0] - 2, l[1] - 1.13]]; })();
+mmRuntime.QUEUE2_EXTRA = (() => { const l = mmRuntime.QUEUE2_SPOTS[mmRuntime.QUEUE2_SPOTS.length - 1];
+  return [[l[0] - 1, l[1]], [l[0] - 2, l[1]], [l[0] - 3, l[1]], [l[0] - 3, l[1] - 1.13],
+    [l[0] - 2, l[1] - 1.13], [l[0] - 1, l[1] - 1.13], [l[0], l[1] - 1.13], [l[0] + 1, l[1] - 1.13], [l[0] + 2, l[1] - 1.13]]; })();
 // محطة مستقلة تمامًا للتطويرات والإدارة شرق البوابة، بعيدًا عن كاونتر الكاشير
 mmRuntime.MGMT_X = -16.8;
 mmRuntime.MGMT_Z = -13.72;

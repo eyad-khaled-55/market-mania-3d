@@ -31,7 +31,7 @@ function loadSave() {
       mmRuntime.saveConflict = false;
       sd.day = Math.max(1, Math.floor(+sd.day)); sd.coins = Math.round(+sd.coins);
       const obj = (v) => v && typeof v === 'object' && !Array.isArray(v) ? v : undefined;
-      ['up','sl','v2','listed','room','soldAll','pos','staff','stock','prices','store','door','ds','maint','payStat','supply','cart'].forEach((k) => { sd[k] = obj(sd[k]); });
+      ['up','sl','v2','listed','room','soldAll','pos','staff','stock','prices','store','door','storeFresh','doorFresh','ds','maint','payStat','supply','cart'].forEach((k) => { sd[k] = obj(sd[k]); });
       // سلة الطلب حقل اختياري جديد: حفظ قديم من غيرها = سلة فاضية، والكمية/الصنف الغلط يتشال
       sd.cart = Object.fromEntries(Object.entries(sd.cart || {}).filter(([id, q]) => mmRuntime.IDX[id] != null && Math.floor(+q) > 0).map(([id, q]) => [id, Math.min(1e9, Math.floor(+q))]));
       ['bays','slots','sec','bpos','bplace','unplaced','roster'].forEach((k) => { if (!Array.isArray(sd[k])) delete sd[k]; });   // syncBays بينضف من غير أي اقتطاع
@@ -91,6 +91,12 @@ function loadSave() {
         if (mmRuntime.IDX[id] == null) delete sd[k][id];
         else sd[k][id] = v == null ? 0 : Math.min(QTY, Math.max(0, Math.floor(v)));
       }); });
+      // G11: صلاحية مخزن/استلام (حقلان إضافيان؛ غيابهما في حفظ قديم = 100)
+      ['storeFresh', 'doorFresh'].forEach((k) => { if (sd[k]) Object.keys(sd[k]).forEach((id) => {
+        const v = num(sd[k][id]);
+        if (mmRuntime.IDX[id] == null || v == null) delete sd[k][id];
+        else sd[k][id] = mmRuntime.clamp(v, 0, 100);
+      }); });
       if (sd.soldAll) Object.keys(sd.soldAll).forEach((id) => {
         const v = num(sd.soldAll[id]);
         if (mmRuntime.IDX[id] == null || v == null || v <= 0) delete sd.soldAll[id];
@@ -105,6 +111,13 @@ function loadSave() {
         }); else delete sd.ds.sold;
         const fx = sd.ds.fixed;
         if (fx != null && !(fx && typeof fx === 'object' && ['rent', 'power', 'wages', 'total'].every((k) => num(fx[k]) != null))) delete sd.ds.fixed;
+        // G10: مجمّع فرق مورد مؤجل (حقل إضافي اختياري؛ غيابه في حفظ قديم = صفر،
+        // لأن فرق طلباته القديمة اتحسب يوم الشراء أصلًا فلا حساب مرتين)
+        if (sd.ds.supplyExtra && typeof sd.ds.supplyExtra === 'object' && !Array.isArray(sd.ds.supplyExtra)) {
+          sd.ds.supplyExtra = Object.fromEntries(Object.entries(sd.ds.supplyExtra)
+            .filter(([id, e]) => mmRuntime.IDX[id] != null && e && typeof e === 'object' && num(e.amt) != null && num(e.units) != null && e.units > 0)
+            .map(([id, e]) => [id, { amt: mmRuntime.clamp(Math.round(e.amt), -1e12, 1e12), units: Math.min(QTY, Math.floor(e.units)) }]));
+        } else delete sd.ds.supplyExtra;
         const gl = sd.ds.goal, gt = mmRuntime.CONFIG.goals || {};
         if (gl != null) sd.ds.goal = gl && typeof gl === 'object' && gt[gl.type] && num(gl.target) != null && gl.target > 0 && num(gl.reward) != null
           ? { type: gl.type, target: Math.min(gl.target, 1e6), reward: mmRuntime.clamp(Math.round(gl.reward), 0, 1e6), done: gl.done === true, failed: gl.failed === true }
@@ -141,13 +154,20 @@ function writeSave(boundary) {
     // لوحدها: في لقطة الحفظ بس ترجع لنسخة المخزن، فإعادة التحميل ما تضيّعهاش
     // واللعب الحي ما يتلمسش. بضاعة الأونلاين المتجمعة محفوظة في v2 زي ما هي.
     const storeSnap = Object.assign({}, mmRuntime.g.store);
-    const back = (id, qty) => { qty = Math.max(0, Math.floor(qty || 0)); if (qty > 0 && mmRuntime.IDX[id] != null) storeSnap[id] = (storeSnap[id] || 0) + qty; };
-    back(mmRuntime.player.carry, mmRuntime.player.carryQty);
-    Object.values(mmRuntime.g.agents || {}).forEach((a) => { if (a) back(a.id, a.qty); });
-    (mmRuntime.actors || []).forEach((a) => { (a.basket || []).forEach((b) => back(b.id, b.qty)); if (a.stolen) back(a.stolen.id, a.stolen.qty); });
+    const storeFreshSnap = Object.assign({}, mmRuntime.g.storeFresh || {});
+    const back = (id, qty, fresh) => { qty = Math.max(0, Math.floor(qty || 0)); if (qty > 0 && mmRuntime.IDX[id] != null) {
+      const cur = Math.max(0, Math.floor(storeSnap[id] || 0));
+      const curFr = cur > 0 && Number.isFinite(+storeFreshSnap[id]) ? +storeFreshSnap[id] : 100;
+      const fr = Number.isFinite(+fresh) ? Math.max(0, Math.min(100, +fresh)) : 100;
+      storeFreshSnap[id] = cur > 0 ? (curFr * cur + fr * qty) / (cur + qty) : fr;
+      storeSnap[id] = cur + qty;
+    } };
+    back(mmRuntime.player.carry, mmRuntime.player.carryQty, mmRuntime.player.carryFresh);
+    Object.values(mmRuntime.g.agents || {}).forEach((a) => { if (a) back(a.id, a.qty, a.fresh); });
+    (mmRuntime.actors || []).forEach((a) => { (a.basket || []).forEach((b) => back(b.id, b.qty, b.fresh)); if (a.stolen) back(a.stolen.id, a.stolen.qty, a.stolen.fresh); });
     let ok = false;
-    try { ok = mmRuntime.sv.save({ v: 6, r4: 1, rev: rev, savedAt: Date.now(), maint: mmRuntime.g.maint, broomHeld: !!mmRuntime.g.broomHeld, payStat: mmRuntime.g.payStat, salesLog: mmRuntime.g.salesLog, v2: ensureV2(mmRuntime.g), hist: mmRuntime.g.hist, soldAll: mmRuntime.g.soldAll, bays: mmRuntime.g.bays, bpos: mmRuntime.g.bpos, bplace: mmRuntime.g.bplace, shopOpen: !!mmRuntime.g.shopOpen, pendingHold: null, unplaced: mmRuntime.g.unplaced.slice(), placementPaused: !!mmRuntime.g.placementPaused, pending: sanitizePending(mmRuntime.g.pending), phase: mmRuntime.g.phase === 'playing' ? 'playing' : 'dayEnd', timeLeft: mmRuntime.g.timeLeft, closing: !!mmRuntime.g.closing, failing: false, room: mmRuntime.g.room, slots: mmRuntime.g.slots, sec: mmRuntime.g.sec.map((q) => ({ stock: q.stock, fresh: q.fresh })), listed: mmRuntime.g.listed, sl: mmRuntime.g.staffLv, pos: mmRuntime.g.pos, staff: mmRuntime.g.staff, roster: mmRuntime.g.roster, staffSeq: mmRuntime.g.staffSeq, supply: ensureSupply(), courier: mmRuntime.g.courier ? { eta: 0, items: mmRuntime.g.courier.items, supplier: mmRuntime.g.courier.supplier, contractId: mmRuntime.g.courier.contractId, invoice: mmRuntime.g.courier.invoice } : null, loss: mmRuntime.g.loss, extra: mmRuntime.g.extra, thefts: mmRuntime.g.thefts, caught: mmRuntime.g.caught, tips: mmRuntime.g.tips, evLog: mmRuntime.g.evLog, ev: mmRuntime.g.ev, evPlan: mmRuntime.g.evPlan, costMul: mmRuntime.g.costMul, tut: mmRuntime.g.tut, spoiled: mmRuntime.g.spoiled, missed: mmRuntime.g.missed, day: mmRuntime.g.day, coins: mmRuntime.g.coins, up: mmRuntime.g.up, stock: Object.fromEntries(mmRuntime.ITEMS.map((it) => [it.id, mmRuntime.shelfStock(mmRuntime.g, it.id)])),   // إجمالي للتوافق بس؛ sec هي الأصل
- dayCoins: mmRuntime.g.dayCoins, served: mmRuntime.g.served, walkouts: mmRuntime.g.walkouts, walkoutFineGroups: mmRuntime.g.walkoutFineGroups || 0, walkoutFines: mmRuntime.g.walkoutFines || 0, prices: mmRuntime.g.prices, store: storeSnap, cart: Object.assign({}, mmRuntime.g.cart), door: mmRuntime.g.door, orders: mmRuntime.g.orders, ds: { cogs: mmRuntime.g.cogs, refused: mmRuntime.g.refused, stockouts: mmRuntime.g.stockouts, fixed: mmRuntime.g.fixed, net: mmRuntime.g.net, rescued: mmRuntime.g.rescued, sold: mmRuntime.g.sold, goal: mmRuntime.g.goal } }) === true; } catch (e) { ok = false; }
+    try { ok = mmRuntime.sv.save({ v: 6, r4: 1, rev: rev, savedAt: Date.now(), maint: mmRuntime.g.maint, broomHeld: !!mmRuntime.g.broomHeld, payStat: mmRuntime.g.payStat, salesLog: mmRuntime.g.salesLog, v2: ensureV2(mmRuntime.g), hist: mmRuntime.g.hist, soldAll: mmRuntime.g.soldAll, bays: mmRuntime.g.bays, bpos: mmRuntime.g.bpos, bplace: mmRuntime.g.bplace, shopOpen: !!mmRuntime.g.shopOpen, pendingHold: null, unplaced: mmRuntime.g.unplaced.slice(), placementPaused: !!mmRuntime.g.placementPaused, pending: sanitizePending(mmRuntime.g.pending), phase: mmRuntime.g.phase === 'playing' ? 'playing' : 'dayEnd', timeLeft: mmRuntime.g.timeLeft, closing: !!mmRuntime.g.closing, failing: false, room: mmRuntime.g.room, slots: mmRuntime.g.slots, sec: mmRuntime.g.sec.map((q) => ({ stock: q.stock, fresh: q.fresh })), listed: mmRuntime.g.listed, sl: mmRuntime.g.staffLv, pos: mmRuntime.g.pos, staff: mmRuntime.g.staff, roster: mmRuntime.g.roster, staffSeq: mmRuntime.g.staffSeq, supply: ensureSupply(), courier: mmRuntime.g.courier ? { eta: 0, items: mmRuntime.g.courier.items, supplier: mmRuntime.g.courier.supplier, contractId: mmRuntime.g.courier.contractId, invoice: mmRuntime.g.courier.invoice, delivered: !!mmRuntime.g.courier.delivered } : null, loss: mmRuntime.g.loss, extra: mmRuntime.g.extra, thefts: mmRuntime.g.thefts, caught: mmRuntime.g.caught, tips: mmRuntime.g.tips, evLog: mmRuntime.g.evLog, ev: mmRuntime.g.ev, evPlan: mmRuntime.g.evPlan, costMul: mmRuntime.g.costMul, tut: mmRuntime.g.tut, spoiled: mmRuntime.g.spoiled, missed: mmRuntime.g.missed, day: mmRuntime.g.day, coins: mmRuntime.g.coins, up: mmRuntime.g.up, stock: Object.fromEntries(mmRuntime.ITEMS.map((it) => [it.id, mmRuntime.shelfStock(mmRuntime.g, it.id)])),   // إجمالي للتوافق بس؛ sec هي الأصل
+ dayCoins: mmRuntime.g.dayCoins, served: mmRuntime.g.served, walkouts: mmRuntime.g.walkouts, walkoutFineGroups: mmRuntime.g.walkoutFineGroups || 0, walkoutFines: mmRuntime.g.walkoutFines || 0, prices: mmRuntime.g.prices, store: storeSnap, storeFresh: storeFreshSnap, doorFresh: Object.assign({}, mmRuntime.g.doorFresh || {}), cart: Object.assign({}, mmRuntime.g.cart), door: mmRuntime.g.door, orders: mmRuntime.g.orders, ds: { cogs: mmRuntime.g.cogs, refused: mmRuntime.g.refused, stockouts: mmRuntime.g.stockouts, fixed: mmRuntime.g.fixed, net: mmRuntime.g.net, rescued: mmRuntime.g.rescued, sold: mmRuntime.g.sold, goal: mmRuntime.g.goal, supplyExtra: mmRuntime.g.supplyExtra || {} } }) === true; } catch (e) { ok = false; }
     if (ok) mmRuntime.saveRev = rev;
     else if (mmRuntime.toast) mmRuntime.toast('⚠️ الحفظ ما اتكتبش في المتصفح · مساحة التخزين مليانة أو محظورة · فضّي مساحة وجرّب الحفظ تاني من شاشة الليل', 6500);
     if (mmRuntime.g.phase === 'dayEnd') mmRuntime.dayEndSave = ok;

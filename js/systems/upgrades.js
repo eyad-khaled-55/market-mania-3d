@@ -105,6 +105,10 @@ function applyPending(entries) {
     syncRoster();
     list.filter((e) => e.kind === 'staffAdd').forEach((e) => {
       if (mmRuntime.workers().some((w) => w.uid === e.uid)) return;
+      // G18: إعادة فحص السعة وقت التطبيق — معلّق زائد عن سعة العمال أو عن
+      // محطات الكاشير (حفظ قديم/تالف) ما يدخلش الروستر بأجر بلا عمل.
+      if (mmRuntime.staffCap && mmRuntime.workers().length >= mmRuntime.staffCap()) return;
+      if (e.role === 'cashier' && mmRuntime.cashierStations && mmRuntime.workers('cashier').length >= mmRuntime.cashierStations()) return;
       mmRuntime.g.roster.push({ uid:e.uid, role:e.role, level:e.level }); unlockAch('hire'); arrived.push(pendingLabel(e));
     });
     syncRoster(); mmRuntime.g.pending = []; return arrived;
@@ -131,6 +135,18 @@ function buy(id) {
       return true;
     }
     if (id === 'store' && mmRuntime.listedCount(mmRuntime.g) < mmRuntime.STOR_STAGES[mmRuntime.lvl(mmRuntime.g, 'store') + 1].need) { toast('توسعة المخزن دي محتاجة ' + mmRuntime.STOR_STAGES[mmRuntime.lvl(mmRuntime.g, 'store') + 1].need + ' صنفًا في الكتالوج · عندك ' + mmRuntime.listedCount(mmRuntime.g), 3000); return false; }
+    // G3: رف قديم واقف مكان ترقية مكانية (أو طابور الكاشير التاني) يمنع
+    // الشراء برسالة واضحة من غير خصم ولا نقل قسري للرف؛ انقله واشتري.
+    const FP = { till2: [mmRuntime.TILL2_X, mmRuntime.TILL2_Z, mmRuntime.TILL_W / 2 + 0.08, mmRuntime.TILL_D / 2 + 0.08, 0, 'الكاشير التاني'],
+      island: [mmRuntime.ISLAND.x, mmRuntime.ISLAND.z, mmRuntime.ISLAND.hw + 0.08, mmRuntime.ISLAND.hd + 0.08, 0, 'قسم العروض'],
+      carts: [mmRuntime.CARTS_SPOT[0], mmRuntime.CARTS_SPOT[1], 0.42, 1.45, 0, 'عربات التسوق'] }[id];
+    if (FP && !mmRuntime.lvl(mmRuntime.g, id)) {
+      const lanes = id === 'till2' ? mmRuntime.queueLaneRects().filter((f) => f[5] === 'طابور الكاشير التاني') : [];
+      for (let b = 0; b < mmRuntime.NB; b++) { if (!mmRuntime.bayPlaced(mmRuntime.g, b)) continue;
+        const BR = [mmRuntime.bayX(b), mmRuntime.bayZ(b), mmRuntime.BAY_HW, mmRuntime.BAY_HD, mmRuntime.bayA(b)];
+        if (mmRuntime.rectHit(BR, FP) || lanes.some((f) => mmRuntime.inRect(f[0], f[1], BR[0], BR[1], mmRuntime.BAY_HW + 0.10, mmRuntime.BAY_HD + 0.10, BR[4]))) {
+          toast('🚫 في رف واقف مكان ' + FP[5] + (id === 'till2' ? ' أو طابوره' : '') + ' · انقله الأول وبعدين اشتري، ومفيش حاجة اتخصمت', 4200); return false; } }
+    }
     mmRuntime.g.coins -= c; mmRuntime.g.up[id] = mmRuntime.lvl(mmRuntime.g, id) + 1; snd('coin', 0.8);
     unlockAch('upgrade'); if (id === 'store' || id === 'island' || id === 'floor') unlockAch('expand');
     if (['floor', 'store', 'carts', 'island', 'till2'].includes(id)) mmRuntime.NAV.ready = false;
@@ -172,7 +188,8 @@ function upgradeCards(flash, kind) {
   // المعلقات تتفعل أول اليوم الجديد، والتفعيل نفسه ترقيات الأول وبعدين عمال.
 mmRuntime.DEFERRED_UP = ['shelf', 'restock', 'scan'];
 mmRuntime.projectedStaffCount = () => projectedRoster().length;
-mmRuntime.wagesProjected = () => projectedRoster().reduce((s, w) => s + mmRuntime.workerCand(w).wage, 0);
+mmRuntime.wagesProjected = () => { const stations = mmRuntime.cashierStations ? mmRuntime.cashierStations() : 1; let cashiers = 0;   // G18: زي wagesNow
+  return projectedRoster().reduce((s, w) => (w.role === 'cashier' && ++cashiers > stations) ? s : s + mmRuntime.workerCand(w).wage, 0); };
 mmRuntime.EXPAND = ['floor', 'till2', 'store', 'carts', 'island', 'sdoor'];
     },
   };

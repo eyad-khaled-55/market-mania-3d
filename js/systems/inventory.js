@@ -11,7 +11,7 @@ function placeOrder() {
     const { toast, snd, writeSave } = mmRuntime;
     const q = mmRuntime.cartQuote(); if (!q.cartons) return false;
     if (q.total > mmRuntime.g.coins) { toast('💸 فلوسك مش كفاية · الطلب ' + q.total + ' ج ومعاك ' + mmRuntime.g.coins + ' ج · السلة زي ما هي', 3800); snd('angry', 0.35); return false; }
-    mmRuntime.g.coins -= q.total; mmRuntime.g.extra += q.extra; mmRuntime.supplyRel(q.supplier).spent += q.total;
+    mmRuntime.g.coins -= q.total; mmRuntime.deferSupplyExtra(q); mmRuntime.supplyRel(q.supplier).spent += q.total;   // G10: فرق المورد يتأجل لحد بيع/فقد القطع
     mmRuntime.g.orders.push({ eta:etaNow(), supplier:q.supplier, items:Object.fromEntries(Object.entries(q.items).map(([id,n]) => [id, n * mmRuntime.carton])) }); snd('order');
     mmRuntime.g.cart = {};
     if (mmRuntime.g.tut && mmRuntime.g.tut.step === 0) mmRuntime.g.tut.ordered = true;

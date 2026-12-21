@@ -9,12 +9,21 @@ export function install_people(mmRuntime) {
 function drawPerson(P) {
     const { regionLight, rgbOf, boxR, pushFace, lightAt, frustum, ball } = mmRuntime;
   if (P.x != null && !window.__lineup && !mmRuntime.zoneVisible(mmRuntime.zoneOf(P.x, P.z))) return;
+  // قصّ جسم كامل + LOD موحّد: العمال/الكاشير/الكورير كانوا LOD0 دايمًا،
+  // دلوقتي نفس عتبات الزبائن (5.2/9م عمق كاميرا) لو المستدعي ما حددش lod.
+  let autoLod = 0;
+  if (P.x != null && !window.__lineup) {
+    if (!mmRuntime.sphereVisible(P.x, 0.9 * (P.scale || 1), P.z, 0.65 * (P.scale || 1), 2.0)) return;
+    const cam = mmRuntime.cam;
+    const dep = (P.x - cam.p[0]) * cam.f[0] + (1.0 - cam.p[1]) * cam.f[1] + (P.z - cam.p[2]) * cam.f[2];
+    autoLod = dep > 9 ? 2 : dep > 5.2 ? 1 : 0;
+  }
   const s = P.scale, yaw = P.yaw, t = P.t || 0, seed = P.seed || 0;
   const w = P.w || {};
   const mv = w.mv !== undefined ? w.mv : (P.moving ? 1 : 0);
   const wHold = w.hold || 0, wCar = w.car || 0, wOff = w.off || 0, wAng = w.ang || 0, wWave = w.wave || 0;
   const ph = P.phase || 0;
-  const bw = P.build || 1, hsc = P.headS || 1, LOD = P.lod || 0;
+  const bw = P.build || 1, hsc = P.headS || 1, LOD = P.lod === undefined ? autoLod : P.lod;
   const skin = P.skin, shirt = P.shirt, pants = P.pants, shoe = P.shoe, hair = P.hair;
   const mood = P.mood || 'ok';
   const region = regionLight(P.x);
@@ -300,7 +309,7 @@ function drawPerson(P) {
     ub(mx, my + 0.005, mz + 0.03, 0.44, 0.03, 0.31, 0, 0, '#b8832f');
     ub(mx, my - 0.19, mz + 0.03, 0.34, 0.04, 0.23, 0, 0, '#a9762a');
     for (let b = 0; b < Math.min(3, bs.length); b++) {
-      const it = mmRuntime.ITEMS[mmRuntime.IDX[bs[b]]];
+      const it = mmRuntime.ITEMS[mmRuntime.IDX[typeof bs[b] === 'string' ? bs[b] : bs[b].id]];
       ub(mx - 0.11 + b * 0.11, my + 0.07, mz + 0.03, 0.1, 0.14, 0.1, 0, 0, it.color, { region, grad: true });
     }
   }

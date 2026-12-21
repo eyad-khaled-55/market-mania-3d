@@ -26,8 +26,53 @@ export function install_catalog(mmRuntime) {
   mmRuntime.takeSection = takeSection;
   mmRuntime.returnUnits = returnUnits;
   mmRuntime.pickSection = pickSection;
+  mmRuntime.poolFresh = poolFresh;
+  mmRuntime.poolAdd = poolAdd;
+  mmRuntime.poolTake = poolTake;
+  mmRuntime.ensurePoolFresh = ensurePoolFresh;
 
+// مسار سريع: syncBays بتتنادى كل تحديث وكل رسم وكانت بتعيد بناء كل
+// المصفوفات. لو البنية مطابقة لآخر مزامنة كاملة والمخزون سليم وكل قسم
+// فيه بضاعة صالح، مفيش حاجة تتعمل. أي تعديل مباشر (اختبارات/حفظ قديم/
+// قسم غير صالح) بيكسر المطابقة ويرجع للمزامنة الكاملة فورًا.
+let _sbG = null, _sbSnap = null;
 function syncBays(gg) {
+  if (gg && gg === _sbG && _sbSnap && Array.isArray(gg.bays) && Array.isArray(gg.slots) &&
+      Array.isArray(gg.bplace) && Array.isArray(gg.bpos) && Array.isArray(gg.unplaced) && Array.isArray(gg.sec)) {
+    const sn = _sbSnap, n = sn.n;
+    let ok = gg.bays.length === n && gg.slots.length === n * 2 && gg.bplace.length === n &&
+      gg.bpos.length === n && gg.sec.length === n * 2 && gg.unplaced.length === sn.unplaced.length &&
+      gg.hold === sn.hold;
+    if (ok) for (let i = 0; i < n; i++) {
+      const q = gg.bplace[i];
+      if (gg.bays[i] !== sn.bays[i] || !q || q.x !== sn.bplace[i * 3] || q.z !== sn.bplace[i * 3 + 1] ||
+          q.a !== sn.bplace[i * 3 + 2] || gg.bpos[i] !== q.x) { ok = false; break; }
+    }
+    if (ok) for (let i = 0; i < sn.unplaced.length; i++) if (gg.unplaced[i] !== sn.unplaced[i]) { ok = false; break; }
+    if (ok) for (let i = 0; i < n * 2; i++) {
+      const q = gg.sec[i];
+      if (gg.slots[i] !== sn.slots[i] || q !== sn.sec[i] || !q ||
+          !Number.isInteger(q.stock) || q.stock < 0 ||
+          !Number.isFinite(q.fresh) || q.fresh < 0 || q.fresh > 100 ||
+          (q.stock === 0 && q.fresh !== 100) ||
+          (q.stock > 0 && (i >> 1) !== gg.hold && !slotItem(gg, i))) { ok = false; break; }
+    }
+    if (ok) {
+      mmRuntime.BPLACE = gg.bplace; mmRuntime.BAYP = gg.bpos; mmRuntime.NB = n; mmRuntime.NS = n * 2;
+      return;
+    }
+  }
+  syncBaysFull(gg);
+  if (gg && Array.isArray(gg.bays)) {
+    const n = gg.bays.length;
+    _sbG = gg;
+    _sbSnap = { n: n, hold: gg.hold, bays: gg.bays.slice(), slots: gg.slots.slice(),
+      unplaced: gg.unplaced.slice(), sec: gg.sec.slice(),
+      bplace: gg.bplace.flatMap((q) => [q.x, q.z, q.a]) };
+  } else { _sbG = null; _sbSnap = null; }
+}
+
+function syncBaysFull(gg) {
   if (!gg) return;
   if (!Array.isArray(gg.bays)) gg.bays = [];
   if (!Array.isArray(gg.slots)) gg.slots = [];
@@ -65,7 +110,7 @@ function syncBays(gg) {
     if ((s >> 1) === gg.hold) continue;
     if (gg.sec[s].stock > 0 && !slotItem(gg, s)) {
       const id = gg.slots[s];
-      if (id && mmRuntime.IDX[id] != null && gg.store && typeof gg.store === 'object') gg.store[id] = (gg.store[id] || 0) + gg.sec[s].stock;
+      if (id && mmRuntime.IDX[id] != null && gg.store && typeof gg.store === 'object') poolAdd(gg, 'store', id, gg.sec[s].stock, gg.sec[s].fresh);   // G11: بضاعة قسم غير صالح ترجع المخزن بصلاحيتها
       gg.sec[s].stock = 0; gg.sec[s].fresh = 100;
     }
   }
@@ -164,8 +209,50 @@ function returnUnits(g, id, qty, s, fresh) {
   qty = Math.max(0, Math.floor(qty || 0)); let put = 0;
   const cur = Number.isInteger(s) ? slotItem(g, s) : null;
   if (cur && cur.id === id) put = addSection(g, s, qty, fresh);
-  if (qty - put > 0) g.store[id] = (g.store[id] || 0) + qty - put;
+  if (qty - put > 0) poolAdd(g, 'store', id, qty - put, fresh);   // G11: الفائض للمخزن بصلاحيته
   return { shelf: put, store: qty - put };
+}
+
+
+// G11 (مرحلة 4): صلاحية المخزن (store) ومنطقة الاستلام (door) متتبعة كمتوسط
+// مرجّح بالكمية لكل صنف في g.storeFresh/g.doorFresh (حقول إضافية متوافقة
+// خلفيًا؛ حفظ قديم من غيرها = 100 لأن عمر البضاعة غير معروف أصلًا، ومن
+// لحظة التحميل أي حركة تمر من هنا فلا تجديد صامت بعد كده). كل إضافة/أخذ
+// من المخزن/الاستلام لازم يعدي على poolAdd/poolTake عشان الصلاحية ما تضيعش
+// ولا تتجدد عند الرص.
+function ensurePoolFresh(g) {
+  if (!g) return g;
+  if (!g.store || typeof g.store !== 'object') g.store = {};
+  if (!g.door || typeof g.door !== 'object') g.door = {};
+  if (!g.storeFresh || typeof g.storeFresh !== 'object') g.storeFresh = {};
+  if (!g.doorFresh || typeof g.doorFresh !== 'object') g.doorFresh = {};
+  return g;
+}
+function poolFresh(g, pool, id) {
+  ensurePoolFresh(g);
+  const q = Math.max(0, Math.floor(+(g[pool] || {})[id] || 0));
+  const f = +(pool === 'store' ? g.storeFresh : g.doorFresh)[id];
+  return q > 0 && Number.isFinite(f) ? Math.max(0, Math.min(100, f)) : 100;
+}
+function poolAdd(g, pool, id, qty, fresh) {
+  ensurePoolFresh(g);
+  qty = Math.max(0, Math.floor(qty || 0));
+  if (!qty || mmRuntime.IDX[id] == null) return 0;
+  const cur = Math.max(0, Math.floor(+g[pool][id] || 0));
+  const fr = Number.isFinite(+fresh) ? Math.max(0, Math.min(100, +fresh)) : 100;
+  const map = pool === 'store' ? g.storeFresh : g.doorFresh;
+  map[id] = cur > 0 ? Math.max(0, Math.min(100, (poolFresh(g, pool, id) * cur + fr * qty) / (cur + qty))) : fr;
+  g[pool][id] = cur + qty;
+  return qty;
+}
+function poolTake(g, pool, id, qty) {
+  ensurePoolFresh(g);
+  const cur = Math.max(0, Math.floor(+g[pool][id] || 0));
+  const n = Math.max(0, Math.min(Math.floor(qty || 0), cur));
+  const fresh = poolFresh(g, pool, id);
+  g[pool][id] = cur - n;
+  if (g[pool][id] <= 0) { g[pool][id] = 0; (pool === 'store' ? g.storeFresh : g.doorFresh)[id] = 100; }
+  return { qty: n, fresh: fresh };
 }
 
 // اختيار قسم معيّن لصنف: بيفضّل اللي فيه الكمية المطلوبة، بعده اللي فيه أي

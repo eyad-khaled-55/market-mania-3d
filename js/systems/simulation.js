@@ -5,7 +5,7 @@ export function install_simulation(mmRuntime) {
 
 // هدف التصويب الحالي (شيل/حط)
   function update(dt) {
-    const { syncRoom, stepDoors, inputVec, walkable, snd, toast, freeRoam, ensureV2, v2Clean, v2Tick, tutTick, checkGoal, achTick, customerRate, cashierAssignments, newCustomer, v2SpawnMul, evTick, maintTick, updateWorkers, updateCourier, sbTick, endDay, navPath, waitPt, slotOf, detour, animTick, addFloat, bayP, refuse, takeItems, giveUp, caught, updateTill, updateC1, updateC2 } = mmRuntime;
+    const { syncRoom, stepDoors, inputVec, walkable, snd, toast, freeRoam, ensureV2, v2Clean, v2Tick, tutTick, checkGoal, achTick, customerRate, cashierAssignments, newCustomer, v2SpawnMul, evTick, maintTick, updateWorkers, updateCourier, sbTick, endDay, navPath, waitPt, slotOf, detour, animTick, addFloat, bayP, refuse, takeItems, giveUp, caught, updateTill, updateC1, updateC2, inRect, reservedRects, queueLaneRects, openX1, openZ1, segClear, slideTo } = mmRuntime;
     syncRoom();
     stepDoors(dt, mmRuntime.g, mmRuntime.actors, mmRuntime.player);
     mmRuntime.clock += dt;
@@ -93,7 +93,10 @@ export function install_simulation(mmRuntime) {
       if (mmRuntime.g.courier) updateCourier(dt);
       if (mmRuntime.runMode === 'sandbox') sbTick();
       else if (mmRuntime.g.timeLeft <= 0) { mmRuntime.g.timeLeft = 0; mmRuntime.g.closing = true; }
-      if (mmRuntime.g.closing && !mmRuntime.actors.length) endDay();
+      // G15: اليوم ما ينتهيش وطلب مقبول/جاهز لسه في مهلته؛ المؤقت شغال أثناء
+      // الإغلاق النهائي فالمهلة محدودة، والتسليم أو الانتهاء ينهي اليوم بعده
+      const _onlineHold = ensureV2(mmRuntime.g).online.some((o) => o.st !== 'pending' && o.left > 0);
+      if (mmRuntime.g.closing && !mmRuntime.actors.length && !_onlineHold) endDay();
     }
 
     const qc = mmRuntime.actors.filter((a) => a.state === 'toQueue' || a.state === 'queue' || a.state === 'atCounter' || a.state === 'atCounter2');
@@ -147,15 +150,24 @@ export function install_simulation(mmRuntime) {
     [1, 2].forEach((till) => {
       if (!twoTills && till !== forcedTill) return;
       const spots = till === 2 ? mmRuntime.QUEUE2_SPOTS : mmRuntime.QUEUE_SPOTS;
+      const extra = till === 2 ? mmRuntime.QUEUE2_EXTRA : mmRuntime.QUEUE_EXTRA;
       const occ = qc.some((a) => a.state === (till === 2 ? 'atCounter2' : 'atCounter'));
       const slots = [];
       if (!occ) slots.push({ p: spots[0], face: till === 2 ? mmRuntime.TILL2_SPOT : mmRuntime.TILL_SPOT, key: 'service' + till });
       for (let k = 1; k < spots.length; k++) slots.push({ p: spots[k], face: spots[k - 1], key: 'queue' + till + '_' + k });
+      // G4: ذيل إضافي محدود يلف راجعًا جوه المحل بدل الامتداد بره الحيطة
+      for (let k = 0; k < extra.length; k++) slots.push({ p: extra[k], face: k ? extra[k - 1] : spots[spots.length - 1], key: 'extra' + till + '_' + k });
       waiting.filter((a) => a.till === till).forEach((a, i) => {
-        // أماكن كفاية لأقصى زحمة، ولو حصل أكتر بنمد الذيل بعيدًا عن الطابور التاني
-        const dir = till === 2 ? -1 : 1, last = spots[spots.length - 1];
-        const sl = slots[i] || { p: [last[0] + dir * (i - slots.length + 1), last[1]], face: i ? (slots[i - 1] || {}).p || last : spots[0], key: 'extra' + till + '_' + i };
-        if (a.slotKey !== sl.key && a.state === 'toQueue') a.queuePath = null;
+        // فائض مفروض فوق السعة (19/طابور، فوق سقف اللعب الطبيعي): صفوف لف
+        // إضافية محدودة جوه حدود المرحلة الأولى، لا خروج من المحل أبدًا
+        let sl = slots[i];
+        if (!sl) { const k = i - slots.length, row = Math.floor(k / 6), col = k % 6;
+          const xMin = till === 2 ? -17.125 : -3.925, xMax = till === 2 ? -12.125 : 1.075;
+          const px = row % 2 ? xMax - col : xMin + col, pz = Math.max(-12.81, -8.29 - row * 1.13);
+          sl = { p: [px, pz], face: [px, pz + 1], key: 'overflow' + till + '_' + k }; }
+        // G7: أي تغيّر مكان (تقدم/تبديل/فتح محطة) يعيد تخطيط الحركة بملاحة،
+        // سواء الزبون لسه رايح للطابور أو واقف فيه فعلًا
+        if (a.slotKey !== sl.key) a.queuePath = null;
         a.slot = sl.p; a.facePt = sl.face; a.slotKey = sl.key;
       });
     });
@@ -170,8 +182,9 @@ export function install_simulation(mmRuntime) {
       for (const a of mmRuntime.actors) {
         if ((a.state === 'toShelf' || a.state === 'shelfWait') && Number.isInteger(a.sec) && a.sec >= 0) {
           const bay = a.sec >> 1;
+          if (a.state === 'shelfWait' && a.shelfArrT == null) a.shelfArrT = mmRuntime.clock;
           (groups[bay] = groups[bay] || []).push(a);
-        } else if (a.shelfPt) { a.shelfPt = null; a.shelfSpotBay = -1; a.shelfSpotIdx = -1; a.shelfFront = false; }
+        } else if (a.shelfPt) { a.shelfPt = null; a.shelfSpotBay = -1; a.shelfSpotIdx = -1; a.shelfFront = false; a.shelfArrT = null; a.shelfFrontLock = false; }
       }
       for (const bayKey of Object.keys(groups)) {
         const bay = +bayKey, list = groups[bayKey];
@@ -181,29 +194,116 @@ export function install_simulation(mmRuntime) {
           const wx = x.state === 'shelfWait' ? 0 : 1, wy = y.state === 'shelfWait' ? 0 : 1;
           return wx !== wy ? wx - wy : x.id - y.id;
         });
-        const taken = new Set(), assign = new Map();
-        // ثبات الإسناد: صاحب مكان قائم يحتفظ به أولًا، فلا يتبادل زوج الصف
-        // الأمامي الأماكن كل إطار ويعلقان في عبور بعضهما (v2-22)
-        for (const a of list) if (a.shelfSpotBay === bay && a.shelfSpotIdx >= 0 && !taken.has(a.shelfSpotIdx)) { taken.add(a.shelfSpotIdx); assign.set(a, a.shelfSpotIdx); }
-        for (const a of list) if (!assign.has(a)) {
-          // الصف الأمامي يتملى الأول (جهة قسمه مفضلة داخل الصف)، ثم صفوف الانتظار
-          let idx = -1;
-          for (let row = 0; row < 12 && idx < 0; row++) {
-            const pref = row * 2 + (a.sec & 1), other = row * 2 + (1 - (a.sec & 1));
-            if (!taken.has(pref)) idx = pref; else if (!taken.has(other)) idx = other;
+        // G12: نقاط انتظار بحدود مكانية واضحة حول الرف: صف أمامي لزبونين،
+        // ثم نقاط قريبة أمامًا وجانبًا وخلفًا بترتيب القرب. كل نقطة لازم تكون
+        // جوه حدود المرحلة المفتوحة وقابلة للمشي ومش في بصمة مستقبلية ولا
+        // ممر طابور، فلا صف يمتد بره المحل ولا فوق جسم صلب مهما كبرت الزحمة.
+        const lanes = queueLaneRects(), reserved = reservedRects();
+        const spotValid = (pt) => pt[0] >= mmRuntime.LX0 + 0.45 && pt[0] <= openX1(mmRuntime.g) - 0.45
+          && pt[1] >= mmRuntime.Z0 + 0.45 && pt[1] <= openZ1(mmRuntime.g) - 0.45 && walkable(pt[0], pt[1])
+          && !reserved.some((r) => inRect(pt[0], pt[1], r[0], r[1], r[2] + 0.30, r[3] + 0.30, r[4]))
+          && !lanes.some((r) => inRect(pt[0], pt[1], r[0], r[1], r[2], r[3], r[4]));
+        const cand = [];
+        for (let row = 0; row < 6; row++) for (const dx of [-0.42, 0.42]) cand.push({ dx, dz: (mmRuntime.WAIT_Z - 0.55) + row * 0.78, front: row === 0, pri: 0 });
+        // نقاط أمامية بديلة قريبة (إصلاح v2-23): لو النقطتان الأساسيتان
+        // وقعتا في بصمة ترقية مستقبلية أو ممر طابور أو جنب حيطة، كان
+        // الرف يبقى بلا أي نقطة قرار فيقف الزبائن حوله والبضاعة موجودة
+        // ولا يأخذ أحد حتى ينفد الصبر. البدائل بنفس جهة الرف وقريبة من
+        // واجهته، والأولوية للأساسية فلا يتغير السلوك الطبيعي.
+        for (const dx of [-0.42, 0.42]) cand.push({ dx, dz: 1.25, front: true, pri: 1 });
+        for (const dx of [-0.95, 0.95]) cand.push({ dx, dz: 1.35, front: true, pri: 2 });
+        for (const dx of [-0.42, 0.42]) cand.push({ dx, dz: 2.05, front: true, pri: 3 });
+        for (let row = 0; row < 6; row++) for (const dx of [-1.26, 1.26]) cand.push({ dx, dz: 0.82 + row * 0.78, front: false, pri: 0 });
+        for (let row = 0; row < 3; row++) for (const dx of [-0.42, 0.42]) cand.push({ dx, dz: -1.60 - row * 0.78, front: false, pri: 0 });
+        cand.sort((x, y) => (y.front - x.front) || (x.pri - y.pri) || (Math.hypot(x.dx, x.dz) - Math.hypot(y.dx, y.dz)));
+        const spots = cand.map((q) => ({ dx: q.dx, dz: q.dz, front: q.front, pt: bayP(bay, q.dx, q.dz) })).filter((q) => spotValid(q.pt));
+        // نقطتا قرار أماميتان بس زي ما كان: البدائل الزائدة ترجع نقاط انتظار
+        let frontKept = 0;
+        for (const q of spots) if (q.front && ++frontKept > 2) q.front = false;
+        spots.sort((x, y) => (y.front - x.front) || (Math.hypot(x.dx, x.dz) - Math.hypot(y.dx, y.dz)));
+        // مسافة دنيا بين كل نقطتي وقوف (قطر الجسم) فلا تداخل ولا اهتزاز:
+        // البدائل القريبة من نقطة قائمة تُستبعد، وتبقى بس لو الأساسيات
+        // غير صالحة فتكون هي نقاط القرار بمسافة سليمة من جيرانها
+        for (let i = spots.length - 1; i > 0; i--) {
+          if (spots.slice(0, i).some((q) => Math.hypot(q.pt[0] - spots[i].pt[0], q.pt[1] - spots[i].pt[1]) < 0.62)) spots.splice(i, 1);
+        }
+        // لا نقطة أمامية صالحة خالص (رف محاصَر جزئيًا): أقرب نقطتين
+        // صالحتين في جهة واجهة الرف تصبحان نقطتي قرار بدل انتظار أبدي
+        if (!spots.some((q) => q.front)) {
+          const near = spots.filter((q) => q.dz > 0).sort((x, y) => Math.hypot(x.dx, x.dz) - Math.hypot(y.dx, y.dz)).slice(0, 2);
+          for (const q of near) q.front = true;
+          spots.sort((x, y) => (y.front - x.front) || (Math.hypot(x.dx, x.dz) - Math.hypot(y.dx, y.dz)));
+        }
+        spots.forEach((q, i) => { q.idx = i; });
+        const taken = new Set(), assign = new Map(), assignedPts = [];
+        const giveSpot = (a, spot) => { taken.add(spot.idx); assign.set(a, spot); assignedPts.push(spot.pt); };
+        const keepSpot = (a) => {
+          if (a.shelfSpotBay !== bay || assign.has(a)) return false;
+          if (a.shelfSpotIdx >= 0 && a.shelfSpotIdx < spots.length && !taken.has(a.shelfSpotIdx)) {
+            giveSpot(a, spots[a.shelfSpotIdx]); return true;
+          } else if (a.shelfSpotIdx >= 900 && a.shelfStandPt && spotValid(a.shelfStandPt)
+            && assignedPts.every((p) => Math.hypot(p[0] - a.shelfStandPt[0], p[1] - a.shelfStandPt[1]) >= 0.62)) {
+            giveSpot(a, { idx: a.shelfSpotIdx, dz: mmRuntime.WAIT_Z - 0.55, front: false, pt: a.shelfStandPt }); return true;
           }
-          if (idx < 0) { idx = 0; while (taken.has(idx)) idx++; }
-          taken.add(idx); assign.set(a, idx);
+          return false;
+        };
+        // ترتيب الإسناد (إصلاح v2-23): الثبات المطلق كان يجمّد المنتظرين
+        // خلف الرف للأبد، فالمكان الأمامي الشاغر يروح لقادم جديد لسه في
+        // الطريق والمنتظر الواصل فعلًا يفضل ورا لحد ما صبره يخلص رغم إن
+        // البضاعة موجودة. الترتيب الصح: (1) صاحب مكان أمامي واصل أو قريب
+        // يحتفظ به فلا تبادل أماكن (v2-22)، (2) المنتظرون الواصلون
+        // يترقّون للأمامي الشاغر بترتيب وصولهم قبل أي قادم جديد، وحجز
+        // أمامي لمسافر لسه بعيد (>6م) لا يمنع منتظرًا واصلًا، (3) باقي
+        // أصحاب الأماكن يحتفظون بها، (4) الجدد يملؤون الشاغر.
+        for (const a of list) {
+          if (a.shelfSpotBay !== bay || !a.shelfFront) continue;
+          const cur = spots[a.shelfSpotIdx];
+          if (!cur || !cur.front) continue;
+          if (a.state === 'shelfWait' || a.shelfFrontLock || Math.hypot(cur.pt[0] - a.x, cur.pt[1] - a.z) <= 6) keepSpot(a);
+        }
+        const waiters = list.filter((a) => a.state === 'shelfWait' && !assign.has(a))
+          .sort((x, y) => ((x.shelfArrT == null ? 1e9 : x.shelfArrT) - (y.shelfArrT == null ? 1e9 : y.shelfArrT)) || (x.id - y.id));
+        for (const a of waiters) {
+          const frontFree = spots.find((q) => q.front && !taken.has(q.idx));
+          if (frontFree) { giveSpot(a, frontFree); a.shelfFrontLock = true; }
+          else keepSpot(a);
+        }
+        for (const a of list) keepSpot(a);
+        let overflowN = 0;
+        for (const a of list) if (!assign.has(a)) {
+          const pref = (a.sec & 1) ? 1 : -1;   // جهة قسمه مفضلة داخل نفس الصف
+          let spot = null;
+          for (let i = 0; i < spots.length && !spot; i++) {
+            if (taken.has(i)) continue;
+            const q = spots[i], nxt = spots[i + 1];
+            if (Math.sign(q.dx) !== pref && nxt && !taken.has(i + 1) && nxt.dz === q.dz && Math.sign(nxt.dx) === pref) continue;
+            spot = q;
+          }
+          if (!spot) {
+            // كل النقاط حول الرف مليانة/غير صالحة: أقرب نقطة صالحة جوه المحل
+            // وبعيدة عن المُسندين، أو موضعه الحالي مقصوصًا جوه الحدود
+            const fc = bayP(bay, 0, mmRuntime.WAIT_Z - 0.55); let best = null, bd = 1e9;
+            for (let gx = mmRuntime.LX0 + 0.6; gx <= openX1(mmRuntime.g) - 0.6; gx += 0.62)
+              for (let gz = mmRuntime.Z0 + 0.6; gz <= openZ1(mmRuntime.g) - 0.6; gz += 0.62) {
+                const pt = [gx, gz], d = Math.hypot(pt[0] - fc[0], pt[1] - fc[1]);
+                if (d < bd && spotValid(pt) && assignedPts.every((p) => Math.hypot(p[0] - pt[0], p[1] - pt[1]) >= 0.62)) { bd = d; best = pt; }
+              }
+            let oi = 900 + (overflowN++); while (taken.has(oi)) oi++;
+            spot = { idx: oi, dz: mmRuntime.WAIT_Z - 0.55, front: false,
+              pt: best || [mmRuntime.clamp(a.x, mmRuntime.LX0 + 0.6, openX1(mmRuntime.g) - 0.6), mmRuntime.clamp(a.z, mmRuntime.Z0 + 0.6, openZ1(mmRuntime.g) - 0.6)] };
+          }
+          taken.add(spot.idx); assign.set(a, spot); assignedPts.push(spot.pt);
         }
         for (const a of list) {
-          const idx = assign.get(a);
-          const dx = (idx % 2) ? 0.42 : -0.42, dz = (mmRuntime.WAIT_Z - 0.55) + Math.floor(idx / 2) * 0.78;
+          const asgSpot = assign.get(a), idx = asgSpot.idx, dz = asgSpot.dz;
           const changed = a.shelfSpotBay !== bay || a.shelfSpotIdx !== idx;
           const firstAssign = !(a.shelfSpotBay >= 0);
+          if (a.shelfSpotBay >= 0 && a.shelfSpotBay !== bay) { a.shelfArrT = null; a.shelfFrontLock = false; }
           if (changed) { a.shelfStandPt = null; a.shelfSideTried = -1; }
-          const pt = a.shelfStandPt || bayP(bay, dx, dz);
+          const pt = idx >= 900 ? asgSpot.pt : (a.shelfStandPt || asgSpot.pt);
+          if (idx >= 900) a.shelfStandPt = pt;
           const wasFront = a.shelfFront;
-          a.shelfSpotBay = bay; a.shelfSpotIdx = idx; a.shelfPt = pt; a.shelfFront = idx < 2;
+          a.shelfSpotBay = bay; a.shelfSpotIdx = idx; a.shelfPt = pt; a.shelfFront = asgSpot.front;
           if (a.shelfFront && wasFront === false) a.patience = Math.max(a.patience, 45);   // الترقية للصف الأمامي تعيد حدًا أدنى من الصبر
           if (changed && Math.hypot(pt[0] - a.x, pt[1] - a.z) > 0.12 && !(a.state === 'shelfWait' && firstAssign)) {
             a.route = navPath(a.x, a.z, pt[0], pt[1]);
@@ -223,7 +323,7 @@ export function install_simulation(mmRuntime) {
                 a.shelfSideTried = idx;
               } else if (mmRuntime.actors.every((b) => b === a || Math.hypot(b.x - a.x, b.z - a.z) >= 0.6)) {
                 // نقطة انتظار قريبة فاضية بدل المزاحمة: يقف هنا لحد ما دوره يتقدم
-                a.shelfStandPt = [a.x, a.z]; a.shelfPt = a.shelfStandPt;
+                a.shelfStandPt = [mmRuntime.clamp(a.x, mmRuntime.LX0 + 0.45, openX1(mmRuntime.g) - 0.45), mmRuntime.clamp(a.z, mmRuntime.Z0 + 0.45, openZ1(mmRuntime.g) - 0.45)]; a.shelfPt = a.shelfStandPt;
                 a.route = []; a.state = 'shelfWait'; a.lookT = 0;
               }
               a.shelfStuckT = 0;
@@ -247,7 +347,9 @@ export function install_simulation(mmRuntime) {
         // قسمه فضي أو اتغيّر أو اتشال وفيه قسم تاني لنفس الصنف فيه بضاعة:
         // يعيد التوجيه له فعلًا بدل ما يستنى قدام الفاضي
         const curOk = Number.isInteger(a.sec) && mmRuntime.g.slots[a.sec] === a.itemId && mmRuntime.slotItem(mmRuntime.g, a.sec);
-        if (!curOk || mmRuntime.secOf(mmRuntime.g, a.sec).stock <= 0) {
+        // G8: قسمه فيه بضاعة لكن كلها محجوزة أونلاين = زي الفاضي بالنسبة له
+        const _unres = mmRuntime.shelfStock(mmRuntime.g, a.itemId) - (mmRuntime.onlineReserved ? mmRuntime.onlineReserved(a.itemId) : 0);
+        if (!curOk || mmRuntime.secOf(mmRuntime.g, a.sec).stock <= 0 || _unres <= 0) {
           const alt = mmRuntime.pickSection(mmRuntime.g, a.itemId, { stockedOnly: true, x: a.x, z: a.z });
           if (alt >= 0 && alt !== a.sec) { a.sec = alt; a.lookT = 0; a.state = 'toShelf'; const _w = waitPt(alt, a.shelfOff, 0); a.route = navPath(a.x, a.z, _w[0], _w[1]); }
           else if (!curOk) a.sec = mmRuntime.pickSection(mmRuntime.g, a.itemId, { x: a.x, z: a.z });
@@ -269,8 +371,13 @@ export function install_simulation(mmRuntime) {
       else if (a.state === 'atCounter') t = mmRuntime.SERVICE_SPOT;
       else if (a.state === 'atCounter2') t = mmRuntime.SERVICE2;
       else if (a.state === 'toQueue' || a.state === 'queue') {
-        if (a.state === 'toQueue' && !a.queuePath) a.queuePath = navPath(a.x, a.z, (a.slot || mmRuntime.SERVICE_SPOT)[0], (a.slot || mmRuntime.SERVICE_SPOT)[1]);
-        t = (a.state === 'toQueue' && a.queuePath && a.queuePath.length) ? a.queuePath[0] : (a.slot || mmRuntime.SERVICE_SPOT);
+        // G7: queuePath=null يعني محتاج تخطيط لمكانه الحالي، و[] يعني وصل.
+        // التقدم المنظم بين الأماكن بيمشي بمسار ملاحة حوالين العوائق،
+        // ولو اتزق بعيدًا عن مكانه والمقطع المباشر مسدود يعيد التخطيط.
+        const slot = a.slot || mmRuntime.SERVICE_SPOT;
+        if (a.queuePath == null) a.queuePath = Math.hypot(slot[0] - a.x, slot[1] - a.z) <= 0.12 ? [] : navPath(a.x, a.z, slot[0], slot[1]);
+        else if (!a.queuePath.length && Math.hypot(slot[0] - a.x, slot[1] - a.z) > 0.35 && !segClear(a.x, a.z, slot[0], slot[1])) a.queuePath = navPath(a.x, a.z, slot[0], slot[1]);
+        t = a.queuePath.length ? a.queuePath[0] : slot;
       }
       else if (a.route.length) t = a.route[0];
       else t = a.shelfPt || waitPt(a.sec, a.shelfOff, 0);
@@ -281,14 +388,16 @@ export function install_simulation(mmRuntime) {
       if (mmRuntime.g.phase === 'playing' || a.state === 'leave') {
         if (d > 0.09) {
           const st = Math.min(d, speed * dt);
-          let nx = a.x + dx / d * st, nz = a.z + dz / d * st;
-          if (a.state === 'flee' && walkable(a.x, a.z) && !walkable(nx, nz)) {
-            // ما يخترقش جسم صلب: ينزلق على المحور المفتوح أو يقف مكانه
-            if (walkable(nx, a.z)) nz = a.z;
-            else if (walkable(a.x, nz)) nx = a.x;
-            else { nx = a.x; nz = a.z; }
-          }
-          a.x = nx; a.z = nz;
+          // G6/G7: كل حركة زبون منزلقة على الأجسام الصلبة (رف/حيطة/كاشير)،
+          // مش الهارب بس؛ ينزلق على المحور المفتوح أو يقف، وكشف العلق
+          // القائم بيعيد التوجيه/ينسحب منظمًا لو الطريق مقطوع فعلًا.
+          // الهارب بيحتفظ بحماية walkable الأوسع (هامش جسم كامل) زي v2-22.
+          if (a.state === 'flee' && walkable(a.x, a.z)) {
+            const nx = a.x + dx / d * st, nz = a.z + dz / d * st;
+            if (walkable(nx, nz)) { a.x = nx; a.z = nz; }
+            else if (walkable(nx, a.z)) a.x = nx;
+            else if (walkable(a.x, nz)) a.z = nz;
+          } else slideTo(a, a.x + dx / d * st, a.z + dz / d * st);
           a.yaw += mmRuntime.angd(Math.atan2(dx, dz), a.yaw) * Math.min(1, dt * 11); a.moving = true; { const pp = Math.floor(a.phase / Math.PI); a.phase += st * 3.88 / a.scale * (a.state === 'leave' && !a.happy ? 0.8 : 1); if (Math.floor(a.phase / Math.PI) !== pp) { const dd = Math.hypot(a.x - mmRuntime.player.x, a.z - mmRuntime.player.z); if (dd < 7) snd('stepc', 1 - dd / 7.5); } }
         } else {
           a.moving = false;
@@ -297,13 +406,13 @@ export function install_simulation(mmRuntime) {
             if (a.exitPath.length) { /* لسه في الطريق للباب */ }
             else if (!atExit(a)) a.exitPath = null;   // مسار غير قابل للوصول: لا يُحسب هروبًا وهو جوه (v2-22)
             else if (a.stolen) {
-              const v = Math.round(a.stolen.qty * mmRuntime.costOf(a.stolen.id) * (mmRuntime.lvl(mmRuntime.g, 'sdoor') ? 0.5 : 1)); mmRuntime.g.loss += v; mmRuntime.g.thefts++;
+              const _f = mmRuntime.lvl(mmRuntime.g, 'sdoor') ? 0.5 : 1; const v = Math.round(a.stolen.qty * mmRuntime.costOf(a.stolen.id) * _f) + mmRuntime.recognizeSupplyExtra(a.stolen.id, a.stolen.qty, _f); mmRuntime.g.loss += v; mmRuntime.g.thefts++;   // G10: فرق مؤجل بنفس عامل باب المخزن
               addFloat(a.x + 0.4, 2.0, a.z, 'سرق! -' + v, '#ff6b5b'); snd('angry', 0.7); toast('😠 الحرامي هرب بـ ' + a.stolen.qty + ' ' + mmRuntime.ITEMS[mmRuntime.IDX[a.stolen.id]].name, 2800);
               mmRuntime.actors.splice(i, 1); continue;
             }
           }
           else if (a.state === 'flee' && a.stolen && atExit(a)) {
-            const v = Math.round(a.stolen.qty * mmRuntime.costOf(a.stolen.id) * (mmRuntime.lvl(mmRuntime.g, 'sdoor') ? 0.5 : 1)); mmRuntime.g.loss += v; mmRuntime.g.thefts++;
+            const _f = mmRuntime.lvl(mmRuntime.g, 'sdoor') ? 0.5 : 1; const v = Math.round(a.stolen.qty * mmRuntime.costOf(a.stolen.id) * _f) + mmRuntime.recognizeSupplyExtra(a.stolen.id, a.stolen.qty, _f); mmRuntime.g.loss += v; mmRuntime.g.thefts++;   // G10: فرق مؤجل بنفس عامل باب المخزن
             addFloat(a.x + 0.4, 2.0, a.z, 'سرق! -' + v, '#ff6b5b'); snd('angry', 0.7); toast('😠 الحرامي هرب بـ ' + a.stolen.qty + ' ' + mmRuntime.ITEMS[mmRuntime.IDX[a.stolen.id]].name, 2800);
             mmRuntime.actors.splice(i, 1); continue;
           }
@@ -312,9 +421,9 @@ export function install_simulation(mmRuntime) {
             if (!a.exitPath.length && atExit(a)) { mmRuntime.actors.splice(i, 1); snd('door', 0.5); continue; }
             if (!a.exitPath.length) a.exitPath = null;   // لسه جوه: إعادة توجيه بدل الحذف من أي مكان (v2-22)
           } else if (a.state === 'leave' && atExit(a)) { mmRuntime.actors.splice(i, 1); snd('door', 0.5); continue; }
-          else if (a.state === 'toQueue' && a.queuePath && a.queuePath.length) {
+          else if ((a.state === 'toQueue' || a.state === 'queue') && a.queuePath && a.queuePath.length) {
             a.queuePath.shift();
-            if (!a.queuePath.length) a.state = 'queue';
+            if (!a.queuePath.length && a.state === 'toQueue') a.state = 'queue';
           }
           else if (a.route.length) a.route.shift();
           else if (a.state === 'toQueue') a.state = 'queue';
@@ -364,7 +473,8 @@ export function install_simulation(mmRuntime) {
         if (!a.route.length) {
           a.state = 'shelfWait';
           if (mmRuntime.g.phase === 'playing') {
-            if (Number.isInteger(a.sec) && mmRuntime.g.slots[a.sec] === a.itemId && mmRuntime.secOf(mmRuntime.g, a.sec).stock > 0) {
+            if (Number.isInteger(a.sec) && mmRuntime.g.slots[a.sec] === a.itemId && mmRuntime.secOf(mmRuntime.g, a.sec).stock > 0
+              && mmRuntime.shelfStock(mmRuntime.g, a.itemId) - (mmRuntime.onlineReserved ? mmRuntime.onlineReserved(a.itemId) : 0) > 0) {   // G8: قرار/أخذ بس لو فيه غير محجوز، وإلا صبره ينقص وينسحب منظمًا
               // G1: القرار والأخذ بس لو واقف فعلًا عند نقطة وقوفه قدام الرف،
               // مش لو المسار غير قابل للوصول ووقف مكانه بعيدًا (v2-22)
               const atSpot = !a.shelfPt || Math.hypot(a.shelfPt[0] - a.x, a.shelfPt[1] - a.z) <= 0.38;
@@ -400,19 +510,42 @@ export function install_simulation(mmRuntime) {
         }
       } else if (a.state === 'queue' || a.state === 'atCounter' || a.state === 'atCounter2') {
         // الحماية بس للي بيتحاسب فعليًا في صندوق محطة (لاعب/موظف رئيسي/موظف تاني)؛
-        // أي atCounter/atCounter2 من غير صندوق صبره بينقص فما يتعلّقش للأبد
-        const served = (a.state === 'atCounter' && (mmRuntime.g.till.cust === a || (mmRuntime.g.c1 && mmRuntime.g.c1.cust === a)))
-          || (a.state === 'atCounter2' && mmRuntime.g.c2 && mmRuntime.g.c2.cust === a);
-        if (mmRuntime.g.phase === 'playing' && !served) {
-          a.patience -= (100 / mmRuntime.CONFIG.queuePatienceSeconds(mmRuntime.g.day)) * dt * a.pk * (mmRuntime.g.staff.door ? mmRuntime.guardCalmV() : 1);
+        // أي atCounter/atCounter2 من غير صندوق صبره بينقص فما يتعلّقش للأبد.
+        // G14: الحماية مشروطة بتقدم فعلي — مسح/دفع/باقي عند اللاعب أو زمن
+        // خدمة بيقل عند الموظف. عدم تقدم طويل (٣٠ث، و١٥ث عند الإغلاق) يبدأ
+        // ينقص الصبر بمعدل الطابور القائم مع تنبيه، فاليوم يقدر ينتهي ولو
+        // اللاعب ساب الكاشير، وأي تقدم يعيد المهلة من الأول.
+        const inTill = a.state === 'atCounter' && mmRuntime.g.till.cust === a;
+        const box = a.state === 'atCounter' && mmRuntime.g.c1 && mmRuntime.g.c1.cust === a ? mmRuntime.g.c1
+          : a.state === 'atCounter2' && mmRuntime.g.c2 && mmRuntime.g.c2.cust === a ? mmRuntime.g.c2 : null;
+        const served = inTill || !!box;
+        let progress = null;
+        if (inTill) { const T = mmRuntime.g.till; progress = T.state + '|' + (T.units || []).filter((u) => u.scanned).length + '|' + (T.given || 0) + '|' + (T.method || ''); }
+        else if (box) progress = 'box|' + Math.round((box.t || 0) * 2);
+        if (served && progress !== a._serveSig) { a._serveSig = progress; a._serveIdleT = 0; a._serveWarned = false; }
+        else if (served && mmRuntime.g.phase === 'playing') a._serveIdleT = (a._serveIdleT || 0) + dt;
+        if (!served) { a._serveSig = null; a._serveIdleT = 0; a._serveWarned = false; }
+        const idleLimit = mmRuntime.g.closing ? 15 : 30;
+        const stalled = served && (a._serveIdleT || 0) > idleLimit;
+        if (stalled && !a._serveWarned) { a._serveWarned = true; toast('⏳ الزبون مستني عند الكاشير من غير تقدم · كمّل المسح/الدفع أو اخرج من وضع الكاشير', 3600); }
+        if (mmRuntime.g.phase === 'playing' && (!served || stalled)) {
+          a.patience -= (100 / mmRuntime.CONFIG.queuePatienceSeconds(mmRuntime.g.day)) * dt * a.pk * (stalled && mmRuntime.g.closing ? 1.5 : 1) * (mmRuntime.g.staff.door ? mmRuntime.guardCalmV() : 1);
           a.mood = a.patience < 32 ? 'angry' : a.patience < 62 ? 'ok' : 'happy';
           if (a.patience <= 0) giveUp(a);
         }
       }
     }
-    for (const a of mmRuntime.actors) if (a.state === 'flee' && Math.hypot(a.x - mmRuntime.player.x, a.z - mmRuntime.player.z) < 0.95) caught(a, 'player');
-    // الزباين مايدخلوش في بعض ولا في اللاعب
-    const pushActor = (p, nx, nz) => { if (p.state === 'flee' && walkable(p.x, p.z) && !walkable(nx, nz)) return; p.x = nx; p.z = nz; };
+    for (const a of mmRuntime.actors) if (a.state === 'flee' && Math.hypot(a.x - mmRuntime.player.x, a.z - mmRuntime.player.z) < 0.95 && segClear(mmRuntime.player.x, mmRuntime.player.z, a.x, a.z)) caught(a, 'player');
+    // الزباين مايدخلوش في بعض ولا في اللاعب.
+    // G6: دفع الفصل مفحوص المقطع كله ومنزلق محوريًا، فلا زبون يتزق جوه
+    // رف/حيطة/كاشير ولا عبر حيطة رقيقة لجهتها التانية؛ لو المحورين
+    // مسدودين يقف مكانه بدل الاختراق.
+    const pushActor = (p, nx, nz) => {
+      if (p.state === 'flee' && walkable(p.x, p.z) && !walkable(nx, nz)) return;   // حماية الهارب الأوسع زي v2-22
+      if (segClear(p.x, p.z, nx, nz)) slideTo(p, nx, nz);
+      else if (segClear(p.x, p.z, nx, p.z)) slideTo(p, nx, p.z);
+      else if (segClear(p.x, p.z, p.x, nz)) slideTo(p, p.x, nz);
+    };
     for (let i = 0; i < mmRuntime.actors.length; i++) {
       const a = mmRuntime.actors[i], aFixed = a.state === 'atCounter' || a.state === 'atCounter2' || a.state === 'shelfWait';
       for (let j = i + 1; j < mmRuntime.actors.length; j++) {

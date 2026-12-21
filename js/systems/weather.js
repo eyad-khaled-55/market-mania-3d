@@ -33,6 +33,10 @@ function v2SpawnMul() {
     const { ensureV2 } = mmRuntime;
     const v = ensureV2(mmRuntime.g);
     let rival = 1;
+    // G20 (توثيق، لا تغيير أرقام): المضاعف ده لفترة الظهور spawnIn، مش لمعدل
+    // الظهور نفسه — الأصغر يعني زباين أسرع. مطابقة سعر المنافس ×0.97 (زباين
+    // أكتر) وعدمها ×1.10 (أقل)، وده متسق مع وزن الطلب 1.25/0.68 ومع الطقس
+    // (مطر ×1.18 مشاوير أقل، رمضان ×0.88 حركة أكتر). مش معكوس.
     if (v.rival) {
       const items = mmRuntime.unlocked().filter((it) => it.cat === v.rival.cat);
       if (items.length) rival = items.some((it) => mmRuntime.priceOf(it.id) <= it.price * (1 - v.rival.off + 0.03)) ? 0.97 : 1.10;

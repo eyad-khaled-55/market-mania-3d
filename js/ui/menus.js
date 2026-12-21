@@ -194,6 +194,9 @@ function continueRun(sd) {
       if (sd.prices && sd.prices[it.id] != null) mmRuntime.g.prices[it.id] = sd.prices[it.id];
       if (sd.store && sd.store[it.id] != null) mmRuntime.g.store[it.id] = sd.store[it.id];
       if (sd.door && sd.door[it.id] != null) mmRuntime.g.door[it.id] = sd.door[it.id];
+      // G11: صلاحية مخزن/استلام محفوظة (حفظ قديم من غيرها يفضل 100 الافتراضية)
+      if (sd.storeFresh && Number.isFinite(+sd.storeFresh[it.id])) mmRuntime.g.storeFresh[it.id] = Math.max(0, Math.min(100, +sd.storeFresh[it.id]));
+      if (sd.doorFresh && Number.isFinite(+sd.doorFresh[it.id])) mmRuntime.g.doorFresh[it.id] = Math.max(0, Math.min(100, +sd.doorFresh[it.id]));
     });
     if (Array.isArray(sd.sec)) { mmRuntime.g.sec = sd.sec; syncBays(mmRuntime.g); }   // v6: كل قسم بمخزونه وصلاحيته، وsyncBays بينضف ويرجّع بضاعة أي قسم مش صالح للمخزن
     else if (sd.stock) {
@@ -210,8 +213,8 @@ function continueRun(sd) {
         const ss = mmRuntime.sectionsOf(mmRuntime.g, it.id);
         if (ss.length) {
           ss.forEach((s2) => { if (n > 0) { const put = Math.min(n, mmRuntime.capOf(mmRuntime.g)); mmRuntime.g.sec[s2] = { stock: put, fresh: fr }; n -= put; } });
-          if (n > 0) mmRuntime.g.store[it.id] = (mmRuntime.g.store[it.id] || 0) + n;
-        } else if (mmRuntime.g.listed[it.id] || mmRuntime.g.slots.includes(it.id)) mmRuntime.g.store[it.id] = (mmRuntime.g.store[it.id] || 0) + n;
+          if (n > 0) mmRuntime.poolAdd(mmRuntime.g, 'store', it.id, n, fr);
+        } else if (mmRuntime.g.listed[it.id] || mmRuntime.g.slots.includes(it.id)) mmRuntime.poolAdd(mmRuntime.g, 'store', it.id, n, fr);
       });
       syncBays(mmRuntime.g);
     }
@@ -219,7 +222,7 @@ function continueRun(sd) {
     mmRuntime.g.cart = sd.cart || {};   // سلة الطلب المحفوظة (حفظ قديم من غيرها = فاضية)
     if (sd.orders) mmRuntime.g.orders = sd.orders.slice();
     if (sd.courier && Object.keys(sd.courier.items).length) mmRuntime.g.orders.unshift(Object.assign({}, sd.courier, { eta: 0 }));
-    if (sd.ds) { mmRuntime.g.cogs = sd.ds.cogs || 0; mmRuntime.g.refused = sd.ds.refused || 0; mmRuntime.g.stockouts = sd.ds.stockouts || 0; mmRuntime.g.fixed = sd.ds.fixed || null; mmRuntime.g.net = sd.ds.net || 0; mmRuntime.g.rescued = sd.ds.rescued || 0; mmRuntime.g.sold = sd.ds.sold || {}; }
+    if (sd.ds) { mmRuntime.g.supplyExtra = sd.ds.supplyExtra || {}; mmRuntime.g.cogs = sd.ds.cogs || 0; mmRuntime.g.refused = sd.ds.refused || 0; mmRuntime.g.stockouts = sd.ds.stockouts || 0; mmRuntime.g.fixed = sd.ds.fixed || null; mmRuntime.g.net = sd.ds.net || 0; mmRuntime.g.rescued = sd.ds.rescued || 0; mmRuntime.g.sold = sd.ds.sold || {}; }
     if (!mmRuntime.g.fixed) mmRuntime.g.fixed = fixedCosts();
     if (sd.ds && sd.ds.goal) mmRuntime.g.goal = sd.ds.goal;
     if (sd.evPlan !== undefined) mmRuntime.g.evPlan = sd.evPlan;

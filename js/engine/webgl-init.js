@@ -29,7 +29,7 @@ glRuntime.R.init = function (canvas) {
       glRuntime.progMain = glRuntime.prog(glRuntime.VS, glRuntime.FS, '');
       glRuntime.progShadow = glRuntime.prog(glRuntime.VS, '#version 300 es\nprecision lowp float; out vec4 o; void main(){ o=vec4(1.0); }', '#define SHADOW');
       glRuntime.sprProg = glRuntime.prog(glRuntime.SVS, glRuntime.SFS, '');
-      glRuntime.U.m = glRuntime.uni(glRuntime.progMain, ['uCam', 'uR', 'uU', 'uF', 'uProj', 'uMirror', 'uLr', 'uLu', 'uLf', 'uLmin', 'uLinv', 'uToL', 'uLamp', 'uNL', 'uSh', 'uRef', 'uBox', 'uRes', 'uExp', 'uFog', 'uTime', 'uDay']);
+      glRuntime.U.m = glRuntime.uni(glRuntime.progMain, ['uCam', 'uR', 'uU', 'uF', 'uProj', 'uMirror', 'uLr', 'uLu', 'uLf', 'uLmin', 'uLinv', 'uToL', 'uLamp', 'uNL', 'uSh', 'uRef', 'uBox', 'uRes', 'uExp', 'uFog', 'uTime', 'uDay', 'uShTexel']);
       glRuntime.U.s = glRuntime.uni(glRuntime.progShadow, ['uLr', 'uLu', 'uLf', 'uLmin', 'uLinv']);
       glRuntime.U.p = glRuntime.uni(glRuntime.sprProg, ['uRect', 'uZ', 'uScr', 'uProj', 'uT', 'uA', 'uPts[0]', 'uDepths[0]', 'uPlanar']);
       glRuntime.dummyTex = glRuntime.gl.createTexture(); glRuntime.gl.bindTexture(glRuntime.gl.TEXTURE_2D, glRuntime.dummyTex); glRuntime.gl.texImage2D(glRuntime.gl.TEXTURE_2D, 0, glRuntime.gl.RGBA, 1, 1, 0, glRuntime.gl.RGBA, glRuntime.gl.UNSIGNED_BYTE, new Uint8Array([80, 80, 84, 0]));
@@ -56,15 +56,34 @@ glRuntime.R.init = function (canvas) {
       glRuntime.gl.bindFramebuffer(glRuntime.gl.FRAMEBUFFER, null);
       if (!glRuntime.contextListeners) {
         glRuntime.contextListeners = true;
-        glRuntime.cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); glRuntime.R.on = false; glRuntime.R.err = 'context lost'; glRuntime.texCache.clear(); glRuntime.screenTex.clear(); glRuntime.labels.length = 0; glRuntime.rfFbo = glRuntime.rfTex = glRuntime.rfDepth = null; glRuntime.rfW = glRuntime.rfH = 0; glRuntime.vboCap = glRuntime.eboCap = 0; glRuntime.cv.style.display = 'none'; });
-        glRuntime.cv.addEventListener('webglcontextrestored', () => { if (glRuntime.R.init(glRuntime.cv)) glRuntime.cv.style.display = 'block'; });
+        glRuntime.cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); glRuntime.R.on = false; glRuntime.R.err = 'context lost'; glRuntime.texCache.clear(); glRuntime.screenTex.clear(); glRuntime.labels.length = 0; glRuntime.rfFbo = glRuntime.rfTex = glRuntime.rfDepth = null; glRuntime.rfW = glRuntime.rfH = 0; glRuntime.vboCap = glRuntime.eboCap = 0; glRuntime._idxHash = null; glRuntime._idxTotal = -1; glRuntime.cv.style.display = 'none'; });
+        glRuntime.cv.addEventListener('webglcontextrestored', () => {
+          if (glRuntime.R.init(glRuntime.cv)) {
+            glRuntime.cv.style.display = 'block';
+            // الحجم ممكن يكون اتغير أثناء فقدان السياق وresize رجع بدري:
+            // صفّر مفتاح الحجم وفرض resize كامل بالحجم الحالي.
+            mmRuntime._resizeKey = '';
+            if (mmRuntime.resize) mmRuntime.resize();
+          }
+        });
       }
       glRuntime.R.on = true; glRuntime.cv.style.display = 'block';
     } catch (e) { glRuntime.R.on = false; glRuntime.R.err = String(e && e.message || e); try { window.__glerr = glRuntime.R.err; } catch (x) {} if (glRuntime.cv) glRuntime.cv.style.display = 'none'; }
     return glRuntime.R.on;
   };
 glRuntime.R.resize = function (w, h) { if (!glRuntime.gl) return; glRuntime.cv.width = w; glRuntime.cv.height = h; };
-glRuntime.R.begin = function () { glRuntime.vn = 0; glRuntime.nFlat = 0; glRuntime.nBase = 0; glRuntime.nDyn = 0; glRuntime.nAl = 0; glRuntime.alFaces.length = 0; glRuntime.labels.length = 0; };
+// حجم خريطة الظل حسب مستوى الجودة: نفس الخامة/FBO، الصورة بس بتتبدل.
+glRuntime.setShadowSize = function (w, h) {
+  if (!glRuntime.gl || !glRuntime.shTex || (glRuntime.SH_W === w && glRuntime.SH_H === h)) return;
+  glRuntime.SH_W = w; glRuntime.SH_H = h;
+  glRuntime.gl.bindTexture(glRuntime.gl.TEXTURE_2D, glRuntime.shTex);
+  glRuntime.gl.texImage2D(glRuntime.gl.TEXTURE_2D, 0, glRuntime.gl.DEPTH_COMPONENT24, w, h, 0, glRuntime.gl.DEPTH_COMPONENT, glRuntime.gl.UNSIGNED_INT, null);
+};
+glRuntime.R.begin = function () {
+    glRuntime.vn = 0; glRuntime.nFlat = 0; glRuntime.nBase = 0; glRuntime.nDyn = 0; glRuntime.nAl = 0;
+    glRuntime.alFaces.length = 0; glRuntime.alN = 0; glRuntime.labels.length = 0;
+    if (glRuntime.evictLabels) glRuntime.evictLabels(400);   // ملصقات الإطار اللي فات اترسمت خلاص
+  };
     },
   };
 }

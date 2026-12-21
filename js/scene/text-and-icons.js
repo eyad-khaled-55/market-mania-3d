@@ -84,6 +84,10 @@ function label3(p, text, sizeWorld, color, opt) {
   if (mmRuntime.TF) { const _q = tfp(p[0], p[2]); p = [_q[0], p[1], _q[1]]; }
   const q = projPt(p);
   if (q.d < mmRuntime.NEAR) return;
+  { // ملصق برة الشاشة خالص: ما نبنيش خامة ولا draw call ليه
+    const half = Math.max((opt && opt.w) || 0, (opt && opt.h) || 0, sizeWorld * 3) * q.s / 2 + 24;
+    if (q.x < -half || q.x > mmRuntime.W + half || q.y < -half || q.y > mmRuntime.H + half) return;
+  }
   const kind = opt.kind || 'text', bold = opt.bold !== false;
   let pts = null, localW = 0, localH = 0, fontWorld = sizeWorld;
   if (opt.plane) {

@@ -36,6 +36,11 @@ function takeItems(a) {
       if (ratio <= 0.85 && Math.random() < 0.55) { q += 1; addFloat(a.x, 2.1, a.z, 'رخيص! +1', '#8be28b'); }
       else if (ratio >= 1.3 && q > 1 && Math.random() < 0.6) q -= 1;
     }
+    // G8: المحجوز لطلب أونلاين مقبول ما يتاخدش (زبون أو حرامي)؛ الأخذ بسقف
+    // المتاح غير المحجوز عبر الرفوف كلها، فالحجز يفضل قابلًا للجمع دايمًا
+    const unreserved = mmRuntime.shelfStock(mmRuntime.g, cur.id) - (mmRuntime.onlineReserved ? mmRuntime.onlineReserved(cur.id) : 0);
+    q = Math.min(q, Math.max(0, unreserved));
+    if (q <= 0) return false;
     const got = mmRuntime.takeSection(mmRuntime.g, a.sec, q), n = got.qty;
     if (n <= 0) return false;
     if (a.kind === 'thief') {
@@ -44,7 +49,7 @@ function takeItems(a) {
       toast('🚨 حرامي بيهرب بالبضاعة! امسكه قبل الباب', 3000);
       return true;
     }
-    a.basket.push({ id: cur.id, qty: n, sec: a.sec, fresh: got.fresh });   // مصدر كل سطر محفوظ لأي رجوع
+    a.basket.push({ id: cur.id, qty: n, sec: a.sec, fresh: got.fresh, p: mmRuntime.priceOf(cur.id) });   // G9: السعر يثبت وقت الأخذ، ومصدر كل سطر محفوظ لأي رجوع
     addFloat(a.x, 1.7, a.z, '+' + n, '#9be7ff'); snd('shelf', 0.45);
     if (a.wants && a.wi < a.wants.length - 1) {
       a.wi++; a.itemId = a.wants[a.wi].id; a.lookT = 0; a.hop = 0.35;
@@ -58,6 +63,8 @@ function takeItems(a) {
   }
 
 function refuse(a) {
+    if (!a || a._refusedDone || a.state === 'leave') return;   // G16: رفض مكرر ما يرجّعش/يحسبش مرتين
+    a._refusedDone = true;
     const { v2Review, addFloat, snd } = mmRuntime;
     if (a.basket) a.basket.forEach((b) => mmRuntime.returnUnits(mmRuntime.g, b.id, b.qty, b.sec, b.fresh));
     a.state = 'leave'; a.happy = false; a.mood = 'angry'; a.basket = [];
@@ -66,6 +73,8 @@ function refuse(a) {
   }
 
 function giveUp(a) {
+    if (!a || a._gaveUp || a.state === 'leave') return;   // G16: انسحاب مكرر ما يزوّدش walkouts/غرامة
+    a._gaveUp = true;
     const { v2Review, addFloat, snd, toast, writeSave } = mmRuntime;
     (mmRuntime.g.wk || (mmRuntime.g.wk = [])).push(a.kind + ':' + a.state + ':' + a.itemId);
     const stockoutWalkout = a.state === 'toShelf' || a.state === 'shelfWait';   // سبب الانسحاب يتحسب قبل ما الحالة تبقى leave
@@ -81,10 +90,14 @@ function giveUp(a) {
     if (mmRuntime.runMode !== 'sandbox' && mmRuntime.g.walkouts % mmRuntime.CONFIG.walkoutGroup === 0) {
       const group = mmRuntime.g.walkouts / mmRuntime.CONFIG.walkoutGroup;
       if ((mmRuntime.g.walkoutFineGroups || 0) < group) {
-        mmRuntime.g.walkoutFineGroups = group; mmRuntime.g.walkoutFines = (mmRuntime.g.walkoutFines || 0) + mmRuntime.CONFIG.walkoutFine;
-        mmRuntime.g.coins -= mmRuntime.CONFIG.walkoutFine; mmRuntime.g.extra += mmRuntime.CONFIG.walkoutFine;   // كاملة حتى لو الخزنة بقت سالبة؛ مفيش قيد عام يمنع السالب
+        // R1: الغرامة 100 كل 5 زي ما هي، لكنها ما تنزّلش الخزنة تحت صفر؛
+        // اللي يتخصم ويتسجل في extra/walkoutFines هو الفعلي بس (الباقي ما
+        // يتحولش دين سالب يمنع الطلب)، والمجموعة تتحسب مرة واحدة.
+        const charged = Math.min(mmRuntime.CONFIG.walkoutFine, Math.max(0, Math.floor(mmRuntime.g.coins)));
+        mmRuntime.g.walkoutFineGroups = group; mmRuntime.g.walkoutFines = (mmRuntime.g.walkoutFines || 0) + charged;
+        mmRuntime.g.coins -= charged; mmRuntime.g.extra += charged;
         snd('lose', 0.75);
-        toast('😡 ' + mmRuntime.g.walkouts + ' زباين زعلانين النهاردة · اتخصم ' + mmRuntime.CONFIG.walkoutFine + ' ج عن المجموعة دي · المحل مكمل ومفيش إعادة', 4600);
+        toast('😡 ' + mmRuntime.g.walkouts + ' زباين زعلانين النهاردة · اتخصم ' + charged + ' ج عن المجموعة دي' + (charged < mmRuntime.CONFIG.walkoutFine ? ' (الخزنة وصلت صفر، الغرامة ما بتنزّلهاش تحت الصفر)' : '') + ' · المحل مكمل ومفيش إعادة', 4600);
         if (mmRuntime.runMode === 'story') writeSave();   // إعادة التحميل ما تكررش الغرامة
       }
     }
@@ -127,9 +140,10 @@ function changeAct(a) {
 function finishSale() {
     const { earnAdd, v2SaleRep, tipFor, addFloat, snd } = mmRuntime;
     const T = mmRuntime.g.till, c = T.cust;
-    if (!c) return;
+    if (!c || c._paid) return;   // G16: بيع مكرر ما يدفعش مرتين
+    c._paid = true;
     const total = T.total;
-    T.lines.forEach((l) => { mmRuntime.g.cogs += l.q * mmRuntime.costOf(l.id); mmRuntime.g.sold[l.id] = (mmRuntime.g.sold[l.id] || 0) + l.q; });
+    T.lines.forEach((l) => { mmRuntime.g.cogs += l.q * mmRuntime.costOf(l.id) + mmRuntime.recognizeSupplyExtra(l.id, l.q); mmRuntime.g.sold[l.id] = (mmRuntime.g.sold[l.id] || 0) + l.q; });
     mmRuntime.g.coins += total; mmRuntime.g.dayCoins += total; mmRuntime.g.served++; earnAdd(total);
     if (T.method && mmRuntime.g.payStat[T.method]) { mmRuntime.g.payStat[T.method].n++; mmRuntime.g.payStat[T.method].s += total; mmRuntime.g.salesLog.push({ m: T.method, t: total, n: T.lines.reduce((x, l) => x + l.q, 0) }); if (mmRuntime.g.salesLog.length > 12) mmRuntime.g.salesLog.shift(); }
     v2SaleRep(c, T.lines); tipFor(c);
@@ -160,8 +174,8 @@ function scanUnit(i) {
     T.scanCool = mmRuntime.g.maint && mmRuntime.g.maint.belt ? 0.7 : 0.05;
     u.scanned = true; T.scanI = T.units.filter((x) => x.scanned).length; T.lastScan = i;
     T.flash = 0.38; T.beam = 0.55; mmRuntime.handTap = 0.35; snd('beep');
-    const line = T.lines.find((l) => l.id === u.id);
-    if (line) line.q++; else T.lines.push({ id: u.id, q: 1, p: mmRuntime.priceOf(u.id) });
+    const line = T.lines.find((l) => l.id === u.id && l.p === u.p);   // G9: نفس الصنف بسعرين مثبتين سطرين
+    if (line) line.q++; else T.lines.push({ id: u.id, q: 1, p: u.p });
     T.total = T.lines.reduce((sum, l) => sum + l.q * l.p, 0);
     if (T.units.every((x) => x.scanned)) preparePayment();
     return true;
@@ -181,7 +195,7 @@ function handBackTill() {
       const fullScan = units.length * mmRuntime.CONFIG.cashier2.perItem;
       // dur/scanDur بكامل الخدمة وt بالمتبقي بس، فالمسح يكمل من حيث وقف اللاعب على الحزام
       mmRuntime.g.c1 = { cust: c, workerUid: worker.uid, units: units, beam: 0, lastScan: T.lastScan, method: T.want || pickPay(c),
-        total: (c.basket || []).reduce((s, b) => s + b.qty * mmRuntime.priceOf(b.id), 0),
+        total: mmRuntime.basketTotal(c),   // G9: تسليم للموظف بنفس الأسعار المثبتة
         t: (unscanned * mmRuntime.CONFIG.cashier2.perItem + mmRuntime.CONFIG.cashier2.pay) * scale,
         dur: (fullScan + mmRuntime.CONFIG.cashier2.pay) * scale, scanDur: fullScan * scale };
       c.state = 'atCounter'; c.till = 1;
@@ -201,10 +215,10 @@ function updateTill(dt) {
     if (!T.cust) {
       // السحب للاعب عند دخول وضع الكاشير فعليًا (F) بس؛ الوقوف قربه ما يسرقش زبون الموظف
       if (!mmRuntime.tillMode || mmRuntime.g.phase !== 'playing') return;
-      const c = (mmRuntime.g.c1 && mmRuntime.g.c1.cust && mmRuntime.g.c1.cust.state === 'atCounter') ? mmRuntime.g.c1.cust : mmRuntime.actors.filter((a) => a.state === 'queue' && Math.hypot(a.x - mmRuntime.SERVICE_SPOT[0], a.z - mmRuntime.SERVICE_SPOT[1]) <= 0.5).sort((x, y) => x.qid - y.qid)[0];
+      const c = (mmRuntime.g.c1 && mmRuntime.g.c1.cust && mmRuntime.g.c1.cust.state === 'atCounter') ? mmRuntime.g.c1.cust : mmRuntime.actors.filter((a) => a.state === 'queue' && a.till !== 2 && Math.hypot(a.x - mmRuntime.SERVICE_SPOT[0], a.z - mmRuntime.SERVICE_SPOT[1]) <= 0.5).sort((x, y) => x.qid - y.qid)[0];   // G13: زبون محطة التاني ما يتاخدش من الرئيسي ولو عدى قربه
       if (!c) return;
       if (mmRuntime.g.c1 && mmRuntime.g.c1.cust === c) mmRuntime.g.c1 = { cust:null, t:0, total:0 };   // أولوية اللاعب: نفس الزبون والسلّة، بلا بيع مزدوج
-      c.state = 'atCounter'; c.yaw = Math.atan2(mmRuntime.TILL_SPOT[0] - c.x, mmRuntime.TILL_SPOT[1] - c.z); T.cust = c; T.state = 'scan'; T.want = pickPay(c); T.err = 0; T.scanT = 0; T.lines = []; T.units = (c.basket || []).flatMap((bb) => Array.from({ length: bb.qty }, () => ({ id: bb.id, scanned: false }))); T.total = 0; T.scanI = 0; T.beam = 0; T.lastScan = -1; T.method = null; if (!T.units.length) preparePayment();
+      c.state = 'atCounter'; c.yaw = Math.atan2(mmRuntime.TILL_SPOT[0] - c.x, mmRuntime.TILL_SPOT[1] - c.z); T.cust = c; T.state = 'scan'; T.want = pickPay(c); T.err = 0; T.scanT = 0; T.lines = []; T.units = (c.basket || []).flatMap((bb) => Array.from({ length: bb.qty }, () => ({ id: bb.id, p: mmRuntime.basketUnitPrice(bb), scanned: false }))); T.total = 0; T.scanI = 0; T.beam = 0; T.lastScan = -1; T.method = null; if (!T.units.length) preparePayment();
       T.led = 'green';
       return;
     }
@@ -224,8 +238,10 @@ function updateTill(dt) {
   }
 
 function finishAutoSale(c, total, method) {
+    if (!c || c._paid || !c.basket || !c.basket.length) return false;   // G16: إنهاء مكرر/مرجع قديم بلا دفع
+    c._paid = true;
     const { earnAdd, v2SaleRep, tipFor, addFloat, snd } = mmRuntime;
-    c.basket.forEach((b) => { mmRuntime.g.cogs += b.qty * mmRuntime.costOf(b.id); mmRuntime.g.sold[b.id] = (mmRuntime.g.sold[b.id] || 0) + b.qty; });
+    c.basket.forEach((b) => { mmRuntime.g.cogs += b.qty * mmRuntime.costOf(b.id) + mmRuntime.recognizeSupplyExtra(b.id, b.qty); mmRuntime.g.sold[b.id] = (mmRuntime.g.sold[b.id] || 0) + b.qty; });
     mmRuntime.g.coins += total; mmRuntime.g.dayCoins += total; mmRuntime.g.served++; earnAdd(total);
     const m = method && mmRuntime.g.payStat[method] ? method : pickPay(c);   // طريقة الزبون الملتقطة عند بدء الخدمة، وإلا نفس منطق pickPay
     if (mmRuntime.g.payStat[m]) { mmRuntime.g.payStat[m].n++; mmRuntime.g.payStat[m].s += total; mmRuntime.g.salesLog.push({ m: m, t: total, n: c.basket.reduce((x, b) => x + b.qty, 0) }); if (mmRuntime.g.salesLog.length > 12) mmRuntime.g.salesLog.shift(); }
@@ -234,7 +250,7 @@ function finishAutoSale(c, total, method) {
     addFloat(c.x, 1.85, c.z, '+' + total, '#ffd166'); snd('coin');
   }
 
-function autoUnits(c) { return (c.basket || []).flatMap((bb) => Array.from({ length: bb.qty }, () => ({ id: bb.id, scanned: false }))); }
+function autoUnits(c) { return (c.basket || []).flatMap((bb) => Array.from({ length: bb.qty }, () => ({ id: bb.id, p: mmRuntime.basketUnitPrice(bb), scanned: false }))); }
 
 function initAutoBox(box) {   // وحدات الحزام للموظف: نفس توسعة سلة اللاعب، وجزء المسح من زمن الخدمة الأصلي
     box.units = autoUnits(box.cust);
@@ -243,7 +259,7 @@ function initAutoBox(box) {   // وحدات الحزام للموظف: نفس ت
     box.beam = 0; box.lastScan = -1;
   }
 
-function updateAutoCashier(dt, box, worker, spot, service, state) {
+function updateAutoCashier(dt, box, worker, spot, service, state, till) {
     if (mmRuntime.g.phase !== 'playing') return;
     if (box.cust && box.cust.state !== state) { box.cust = null; box.units = []; box.beam = 0; box.lastScan = -1; box.method = null; }
     if (box.cust && !worker) {
@@ -257,12 +273,12 @@ function updateAutoCashier(dt, box, worker, spot, service, state) {
     }
     if (!worker) return;
     if (!box.cust) {
-      const c = mmRuntime.actors.filter((a) => a.state === 'queue' && Math.hypot(a.x - service[0], a.z - service[1]) <= 0.5).sort((x,y)=>x.qid-y.qid)[0];
+      const c = mmRuntime.actors.filter((a) => a.state === 'queue' && (till === 2 ? a.till === 2 : a.till !== 2) && Math.hypot(a.x - service[0], a.z - service[1]) <= 0.5).sort((x,y)=>x.qid-y.qid)[0];   // G13: الالتقاط بمحطة الزبون المثبتة، مش بالقرب بس
       if (!c) return;
       c.state = state; c.yaw = Math.atan2(spot[0]-c.x, spot[1]-c.z); box.cust = c; box.workerUid = worker.uid; box.method = pickPay(c);
       const q = c.basket.reduce((a,b)=>a+b.qty,0);
       box.t = (q * mmRuntime.CONFIG.cashier2.perItem + mmRuntime.CONFIG.cashier2.pay) * (c.kind === 'elder' ? 1.4 : 1) / mmRuntime.workerCand(worker).sk;
-      box.total = c.basket.reduce((a,b)=>a+b.qty*mmRuntime.priceOf(b.id),0);
+      box.total = mmRuntime.basketTotal(c);   // G9: موظف بسعر الأخذ المثبت، مش سعر بدء الخدمة
       initAutoBox(box); return;
     }
     if (!box.units || !box.dur) initAutoBox(box);   // صندوق قديم/مستعاد من غير وحدات: يتبنى من السلة الحالية
@@ -281,12 +297,12 @@ function updateC1(dt) {
     const { cashierAssignments } = mmRuntime;
     const main = cashierAssignments().main;
     if (mmRuntime.tillMode && main) return;   // القرب بس ما يوقفش الموظف؛ أولوية اللاعب عند دخول وضع الكاشير فعليًا
-    updateAutoCashier(dt, mmRuntime.g.c1, main, mmRuntime.TILL_SPOT, mmRuntime.SERVICE_SPOT, 'atCounter');
+    updateAutoCashier(dt, mmRuntime.g.c1, main, mmRuntime.TILL_SPOT, mmRuntime.SERVICE_SPOT, 'atCounter', 1);
   }
 
 function updateC2(dt) {
     const { cashierAssignments } = mmRuntime;
-    updateAutoCashier(dt, mmRuntime.g.c2, cashierAssignments().second, mmRuntime.TILL2_SPOT, mmRuntime.SERVICE2, 'atCounter2');
+    updateAutoCashier(dt, mmRuntime.g.c2, cashierAssignments().second, mmRuntime.TILL2_SPOT, mmRuntime.SERVICE2, 'atCounter2', 2);
   }
 
   return {

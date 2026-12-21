@@ -19,7 +19,7 @@ function v2SaleRep(c, lines) {
     const { ensureV2 } = mmRuntime;
     if (!c || !lines || !lines.length) return;
     let ratio = 0, n = 0;
-    lines.forEach((l) => { const q = l.q != null ? l.q : l.qty || 1; ratio += (mmRuntime.priceOf(l.id) / mmRuntime.refOf(l.id)) * q; n += q; });
+    lines.forEach((l) => { const q = l.q != null ? l.q : l.qty || 1; const p = Number.isFinite(+l.p) && +l.p > 0 ? +l.p : mmRuntime.priceOf(l.id); ratio += (p / mmRuntime.refOf(l.id)) * q; n += q; });   // G9: سمعة السعر بالسعر المثبت المدفوع فعلًا
     ratio /= Math.max(1, n);
     const wait = c.patience >= 70 ? 0.035 : c.patience >= 38 ? 0.012 : -0.035;
     const price = ratio <= 0.95 ? 0.035 : ratio <= 1.18 ? 0.012 : ratio <= 1.45 ? -0.025 : -0.06;

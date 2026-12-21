@@ -40,7 +40,7 @@ function accHTML(night, embedded) {
           '<div class="mm-pr"><span>💡 كهربا</span><b class="mm-neg">-' + f.power + '</b></div>' +
           '<div class="mm-pr"><span>👷 مرتبات' + (f.wages ? '' : ' (مفيش موظفين)') + '</span><b class="mm-neg">-' + f.wages + '</b></div>' +
           ((mmRuntime.g.walkoutFines || 0) ? '<div class="mm-pr"><span>😡 غرامات كل ٥ زباين زعلانين</span><b class="mm-neg">-' + mmRuntime.g.walkoutFines + '</b></div>' : '') +
-          ((mmRuntime.g.loss + mmRuntime.g.extra - (mmRuntime.g.walkoutFines || 0)) ? '<div class="mm-pr"><span>⚡ خسائر وفرق أسعار الموردين/الخصومات وفني</span><b class="' + cls(-(mmRuntime.g.loss + mmRuntime.g.extra - (mmRuntime.g.walkoutFines || 0))) + '">' + (-(mmRuntime.g.loss + mmRuntime.g.extra - (mmRuntime.g.walkoutFines || 0)) >= 0 ? '+' : '') + (-(mmRuntime.g.loss + mmRuntime.g.extra - (mmRuntime.g.walkoutFines || 0))) + '</b></div>' : '')
+          ((mmRuntime.g.loss + mmRuntime.g.extra - (mmRuntime.g.walkoutFines || 0)) ? '<div class="mm-pr"><span>⚡ خسائر وصيانة وفني وغرامات إضافية</span><b class="' + cls(-(mmRuntime.g.loss + mmRuntime.g.extra - (mmRuntime.g.walkoutFines || 0))) + '">' + (-(mmRuntime.g.loss + mmRuntime.g.extra - (mmRuntime.g.walkoutFines || 0)) >= 0 ? '+' : '') + (-(mmRuntime.g.loss + mmRuntime.g.extra - (mmRuntime.g.walkoutFines || 0))) + '</b></div>' : '')
         : '<div class="mm-pr sub"><span>الإيجار والكهربا والمرتبات (-' + f.total + ') بتتخصم آخر اليوم</span></div>') +
       '<div class="mm-pr net"><span>' + (night ? '✅ صافي الربح' : 'ربح لحد دلوقتي') + '</span><b class="' + cls(net) + '">' + (net >= 0 ? '+' : '') + net + ' ج</b></div>';
     const tips = [];

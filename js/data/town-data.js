@@ -55,7 +55,10 @@ function ensureV2(gg) {
   v.online = Array.isArray(v.online) ? v.online.filter((o) => o && Array.isArray(o.lines)).map((o) => ({
     id: +o.id || 1, st: ['pending', 'active', 'ready'].includes(o.st) ? o.st : 'pending', left: mmRuntime.clamp(+o.left || 90, 1, 240),
     payout: Math.max(0, Math.round(+o.payout || 0)), fee: Math.max(0, Math.round(+o.fee || 0)),
-    lines: o.lines.filter((l) => l && mmRuntime.IDX[l.id] != null).map((l) => ({ id: l.id, qty: mmRuntime.clamp(Math.round(+l.qty || 1), 1, 4), got: !!l.got, sec: Number.isInteger(l.sec) && l.sec >= 0 ? l.sec : undefined, fresh: Number.isFinite(+l.fresh) ? mmRuntime.clamp(+l.fresh, 0, 100) : undefined })),
+    lines: o.lines.filter((l) => l && mmRuntime.IDX[l.id] != null).map((l) => ({ id: l.id, qty: mmRuntime.clamp(Math.round(+l.qty || 1), 1, 4), got: !!l.got, sec: Number.isInteger(l.sec) && l.sec >= 0 ? l.sec : undefined, fresh: Number.isFinite(+l.fresh) ? mmRuntime.clamp(+l.fresh, 0, 100) : undefined,
+      // G8: أجزاء الجمع متعدد الأقسام (حقل إضافي؛ حفظ قديم من غيره يرجع بـsec/fresh زي ما كان)
+      parts: Array.isArray(l.parts) ? l.parts.filter((pt) => pt && ['sec', 'store', 'door'].includes(pt.src) && Math.floor(+pt.qty) > 0)
+        .map((pt) => ({ src: pt.src, sec: Number.isInteger(pt.sec) && pt.sec >= 0 ? pt.sec : undefined, qty: Math.min(4, Math.floor(+pt.qty)), fresh: Number.isFinite(+pt.fresh) ? mmRuntime.clamp(+pt.fresh, 0, 100) : 100 })).slice(0, 8) : undefined })),
   })).filter((o) => o.lines.length).slice(0, 3) : [];
   v.dirt = Array.isArray(v.dirt) ? v.dirt.filter((x) => x && Number.isFinite(+x.x) && Number.isFinite(+x.z)).map((x) => ({ id: +x.id || 1, x: +x.x, z: +x.z, kind: x.kind === 'trash' ? 'trash' : 'spill', age: Math.max(0, +x.age || 0) })).slice(0, 14) : [];
   ['freshness', 'prevStock'].forEach((k) => {   // حفظ قديم بس، لترحيل الصلاحية للأقسام؛ الجديد ما بيكتبهاش

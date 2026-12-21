@@ -45,7 +45,12 @@ glRuntime.UP = [0, 1, 0];
     glRuntime.vn += n;
     if (flat) pushIdx(0, start, n);
     else if (base) pushIdx(1, start, n);
-    else if (a < 1) glRuntime.alFaces.push({ d: depth, s: start, n: n });
+    else if (a < 1) {
+      let af = glRuntime.alPool[glRuntime.alN];
+      if (!af) { af = { d: 0, s: 0, n: 0 }; glRuntime.alPool.push(af); }
+      glRuntime.alN++; af.d = depth; af.s = start; af.n = n;
+      glRuntime.alFaces.push(af);
+    }
     else pushIdx(2, start, n);
   };
     },

@@ -21,11 +21,11 @@ function newCustomer(forceKind) {
     const pool = mmRuntime.unlocked();   // أصناف فريدة: تكرار قسم ما يضاعفش طلب الصنف
     if (!pool.length) return null;   // مفيش حاجة معروضة خالص: مفيش زبون ييجي على فاضي
     let kind = forceKind || chooseKind();
-    const inStock = pool.filter((x) => mmRuntime.shelfStock(mmRuntime.g, x.id) > 0);
+    const inStock = pool.filter((x) => mmRuntime.shelfStock(mmRuntime.g, x.id) - (mmRuntime.onlineReserved ? mmRuntime.onlineReserved(x.id) : 0) > 0);   // G8: المحجوز أونلاين مش متاح للزبائن
     if (kind === 'thief' && !inStock.length) kind = 'normal';
     if (kind === 'trolley' && inStock.length < 2) kind = 'normal';
     let it = v2Pick(pool);
-    if (mmRuntime.shelfStock(mmRuntime.g, it.id) <= 0 && Math.random() < 0.65) { if (inStock.length) it = v2Pick(inStock); }
+    if (mmRuntime.shelfStock(mmRuntime.g, it.id) - (mmRuntime.onlineReserved ? mmRuntime.onlineReserved(it.id) : 0) <= 0 && Math.random() < 0.65) { if (inStock.length) it = v2Pick(inStock); }
     if (kind === 'kid') { const cheap = pool.filter((x) => x.price <= 6); if (cheap.length) it = mmRuntime.pick(cheap); }
     if (kind === 'thief') it = mmRuntime.pick(inStock);
     let look;
@@ -82,6 +82,8 @@ function newCustomer(forceKind) {
   }
 
 function tipFor(c) {
+    if (!c || c._tipped) return;   // G16: بقشيش مرة واحدة
+    c._tipped = true;
     const { addFloat } = mmRuntime;
     let t = 0;
     if (c.kind === 'impatient' && c.patience > 40) t = 3;
@@ -91,6 +93,8 @@ function tipFor(c) {
   }
 
 function caught(a, by) {
+    if (!a || a._caughtDone) return;   // G16: مسك مكرر ما يكافئش/يحسبش مرتين
+    a._caughtDone = true;
     const { unlockAch, addFloat, snd, toast } = mmRuntime;
     if (a.stolen) mmRuntime.returnUnits(mmRuntime.g, a.stolen.id, a.stolen.qty, a.stolen.sec, a.stolen.fresh);   // لقسمها الأصلي بصلاحيتها، والفائض للمخزن
     a.stolen = null; a.state = 'leave'; a.happy = false; a.mood = 'angry'; a.spd = 3.2;

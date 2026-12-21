@@ -165,6 +165,7 @@ function drawOutsideDyn(g, cz, ov) {
       // خانة رف مخزن مميزة لكل صنف في الكتالوج، معروض أو لسه مالوش قسم؛
       // المستوى التاني فوق الأول، واللافتة بالأيقونة والعدد من الناحيتين
       const pp = pileP(g, it.id), px = pp[0], pz = pp[1], Y = pp[2], n = Math.ceil((g.store[it.id] || 0) / mmRuntime.E.cartonSize);
+      if (!mmRuntime.sphereVisible(px, Y, pz, 0.7, 2.0)) continue;
       mmRuntime.boxShape(px, Y - 0.30, pz, 0.46, 0.04, 0.62, 0, '#a9b4bf', { region: region2, grad: true });
       for (const dx2 of [-0.21, 0.21]) for (const dz2 of [-0.28, 0.28]) mmRuntime.boxShape(px + dx2, Y, pz + dz2, 0.045, 0.92, 0.045, 0, '#8d99a6', { region: region2 });
       if (n > 0) {

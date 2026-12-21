@@ -35,7 +35,8 @@ function repairMaint(kind) {
     const m = ensureMaint(), c = mmRuntime.MAINT_COST[kind];
     if (kind === 'lamp' ? m.lamp < 0 : !m[kind]) return false;
     if (mmRuntime.g.coins < c) { toast('الإصلاح محتاج ' + c + ' ج · معاك ' + mmRuntime.g.coins, 2600); snd('angry', 0.35); return false; }
-    mmRuntime.g.coins -= c; if (kind === 'lamp') m.lamp = -1; else m[kind] = false; m.t = Math.max(m.t, 70);
+    mmRuntime.g.coins -= c; mmRuntime.g.extra += c;   // G10: صيانة مصروف تشغيلي في الصافي زي فني التلاجة
+    if (kind === 'lamp') m.lamp = -1; else m[kind] = false; m.t = Math.max(m.t, 70);
     snd('coin', 0.7); toast('🔧 اتصلّح وركّبنا البديل · -' + c + ' ج', 2800); writeSave(); return true;
   }
 

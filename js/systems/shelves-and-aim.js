@@ -15,6 +15,7 @@ export function install_shelves(mmRuntime) {
   mmRuntime.dropShelf = dropShelf;
   mmRuntime.drawHoldGhost = drawHoldGhost;
   mmRuntime.computeAim = computeAim;
+  mmRuntime.aimClear = aimClear;
   mmRuntime.drawAim = drawAim;
 
 // ---------- وضع حر حقيقي للرفوف: معاينة قدام اللاعب، لف ٩٠° بالظبط، من غير خانات ----------
@@ -34,12 +35,75 @@ function poseProblem(b, q) {
     if (cs.some((c) => c[0] < mmRuntime.LX0 + 0.10 || c[0] > mmRuntime.X1 - 0.10 || c[1] < mmRuntime.Z0 + 0.10 || c[1] > mmRuntime.Z1 - 0.10)) return 'الرف داخل في حيطة';
     for (let i = 0; i < mmRuntime.NB; i++) { if (i === b || !mmRuntime.bayPlaced(mmRuntime.g, i)) continue; if (rectHit(R, [mmRuntime.bayX(i), mmRuntime.bayZ(i), mmRuntime.BAY_HW + 0.03, mmRuntime.BAY_HD + 0.03, mmRuntime.bayA(i)])) return 'المكان ده واخده رف تاني'; }
     for (const f of fixedRects()) if (rectHit(R, f)) return 'الرف داخل في ' + f[5];
-    const corridors = [[0, mmRuntime.Z0 + 1.8, 1.35, 1.9, 0, 'باب المحل'], [mmRuntime.LX0 + 1.05, mmRuntime.ENTRY_Z, 1.15, 1.05, 0, 'باب المخزن'], [mmRuntime.SERVICE_SPOT[0], -8.7, 0.72, 3.3, 0, 'طابور الكاشير'], ...(mmRuntime.lvl(mmRuntime.g, 'till2') ? [[mmRuntime.SERVICE2[0], -8.7, 0.72, 3.3, 0, 'طابور الكاشير التاني']] : []), [mmRuntime.MGMT_SPOT[0], mmRuntime.MGMT_SPOT[1], 0.75, 0.65, 0, 'وقفة الإدارة'], [mmRuntime.TILL_SPOT[0], mmRuntime.TILL_SPOT[1], 0.75, 0.6, 0, 'وقفة الكاشير']];
+    // G3: بصمات ترقيات مستقبلية محجوزة قبل شرائها، فلا تداخل عند الشراء لاحقًا
+    for (const f of mmRuntime.reservedRects()) if (rectHit(R, f)) return 'المكان ده محجوز لـ' + f[5] + ' لما تشتريه · سيبه فاضي';
+    // G4: ممرات الطابورين كاملة محمية بما فيها الذيل الأفقي والإضافي
+    const corridors = [[0, mmRuntime.Z0 + 1.8, 1.35, 1.9, 0, 'باب المحل'], [mmRuntime.LX0 + 1.05, mmRuntime.ENTRY_Z, 1.15, 1.05, 0, 'باب المخزن'], [mmRuntime.MGMT_SPOT[0], mmRuntime.MGMT_SPOT[1], 0.75, 0.65, 0, 'وقفة الإدارة'], [mmRuntime.TILL_SPOT[0], mmRuntime.TILL_SPOT[1], 0.75, 0.6, 0, 'وقفة الكاشير'], [mmRuntime.TILL2_SPOT[0], mmRuntime.TILL2_SPOT[1], 0.75, 0.6, 0, 'وقفة الكاشير التاني'], ...mmRuntime.queueLaneRects()];
     for (const f of corridors) if (rectHit(R, f)) return 'كده هتسد ' + f[5];
     const c = Math.cos(q.a), sn = Math.sin(q.a), fx = q.x + 1.35 * sn, fz = q.z + 1.35 * c;
     if (fx < mmRuntime.LX0 + 0.35 || fx > mmRuntime.openX1(mmRuntime.g) - 0.35 || fz < mmRuntime.Z0 + 0.35 || fz > mmRuntime.openZ1(mmRuntime.g) - 0.35) return 'وش الرف لازق في حيطة · الزبون مش هيوصله';
     for (let i = 0; i < mmRuntime.NB; i++) { if (i === b || !mmRuntime.bayPlaced(mmRuntime.g, i)) continue; if (inRect(fx, fz, mmRuntime.bayX(i), mmRuntime.bayZ(i), mmRuntime.BAY_HW + 0.2, mmRuntime.BAY_HD + 0.2, mmRuntime.bayA(i))) return 'وش الرف مسدود برف تاني'; }
     for (const f of fixedRects()) if (inRect(fx, fz, f[0], f[1], f[2] + 0.15, f[3] + 0.15, f[4])) return 'وش الرف مسدود بـ' + f[5];
+    // الرف الجديد ما يسدش نقاط وقوف زبائن رف موضوع فعلًا
+    for (let i = 0; i < mmRuntime.NB; i++) { if (i === b || !mmRuntime.bayPlaced(mmRuntime.g, i)) continue;
+      for (const dx of [-0.42, 0.42]) { const wp = mmRuntime.bayP(i, dx, mmRuntime.WAIT_Z - 0.55);
+        if (inRect(wp[0], wp[1], q.x, q.z, mmRuntime.BAY_HW + 0.30, mmRuntime.BAY_HD + 0.30, q.a)) return 'كده هتسد وقفة زبائن رف تاني'; } }
+    // G3: فحص اتصال — الرف ما يقطعش الطريق من الباب للكاشيرين والإدارة وباب
+    // المخزن ووشوش الرفوف الموضوعة، ووشه هو نفسه لازم يتوصل له من الباب.
+    // المقارنة قبل/بعد: حفظ قديم فيه قطع أصلًا لا يمنع وضعًا لا يزيد القطع،
+    // والرفوف القانونية القديمة لا تُنقل ولا تُحذف.
+    return connectivityProblem(b, q);
+  }
+
+function connectivityProblem(b, q) {
+    const { inRect, fixedRects, stageRect, bayP } = mmRuntime;
+    const R = stageRect(mmRuntime.g), c = 0.5, x0 = mmRuntime.X0 + 0.7, z0 = mmRuntime.Z0 + 0.7;
+    const nx = Math.floor((mmRuntime.X1 - 0.7 - x0) / c) + 1, nz = Math.floor((mmRuntime.Z1 - 0.7 - z0) / c) + 1;
+    const cellOf = (p) => [Math.max(0, Math.min(nx - 1, Math.round((p[0] - x0) / c))), Math.max(0, Math.min(nz - 1, Math.round((p[1] - z0) / c)))];
+    const blocked = (withCand) => {
+      const blk = new Uint8Array(nx * nz);
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++)
+        if (x0 + i * c > R.x1 - 0.35 || z0 + j * c > R.z1 - 0.35) blk[j * nx + i] = 1;
+      const mark = (cx, cz, hw, hd, a) => {
+        const rad = Math.hypot(hw, hd) + 0.16;
+        const i0 = Math.max(0, Math.floor((cx - rad - x0) / c)), i1 = Math.min(nx - 1, Math.ceil((cx + rad - x0) / c));
+        const j0 = Math.max(0, Math.floor((cz - rad - z0) / c)), j1 = Math.min(nz - 1, Math.ceil((cz + rad - z0) / c));
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++)
+          if (inRect(x0 + i * c, z0 + j * c, cx, cz, hw + 0.16, hd + 0.16, a || 0)) blk[j * nx + i] = 1;
+      };
+      for (const f of fixedRects().concat(mmRuntime.reservedRects())) mark(f[0], f[1], f[2], f[3], f[4]);
+      for (let i = 0; i < mmRuntime.NB; i++) { if (i === b || !mmRuntime.bayPlaced(mmRuntime.g, i)) continue;
+        mark(mmRuntime.bayX(i), mmRuntime.bayZ(i), mmRuntime.BAY_HW, mmRuntime.BAY_HD, mmRuntime.bayA(i)); }
+      if (withCand) mark(q.x, q.z, mmRuntime.BAY_HW, mmRuntime.BAY_HD, q.a);
+      return blk;
+    };
+    const reach = (blk) => {
+      const seen = new Uint8Array(nx * nz), s = cellOf(mmRuntime.ENTRY_IN), start = s[1] * nx + s[0];
+      if (blk[start]) return null;   // مدخل مسدود أصلًا بحفظ قديم: لا نحكم على الوضع الجديد
+      const stack = [start]; seen[start] = 1;
+      while (stack.length) { const cur = stack.pop(), ci = cur % nx, cj = (cur - ci) / nx;
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ni = ci + di, nj = cj + dj;
+          if (ni < 0 || nj < 0 || ni >= nx || nj >= nz) continue;
+          const n = nj * nx + ni; if (!blk[n] && !seen[n]) { seen[n] = 1; stack.push(n); } } }
+      return seen;
+    };
+    const before = reach(blocked(false)), after = reach(blocked(true));
+    if (!before || !after) return '';
+    const ok = (seen, p) => { const [ci, cj] = cellOf(p);
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ni = ci + di, nj = cj + dj;
+        if (ni < 0 || nj < 0 || ni >= nx || nj >= nz) continue;
+        if (seen[nj * nx + ni] && Math.hypot(x0 + ni * c - p[0], z0 + nj * c - p[1]) <= 0.55) return true; }
+      return false; };
+    const targets = [[mmRuntime.SERVICE_SPOT, 'الكاشير'], [mmRuntime.SERVICE2, 'الكاشير التاني'],
+      [mmRuntime.MGMT_SPOT, 'كمبيوتر الإدارة'], [[mmRuntime.LX0 + 1.6, mmRuntime.ENTRY_Z], 'باب المخزن']];
+    for (let i = 0; i < mmRuntime.NB; i++) { if (i === b || !mmRuntime.bayPlaced(mmRuntime.g, i)) continue;
+      const fp = bayP(i, 0, mmRuntime.WAIT_Z - 0.55);
+      if (fp[0] > mmRuntime.LX0 + 0.3 && fp[0] < R.x1 - 0.3 && fp[1] > mmRuntime.Z0 + 0.3 && fp[1] < R.z1 - 0.3)
+        targets.push([fp, 'وش رف من الرفوف']); }
+    for (const [p, label] of targets)
+      if (ok(before, p) && !ok(after, p)) return 'كده هتقطع الطريق من الباب لـ' + label + ' · سيب ممر مفتوح';
+    const front = [q.x + (mmRuntime.WAIT_Z - 0.55) * Math.sin(q.a), q.z + (mmRuntime.WAIT_Z - 0.55) * Math.cos(q.a)];
+    if (!ok(after, front)) return 'وش الرف مش هيتوصل له من الباب · سيب ممر مفتوح قدام الوش';
     return '';
   }
 
@@ -112,6 +176,18 @@ function drawHoldGhost() {
     label3([q.x, 2.45, q.z], bad || '✓ ينفع هنا · الأصفر وش الرف', 0.20, bad ? '#ffb3a3' : '#bff5d8', {});
   }
 
+// G19: حجب التصويب — الهدف الفيزيائي (كرتونة/رف/قسم) ما يتلقطش من ورا رف
+// أو حيطة. المقطع بيقف قبل الهدف بـ0.55م عشان الهدف نفسه (كرتونة على رف
+// مخزن/استلام أو وش قسم) ما يحجبش نفسه، وأي جسم صلب بين اللاعب والنقطة دي
+// بيمنع التصويب. الأهداف اللي على حيطة/فوق (يافطة/باب/لمبة/مندوب) بره الفحص.
+function aimClear(x, z) {
+    if (!mmRuntime.segClear) return true;
+    const dx = x - mmRuntime.player.x, dz = z - mmRuntime.player.z, d = Math.hypot(dx, dz);
+    if (!(d > 0.3)) return true;
+    const back = Math.min(0.55, d * 0.45);
+    return mmRuntime.segClear(mmRuntime.player.x, mmRuntime.player.z, x - dx / d * back, z - dz / d * back, -0.02);
+  }
+
 function computeAim() {
     const { projPt, slotItem, doorP, pileP, bayP, slotOf, ensureMaint, v2ConsAim, recvShelfP } = mmRuntime;
     mmRuntime.aim = null;
@@ -124,9 +200,10 @@ function computeAim() {
       const len = Math.hypot(vx, vy, vz) || 1;
       const cosA = (vx * mmRuntime.cam.f[0] + vy * mmRuntime.cam.f[1] + vz * mmRuntime.cam.f[2]) / len;
       const pri = obj.pri || 2; if (cosA < (obj.minCos == null ? 0.50 : obj.minCos) || pri < bestPri || (pri === bestPri && cosA < best)) return;
+      if (['pick', 'grab', 'place', 'ret', 'v2collect'].includes(obj.kind) && !aimClear(wx, wz)) return;   // G19: لا التقاط عبر رف/حيطة
       const q = projPt([wx, wy, wz]);
       const vis = q.d > mmRuntime.NEAR && q.x > 8 && q.x < mmRuntime.W - 8 && q.y > 8 && q.y < mmRuntime.H - 8;
-      best = cosA; bestPri = pri; pick = Object.assign({ px: vis ? q.x : -1, py: vis ? q.y : -1, ps: vis ? q.s : 40, on: vis }, obj);
+      best = cosA; bestPri = pri; pick = Object.assign({ px: vis ? q.x : -1, py: vis ? q.y : -1, ps: vis ? q.s : 40, on: vis, reach: reach }, obj);
     };
     let i, it;
     if (mmRuntime.holdBay >= 0) {
@@ -134,8 +211,8 @@ function computeAim() {
     } else if (!mmRuntime.player.carry) {
       // كرتونة فيزيائية لكل صنف واصل أو في المخزن، معروض أو لسه مالوش قسم
       for (it of mmRuntime.ITEMS) {
-        if ((mmRuntime.g.door[it.id] || 0) > 0) { const q = doorP(mmRuntime.g, it.id); cons(q[0], q[2], q[1], { kind: 'pick', pri: 3, id: it.id, src: mmRuntime.g.door, x: q[0], z: q[1], by: 0.35 }, 2.7); }
-        if ((mmRuntime.g.store[it.id] || 0) > 0) { const q = pileP(mmRuntime.g, it.id); cons(q[0], q[2], q[1], { kind: 'pick', pri: 3, id: it.id, src: mmRuntime.g.store, x: q[0], z: q[1], by: 0.5 }, 2.0); }
+        if ((mmRuntime.g.door[it.id] || 0) > 0) { const q = doorP(mmRuntime.g, it.id); cons(q[0], q[2], q[1], { kind: 'pick', pri: 3, id: it.id, src: mmRuntime.g.door, srcName: 'door', x: q[0], z: q[1], by: 0.35 }, 2.7); }
+        if ((mmRuntime.g.store[it.id] || 0) > 0) { const q = pileP(mmRuntime.g, it.id); cons(q[0], q[2], q[1], { kind: 'pick', pri: 3, id: it.id, src: mmRuntime.g.store, srcName: 'store', x: q[0], z: q[1], by: 0.5 }, 2.0); }
       }
       for (let b = 0; b < mmRuntime.NB; b++) { if (!mmRuntime.bayPlaced(mmRuntime.g, b)) continue; const cp = bayP(b, 0, 0.55); cons(cp[0], 1.0, cp[1], { kind: 'grab', pri: 2, bay: b, x: cp[0], z: cp[1], by: 0.95 }, 2.3); }
       // رفوف واصلة في منطقة الاستلام بره: تتشال من الساحة نفسها
@@ -151,7 +228,7 @@ function computeAim() {
         const cp = bayP(i >> 1, ((i & 1) ? 0.3 : -0.3), 0.95);
         cons(cp[0], 0.95, cp[1], { kind: 'place', pri: 6, minCos: 0.35, id: id, sec: i, bad: mmRuntime.sectionProblem(mmRuntime.g, i, id), x: cp[0], z: cp[1], by: 0.7 }, 2.0);
       }
-      { const q = pileP(mmRuntime.g, id); cons(q[0], q[2], q[1], { kind: 'ret', pri: 6, id: id, src: mmRuntime.g.store, x: q[0], z: q[1], by: 0.5 }, 2.0); }
+      { const q = pileP(mmRuntime.g, id); cons(q[0], q[2], q[1], { kind: 'ret', pri: 6, id: id, src: mmRuntime.g.store, srcName: 'store', x: q[0], z: q[1], by: 0.5 }, 2.0); }
     }
     if (mmRuntime.holdBay < 0) {
       cons(mmRuntime.LX0, 1.2, mmRuntime.ENTRY_Z, { kind: 'door', pri: 4, door: 'shop', anyZone: true, x: mmRuntime.LX0, z: mmRuntime.ENTRY_Z }, 2.4);

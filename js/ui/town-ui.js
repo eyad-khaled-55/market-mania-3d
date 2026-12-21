@@ -26,6 +26,12 @@ function v2TownHTML() {
     const v = ensureV2(mmRuntime.g), w = mmRuntime.V2_WEATHER[v.weather], s = mmRuntime.V2_SEASONS[v.season];
     const risk = [];   // كل قسم قريب من الانتهاء لوحده؛ الخصم نفسه على سعر الصنف العام
     for (let s2 = 0; s2 < mmRuntime.NS; s2++) { const it = mmRuntime.slotItem(mmRuntime.g, s2), q = mmRuntime.secOf(mmRuntime.g, s2); if (it && q.stock > 0 && q.fresh <= 38) risk.push({ it: it, s: s2, q: q }); }
+    // G11: بضاعة مخزن/استلام قربت تنتهي تظهر كمان، مش الرفوف بس
+    const poolRisk = [];
+    for (const pool of ['store', 'door']) for (const it of mmRuntime.ITEMS) {
+      const qty = mmRuntime.g[pool][it.id] || 0, fr = mmRuntime.poolFresh(mmRuntime.g, pool, it.id);
+      if (qty > 0 && fr <= 38) poolRisk.push({ it: it, pool: pool, qty: qty, fresh: Math.round(fr) });
+    }
     const reviews = v.reviews.slice().reverse().map((r) => '<div class="mm-chip">' + v2Stars(r.s) + ' ' + mmRuntime.v2Esc(r.t) + '</div>').join('') || '<div class="mm-chip">لسه مفيش تقييمات مكتوبة</div>';
     const rate = customerRate();
     const crowd = rate.rate >= 1.15 ? 'زباين أكتر من العادي 👥' : rate.rate <= 0.85 ? 'زباين أقل من العادي' : 'زباين زي العادي';
@@ -35,7 +41,7 @@ function v2TownHTML() {
       '<div class="mm-chip">' + w.ico + ' <b>' + w.name + '</b> · ' + w.note + '</div><div class="mm-chip">' + s.ico + ' <b>' + s.name + '</b> · ' + s.note + '</div>' +
       '<div class="mm-chip">' + (v.rival ? '🏬 المنافس عامل خصم على ' + mmRuntime.CATN[v.rival.cat] + ' · قرّب سعرك منه عشان ما تخسرش زباين' : '🏬 المنافس هادي النهاردة') + '</div>' +
       (maint.length ? '<div class="mm-alert">🔧 محتاج صيانة: ' + maint.join(' · ') + '</div>' : '<div class="mm-okline">🔧 الصيانة: كله سليم ✓</div>') +
-      '<div class="mm-sec">صلاحية الرفوف</div>' + (risk.length ? '<div class="mm-grid">' + risk.map((r) => '<div class="mm-or low"><div class="mm-ce">' + icoImg(r.it.id) + '</div><div class="mm-oi"><b>' + r.it.name + ' قرب يبوظ</b><small>في القسم ده ' + r.q.stock + ' · اعمل خصم عشان يتباع بسرعة</small></div><button class="mm-buy" data-v2discount="' + r.it.id + '">خصم</button></div>').join('') + '</div>' : '<div class="mm-tip">✅ مفيش بضاعة قريبة من انتهاء الصلاحية</div>') +
+      '<div class="mm-sec">صلاحية الرفوف والمخزن</div>' + (poolRisk.length ? '<div class="mm-grid">' + poolRisk.map((r) => '<div class="mm-or low"><div class="mm-ce">' + icoImg(r.it.id) + '</div><div class="mm-oi"><b>' + r.it.name + ' قرب يبوظ</b><small>' + (r.pool === 'store' ? 'في المخزن ' : 'في الاستلام ') + r.qty + ' · صلاحية ' + r.fresh + '</small></div></div>').join('') + '</div>' : '') + (risk.length ? '<div class="mm-grid">' + risk.map((r) => '<div class="mm-or low"><div class="mm-ce">' + icoImg(r.it.id) + '</div><div class="mm-oi"><b>' + r.it.name + ' قرب يبوظ</b><small>في القسم ده ' + r.q.stock + ' · اعمل خصم عشان يتباع بسرعة</small></div><button class="mm-buy" data-v2discount="' + r.it.id + '">خصم</button></div>').join('') + '</div>' : poolRisk.length ? '' : '<div class="mm-tip">✅ مفيش بضاعة قريبة من انتهاء الصلاحية</div>') +
       mmRuntime.simpleFold('التفاصيل: رأي الزباين وليه الزباين كده؟', reviews + '<div class="mm-chip">👥 معدل الزباين ' + Math.round(rate.rate * 100) + '% من العادي · لحد ' + rate.max + ' زبون مع بعض<br>المساحة والسمعة والأسعار هي اللي بتغيّر الرقم ده.</div><div class="mm-chip">🧹 نضّفت ' + v.stats.cleaned + ' بقعة قبل كده</div>');
   }
 
@@ -67,8 +73,8 @@ function v2ConsAim(cons) {
     const { ensureV2, slotOf, bayP } = mmRuntime;
     const v = ensureV2(mmRuntime.g), o = v.online.find((x) => x.st !== 'pending');
     if (o && o.st === 'active') o.lines.filter((l) => !l.got).forEach((l) => {
-      // أي قسم واحد فيه الكمية ينفع يتجمع منه فيزيائيًا
-      mmRuntime.sectionsOf(mmRuntime.g, l.id).filter((s) => mmRuntime.secOf(mmRuntime.g, s).stock >= l.qty).forEach((s) => {
+      // G8: الجمع من أقسام متعددة؛ أي قسم فيه بضاعة من الصنف يتصوّب عليه
+      mmRuntime.sectionsOf(mmRuntime.g, l.id).filter((s) => mmRuntime.secOf(mmRuntime.g, s).stock > 0).forEach((s) => {
         const cp = bayP(s >> 1, ((s & 1) ? 0.3 : -0.3), 0.95);
         cons(cp[0], 0.9, cp[1], { kind: 'v2collect', pri: 4, minCos: 0.35, id: l.id, sec: s, order: o.id, x: cp[0], z: cp[1], by: 0.85 }, 2.2);
       });

@@ -12,6 +12,7 @@ function setText(el, v) { if (el.textContent !== v) el.textContent = v; }
 function setDisp(el, v) { if (el.style.display !== v) el.style.display = v; }
 // lowItems مرة واحدة في الإطار (draw + updateHud بيشاركوها)
 let _hudFrame = 0, _lowFrame = -1, _lowN = 0;
+let _lampArr = null;   // مصفوفة لمبات ثابتة للرندرر، الشدة بس بتتحدث
 function lowN() { if (_lowFrame !== _hudFrame) { _lowFrame = _hudFrame; _lowN = mmRuntime.lowItems().length; } return _lowN; }
 
 function draw() {
@@ -28,7 +29,7 @@ function draw() {
     if (mmRuntime.holdBay >= 0 && (mmRuntime.g.phase !== 'playing' || !mmRuntime.g.bays[mmRuntime.holdBay])) { mmRuntime.holdBay = -1; mmRuntime.g.hold = null; }
     drawEnvironment(mmRuntime.g, mmRuntime.player.carry); drawV2World();
     if (mmRuntime.holdBay >= 0 && mmRuntime.g.phase === 'playing') drawHoldGhost();
-    for (const a of mmRuntime.actors) if (mmRuntime.zoneVisible(mmRuntime.zoneOf(a.x, a.z))) shadowEllipse(a.x, a.z, 0.32 * a.scale, 0.26 * a.scale, 0.16);
+    for (const a of mmRuntime.actors) if (mmRuntime.zoneVisible(mmRuntime.zoneOf(a.x, a.z)) && mmRuntime.sphereVisible(a.x, 0, a.z, 0.5 * a.scale, 0)) shadowEllipse(a.x, a.z, 0.32 * a.scale, 0.26 * a.scale, 0.16);
     if (mmRuntime.g.phase === 'playing' && !mmRuntime.photoMode) {
       if (mmRuntime.player.carry) for (let i = 0; i < mmRuntime.NS; i++) {
         if (mmRuntime.canStock(mmRuntime.g, i, mmRuntime.player.carry)) { const _c = bayP(i >> 1, (i & 1) ? 0.3 : -0.3, 0.95); pushRing(_c[0], _c[1], 0.4, slotItem(mmRuntime.g, i) ? 'rgba(126,224,192,.95)' : 'rgba(126,224,192,.55)', 4); }
@@ -55,14 +56,17 @@ function draw() {
         skin:'#dda173',shirt:'#457b9d',pants:'#26324a',hair:'#1b1b1b',shoe:'#2a2a30',style:'tee',tag:1,
         w:{off:mmRuntime.g.c1.cust?1:0},offerPulse:mmRuntime.g.c1.cust?.5+.5*Math.sin(mmRuntime.clock*6):0,hairStyle:'short',apron:'#f4efe2',longSleeve:true,mood:'happy',t:mmRuntime.clock,seed:7.7+asg.main.uid });
     }
-    mmRuntime.workers().filter((w)=>w.role!=='cashier').forEach((w,wi)=>{
-      const a=mmRuntime.g.agents[w.uid]; if(!a)return;
+    { let wi = -1;
+    for (const w of mmRuntime.workers()) {
+      if (w.role === 'cashier') continue;
+      wi++;
+      const a=mmRuntime.g.agents[w.uid]; if(!a) continue;
       const look = w.role==='door' ? {skin:'#c98a5f',shirt:'#1d3557',pants:'#14213d',cap:'#14213d',style:'vest',apron:'#f2c200',beard:'stache',scale:1.06,build:1.12}
         : w.role==='organizer' ? {skin:'#c98a5f',shirt:['#2a9d8f','#457b9d','#6a994e','#9d4edd'][wi%4],pants:'#39424e',apron:'#f4efe2',scale:.98}
         : {skin:'#dda173',shirt:['#f3a712','#e4572e','#ffd166','#90be6d'][wi%4],pants:'#3b4a6b',cap:'#2a9d8f',apron:'#f4efe2',scale:1};
       drawPerson(Object.assign({w:a.w,x:a.x,z:a.z,yaw:a.yaw,phase:a.phase,moving:a.moving,hop:a.st==='place'?Math.abs(Math.sin(mmRuntime.clock*9))*.03:0,stride:.6,
         hair:'#2b1b12',shoe:'#26262b',hairStyle:'short',longSleeve:true,carry:a.qty>0?a.id:null,mood:w.role==='door'?'ok':'happy',t:mmRuntime.clock,seed:3.1+w.uid*1.37},look));
-    });
+    } }
     if (mmRuntime.g.courier) { const c = mmRuntime.g.courier; const cw = c.w || (c.w = { mv: 1 }); smoothTo(cw, 'mv', c.moving ? 1 : 0, 1 / 60, 9 * 1); smoothTo(cw, 'car', c.st === 'in' ? 1 : 0, 1 / 60, 6); drawPerson({
       w: cw, style: 'vest', apron: '#f2c200', stride: 0.62, x: c.x, z: c.z, yaw: c.yaw, scale: 1.0, phase: c.phase, moving: c.moving, hop: 0,
       skin: '#c98a5f', shirt: '#e4572e', pants: '#2d3047', hair: '#1b1b1b', shoe: '#26262b',
@@ -70,7 +74,8 @@ function draw() {
     }); }
     for (const a of mmRuntime.actors) {
       if (!mmRuntime.zoneVisible(mmRuntime.zoneOf(a.x, a.z))) continue;
-      { const q0 = projPt([a.x, 1.0, a.z]); if (q0.d < mmRuntime.NEAR - 0.6 || q0.x < -mmRuntime.W * 0.5 || q0.x > mmRuntime.W * 1.5) continue; }
+      const q0 = projPt([a.x, 1.0, a.z]);
+      if (q0.d < mmRuntime.NEAR - 0.6 || q0.x < -mmRuntime.W * 0.5 || q0.x > mmRuntime.W * 1.5) continue;
       const busy = a.state === 'queue' || a.state === 'atCounter' || a.state === 'atCounter2' || a.state === 'shelfWait';
       const sway = 0;   // لا زحزحة جانبية تفصل الشخص عن سلته/عربيته أو مكانه في الطابور
       const drawYaw = a.yaw + (busy && !a.moving ? Math.sin(mmRuntime.clock * 0.8 + a.sway) * 0.035 : 0);
@@ -79,10 +84,10 @@ function draw() {
         scale: a.scale, phase: a.phase, moving: a.moving, hop: Math.abs(Math.sin(mmRuntime.clock * 12)) * a.hop * 0.3,
         skin: a.skin, shirt: a.shirt, pants: a.pants, hair: a.hair, shoe: a.shoe, veil: a.veil,
         hairStyle: a.hairStyle, glasses: a.glasses, bag: a.bag, mood: a.mood || 'ok', cap: a.cap, carry: a.state === 'flee' && a.stolen ? a.stolen.id : null,
-        lod: (() => { const q1 = projPt([a.x, 1.0, a.z]); return q1.d > 9 ? 2 : q1.d > 5.2 ? 1 : 0; })(), w: a.w, headS: a.headS, build: a.build, stride: a.stride, style: a.style, elder: a.elder, cane: a.cane, beard: a.beard, lash: a.lash,
+        lod: q0.d > 9 ? 2 : q0.d > 5.2 ? 1 : 0, w: a.w, headS: a.headS, build: a.build, stride: a.stride, style: a.style, elder: a.elder, cane: a.cane, beard: a.beard, lash: a.lash,
         inner: a.inner, stripe: a.stripe, skirt: a.skirt, pack: a.pack, eye: a.eye, offerPulse: a.offerPulse, offerItem: a.offerItem,
         offerCol: a.basket && a.basket[0] ? mmRuntime.ITEMS[mmRuntime.IDX[a.basket[0].id]].color : null, look: Math.sin(mmRuntime.clock * 0.6 + a.seed) * 0.6,
-        basket: (a.kind !== 'trolley' && !a.cart && (a.hasBasket || (a.basket && a.basket.length))) ? (a.basket.length ? a.basket.map((b) => b.id) : []) : null, basketOn: !!(a.kind !== 'trolley' && !a.cart && (a.hasBasket || (a.basket && a.basket.length))),
+        basket: (a.kind !== 'trolley' && !a.cart && (a.hasBasket || (a.basket && a.basket.length))) ? a.basket : null, basketOn: !!(a.kind !== 'trolley' && !a.cart && (a.hasBasket || (a.basket && a.basket.length))),
         t: mmRuntime.clock, seed: a.seed,
       });
       if ((a.kind === 'trolley' || a.cart) && a.state !== 'atCounter' && a.state !== 'atCounter2') {
@@ -92,23 +97,29 @@ function draw() {
         mmRuntime.wbox(a.x + Math.sin(drawYaw) * 0.38, 0.9, a.z + Math.cos(drawYaw) * 0.38, 0.6, 0.05, 0.05, drawYaw, '#6b7782', {});
         let ci = 0; (a.basket || []).forEach((b) => { for (let u = 0; u < Math.min(b.qty, 3); u++) { mmRuntime.wbox(cx + (ci % 2 - 0.5) * 0.22, 0.86 + Math.floor(ci / 4) * 0.12, cz + ((ci >> 1) % 2 - 0.5) * 0.3, 0.18, 0.16, 0.24, drawYaw, mmRuntime.ITEMS[mmRuntime.IDX[b.id]].color, {}); ci++; } });
       }
-      if ((mmRuntime.ENV.ov || mmRuntime.zoneOf(a.x, a.z) === mmRuntime.ENV.cz) && a.kind && a.kind !== 'normal' && a.state !== 'leave') {
-        const q2 = projPt([a.x + sway, 1.92 * a.scale, a.z]), tg = mmRuntime.KIND_TAG[a.kind];
-        if (q2.d > mmRuntime.NEAR) mmRuntime.texts.push({ x: q2.x, y: q2.y - 0.34 * q2.s * 1.05 - 9, text: tg[0], size: Math.max(11, 0.19 * q2.s), color: a.state === 'flee' && Math.floor(mmRuntime.clock * 5) % 2 ? '#ffffff' : tg[1], kind: 'text', bold: true, alpha: 1 });
-      }
       if ((mmRuntime.ENV.ov || mmRuntime.zoneOf(a.x, a.z) === mmRuntime.ENV.cz) && a.state !== 'leave') {
         const q = projPt([a.x + sway, 1.92 * a.scale, a.z]);
-        if (q.d > mmRuntime.NEAR) mmRuntime.texts.push({ x: q.x, y: q.y, item: a.itemId, qty: a.basket[0] ? a.basket[0].qty : a.qty, size: 0.34 * q.s, kind: 'bubble', pat: a.patience });
+        if (q.d > mmRuntime.NEAR && q.x > -90 && q.x < mmRuntime.W + 90 && q.y > -90 && q.y < mmRuntime.H + 90) {
+          if (a.kind && a.kind !== 'normal') {
+            const tg = mmRuntime.KIND_TAG[a.kind];
+            mmRuntime.texts.push({ x: q.x, y: q.y - 0.34 * q.s * 1.05 - 9, text: tg[0], size: Math.max(11, 0.19 * q.s), color: a.state === 'flee' && Math.floor(mmRuntime.clock * 5) % 2 ? '#ffffff' : tg[1], kind: 'text', bold: true, alpha: 1 });
+          }
+          mmRuntime.texts.push({ x: q.x, y: q.y, item: a.itemId, qty: a.basket[0] ? a.basket[0].qty : a.qty, size: 0.34 * q.s, kind: 'bubble', pat: a.patience });
+        }
       }
     }
     if (window.__prodLineup) { const o = window.__prodLineup; mmRuntime.ITEMS.forEach((it, i) => drawProduct(i, o[0] + (i % 12) * 0.28, o[1], o[2] + Math.floor(i / 12) * 0.3, 1.6, undefined)); }
     if (window.__lineup) window.__lineup.forEach((P) => drawPerson(Object.assign({ t: mmRuntime.clock, seed: 1, scale: 1, hop: 0, phase: 0, moving: false, yaw: 0, x: 0, z: 0 }, P)));
     drawTillFx(); drawTillScreen();
-    if (mmRuntime.GLR.on) { mmRuntime.GLR.render({ cam: mmRuntime.cam, W: mmRuntime.W, H: mmRuntime.H, LX0: mmRuntime.LX0, X1: mmRuntime.X1, Z0: mmRuntime.Z0, Z1: mmRuntime.Z1, time: mmRuntime.clock, day: mmRuntime.clamp(1 - mmRuntime.g.timeLeft / mmRuntime.CONFIG.daySeconds, 0, 1), lamps: mmRuntime.LAMPS.map((l, li) => [l[0], mmRuntime.WALL_H - 0.5, l[2], (mmRuntime.g.maint && mmRuntime.g.maint.lamp === li) ? 0 : l[3] * 0.46]) }); } else {
+    if (mmRuntime.GLR.on) {
+      if (!_lampArr) _lampArr = mmRuntime.LAMPS.map((l) => [l[0], mmRuntime.WALL_H - 0.5, l[2], l[3] * 0.46]);
+      for (let li = 0; li < _lampArr.length; li++) _lampArr[li][3] = (mmRuntime.g.maint && mmRuntime.g.maint.lamp === li) ? 0 : mmRuntime.LAMPS[li][3] * 0.46;
+      mmRuntime.GLR.render({ cam: mmRuntime.cam, W: mmRuntime.W, H: mmRuntime.H, LX0: mmRuntime.LX0, X1: mmRuntime.X1, Z0: mmRuntime.Z0, Z1: mmRuntime.Z1, time: mmRuntime.clock, q: mmRuntime.qLevel || 0, day: mmRuntime.clamp(1 - mmRuntime.g.timeLeft / mmRuntime.CONFIG.daySeconds, 0, 1), lamps: _lampArr });
+    } else {
     mmRuntime.faces.sort((x, y) => y.d - x.d);
     let nb = 0;
     while (nb < mmRuntime.faces.length && mmRuntime.faces[nb].d >= 1e8) nb++;
-    drawFaces(mmRuntime.faces, 0, nb);
+    drawFaces(mmRuntime.faces, 0, nb, mmRuntime.qLevel || 0);
     for (const s of mmRuntime.bgStrokes) {
       mmRuntime.ctx.beginPath();
       let pen = false;
@@ -119,7 +130,7 @@ function draw() {
       }
       mmRuntime.ctx.strokeStyle = s.color; mmRuntime.ctx.lineWidth = s.w; mmRuntime.ctx.lineJoin = 'round'; mmRuntime.ctx.lineCap = 'round'; mmRuntime.ctx.stroke();
     }
-    drawFaces(mmRuntime.faces, nb, mmRuntime.faces.length);
+    drawFaces(mmRuntime.faces, nb, mmRuntime.faces.length, mmRuntime.qLevel || 0);
     }
     for (const f of mmRuntime.floats) {
       if (!mmRuntime.ENV.ov && mmRuntime.zoneOf(f.x, f.z) !== mmRuntime.ENV.cz) continue;
@@ -172,10 +183,17 @@ function updateHud() {
       setDisp(hudEl('mm-canb'), mmRuntime.holdBay >= 0 && mmRuntime.g.phase === 'playing' && !mmRuntime.ui.open ? 'block' : 'none');
       setText(hudEl('mm-canb'), mmRuntime.holdNew ? '⏸ وقّف الوضع' : '↩ رجّعه');
     }
-    {
-      const T2 = mmRuntime.g.till, ps = [T2.state, T2.cust ? T2.cust.qid : 0, T2.scanI, (T2.units || []).length, T2.total, T2.want, T2.method, T2.tender, T2.change, T2.given, T2.err > 0 ? 1 : 0, T2.state === 'paying' ? Math.floor(T2.t * 10) : 0, mmRuntime.actors.filter((a) => a.state === 'queue' || a.state === 'toQueue').length, mmRuntime.g.served].join('|');
+    {   // ب-8: تقدم paying ما بيظهرش في pos/home، فمش في التوقيع — لا إعادة بناء إدارة 10 مرات/ثانية
+      const T2 = mmRuntime.g.till, ps = [T2.state, T2.cust ? T2.cust.qid : 0, T2.scanI, (T2.units || []).length, T2.total, T2.want, T2.method, T2.tender, T2.change, T2.given, T2.err > 0 ? 1 : 0, mmRuntime.actors.filter((a) => a.state === 'queue' || a.state === 'toQueue').length, mmRuntime.g.served].join('|');
       if (ps !== mmRuntime.lastPosSig) { mmRuntime.lastPosSig = ps; if (mmRuntime.ui.open && mmRuntime.ui.mode === 'day' && mmRuntime.g.phase === 'playing' && (mmRuntime.ui.tab === 'pos' || mmRuntime.ui.tab === 'home')) renderShop(); }
     }
+    // ب-8: التلميح بيتحسب 4 مرات/ثانية بس (فروعه بتمسح زباين/أقسام)،
+    // والنص المعروض بيتحدث بنفس المعدل — تأخير أقصاه ربع ثانية.
+    if (mmRuntime._hintAt != null && mmRuntime.clock - mmRuntime._hintAt < 0.25 && mmRuntime._hintTxt != null && mmRuntime.g.phase === 'playing' && !mmRuntime.g.tut && !mmRuntime.ui.open && !mmRuntime.paused && !mmRuntime.tillMode) {
+      setDisp(mmRuntime.hintEl, mmRuntime._hintTxt ? 'block' : 'none');
+      setText(mmRuntime.hintEl, mmRuntime._hintTxt);
+    } else {
+    mmRuntime._hintAt = mmRuntime.clock;
     let hint = '';
     if (mmRuntime.g.phase === 'playing') {
       const T = mmRuntime.g.till;
@@ -198,8 +216,10 @@ function updateHud() {
       else hint = 'الزباين بياخدوا حاجتهم لوحدهم · استناهم على الكاشير';
     }
     if (mmRuntime.g.tut || mmRuntime.ui.open || mmRuntime.paused || mmRuntime.tillMode) hint = '';
+    mmRuntime._hintTxt = hint;
     setDisp(mmRuntime.hintEl, hint ? 'block' : 'none');
     setText(mmRuntime.hintEl, hint);
+    }
     const inPlay = mmRuntime.g.phase === 'playing';
     setDisp(mmRuntime.gearEl, inPlay && !mmRuntime.ui.open && !mmRuntime.paused && !mmRuntime.tillMode ? 'block' : 'none');
     setDisp(mmRuntime.mouseHintEl, freeRoam() && !pointerLocked() && !!mmRuntime.canvas.requestPointerLock && (mmRuntime.mouseSeen || (window.matchMedia && window.matchMedia('(pointer:fine)').matches)) ? 'block' : 'none');

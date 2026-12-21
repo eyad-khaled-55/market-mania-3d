@@ -28,7 +28,11 @@ function v2Tick(dt) {
     }
     v.dirt.forEach((d) => { d.age += dt; });
     if (mmRuntime.g.shopOpen && v.dirt.length >= 3) { v.dirtBadT = (v.dirtBadT || 0) + dt; if (v.dirtBadT >= 45) { v.dirtBadT = 0; v2Review(-0.05, 'المحل محتاج نضافة'); toast('⭐ السمعة نزلت بسبب إهمال النضافة', 2600); } } else v.dirtBadT = 0;
-    for (let i = v.online.length - 1; i >= 0; i--) {
+    // G15: مؤقت الأونلاين يقف والمحل مقفول باليافطة قبل الإغلاق النهائي
+    // (إغلاق وإعادة فتح ما ياكلش المهلة)، ويكمل أثناء closing عشان مهلة
+    // التسليم عند نهاية اليوم تبقى محدودة واليوم ما يتجمدش.
+    const onlineTimerRuns = mmRuntime.g.shopOpen || mmRuntime.g.closing;
+    for (let i = onlineTimerRuns ? v.online.length - 1 : -1; i >= 0; i--) {
       const o = v.online[i]; o.left -= dt;
       if (o.left <= 0) {
         if (o.st !== 'pending') { v2ReturnOnline(o); v.stats.onlineLost++; v2Review(-0.09, 'طلب أونلاين اتأخر واتلغى'); toast('🛵 الطلب اتلغى عشان الوقت خلص · البضاعة رجعت', 3200); }
@@ -40,21 +44,48 @@ function v2Tick(dt) {
 function v2EndDay() {
     const { ensureV2, v2ReturnOnline, v2Review, v2FreshOf } = mmRuntime;
     const v = ensureV2(mmRuntime.g);
-    v.online.forEach((o) => { if (o.st !== 'pending') { v2ReturnOnline(o); v.stats.onlineLost++; } });
+    if (v._endDayDoneFor === mmRuntime.g.day) return;   // استدعاء مكرر: لا صلاحية ولا خصم مرتين
+    v._endDayDoneFor = mmRuntime.g.day;
+    // G15: طلب جاهز عند نهاية اليوم يتسلّم للمندوب ويدفع مرة واحدة (نفس
+    // v2Deliver) بدل إلغائه وخسارة سمعة وهو متجمع فعلًا؛ الشغال غير الجاهز
+    // ترجع بضاعته ويتحسب ضايع زي ما كان، والمعلّق يتشال من غير عقوبة.
+    [...v.online].forEach((o) => {
+      if (o.st === 'ready') mmRuntime.v2Deliver(o);
+      else if (o.st !== 'pending') { v2ReturnOnline(o); v.stats.onlineLost++; }
+    });
     v.online = [];
     if (v.dirt.length >= 2) v2Review(-0.04 * Math.min(3, v.dirt.length - 1), 'المحل قفل ومش نضيف');
     else if (!v.dirt.length && mmRuntime.g.served >= 5) v2Review(0.025, 'محل نضيف ومرتب');
-    let lost = 0, val = 0;
+    let lost = 0, val = 0; const lostById = {};
     for (let s2 = 0; s2 < mmRuntime.NS; s2++) {
       const it = mmRuntime.slotItem(mmRuntime.g, s2); if (!it) continue;
       const q = mmRuntime.g.sec[s2]; if (q.stock <= 0) { q.fresh = 100; continue; }
       const drop = it.cat === 'meat' ? 34 : it.cat === 'drink' ? 18 : ['bread', 'apple'].includes(it.id) ? 30 : 7;
       q.fresh -= drop;
       if (q.fresh <= 0) {
-        const n = Math.ceil(q.stock / 2); q.stock -= n; lost += n; val += n * it.cost; v.stats.expired += n;
+        const n = Math.ceil(q.stock / 2); q.stock -= n; lost += n; lostById[it.id] = (lostById[it.id] || 0) + n; val += n * it.cost; v.stats.expired += n;
         q.fresh = q.stock ? 55 : 100;
       }
     }
+    // G11: مخزن/استلام بينتهوا بنفس معدلات أقسام الرفوف بالظبط (حسب الصنف)،
+    // فالبضاعة القديمة ما تعيشش للأبد بره الرف ولا ترجع جديدة عند الرص
+    for (const pool of ['store', 'door']) {
+      for (const it of mmRuntime.ITEMS) {
+        const qty = Math.max(0, Math.floor(mmRuntime.g[pool][it.id] || 0));
+        if (qty <= 0) continue;
+        const drop = it.cat === 'meat' ? 34 : it.cat === 'drink' ? 18 : ['bread', 'apple'].includes(it.id) ? 30 : 7;
+        const map = pool === 'store' ? mmRuntime.g.storeFresh : mmRuntime.g.doorFresh;
+        if (!map || typeof map !== 'object') continue;
+        let fr = Number.isFinite(+map[it.id]) ? +map[it.id] : 100;
+        fr -= drop;
+        if (fr <= 0) {
+          const n = Math.ceil(qty / 2);
+          mmRuntime.g[pool][it.id] = qty - n; lost += n; lostById[it.id] = (lostById[it.id] || 0) + n; val += n * it.cost; v.stats.expired += n;
+          map[it.id] = mmRuntime.g[pool][it.id] ? 55 : 100;
+        } else map[it.id] = fr;
+      }
+    }
+    Object.keys(lostById).forEach((id) => { val += mmRuntime.recognizeSupplyExtra(id, lostById[id]); });   // G10: فرق المورد المؤجل للمنتهي يدخل الخسارة
     if (lost) { mmRuntime.g.loss += val; mmRuntime.g.spoiled += lost; mmRuntime.g.evLog.push('📅 صلاحية: رميت ' + lost + ' قطعة قديمة (-' + val + ' ج)'); v2Review(-0.05, 'فيه بضاعة قديمة اتشالت'); }
   }
 

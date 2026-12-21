@@ -11,6 +11,58 @@ export function install_geometry(mmRuntime) {
   mmRuntime.shadowEllipse = shadowEllipse;
   mmRuntime.boxR = boxR;
   mmRuntime.cylY = cylY;
+  mmRuntime.sphereVisible = sphereVisible;
+
+// قصّ frustum محافظ: الوجه/الجسم يترفض بس لو كل نقاطه برة نفس مستوى من
+// مستويات الكادر. في WebGL نفس الهندسة بتخدم الظل (dyn) والانعكاس الأرضي
+// (base+dyn)، فالرفض لازم يكون برة الرئيسي (بهامش إلقاء الظل للـdyn)
+// وبرة كادر المرآة معًا، وإلا الظل/الانعكاس يختفي من الصورة.
+function outsidePlanes(n, tx, ty, m, mirror) {
+  const r1 = mmRuntime.cam.r[1], u1 = mmRuntime.cam.u[1], f1 = mmRuntime.cam.f[1];
+  let lf = true, rt = true, ab = true, bl = true, bh = true;
+  for (let i = 0; i < n; i++) {
+    let x = mmRuntime._qx[i], y = mmRuntime._qy[i], z = mmRuntime._qz[i];
+    if (mirror) { const d2 = 2 * mmRuntime._vy[i]; x -= d2 * r1; y -= d2 * u1; z -= d2 * f1; }
+    if (x >= -tx * z - m) lf = false;
+    if (x <= tx * z + m) rt = false;
+    if (y <= ty * z + m) ab = false;
+    if (y >= -ty * z - m) bl = false;
+    if (z >= mmRuntime.NEAR - m) bh = false;
+    if (!lf && !rt && !ab && !bl && !bh) return false;
+  }
+  return lf || rt || ab || bl || bh;
+}
+
+// جسم كامل (رف/شخص/كومة) برة الكادر والمرآة وهامش الظل؟ margin للظل بس.
+function sphereVisible(cx, cy, cz, rad, margin) {
+  const cam = mmRuntime.cam;
+  const vx = cx - cam.p[0], vy = cy - cam.p[1], vz = cz - cam.p[2];
+  const x = vx * cam.r[0] + vy * cam.r[1] + vz * cam.r[2];
+  const y = vx * cam.u[0] + vy * cam.u[1] + vz * cam.u[2];
+  const z = vx * cam.f[0] + vy * cam.f[1] + vz * cam.f[2];
+  const tx = (mmRuntime.W / 2 + 8) / cam.focal, ty = (mmRuntime.H / 2 + 8) / cam.focal;
+  const rx = rad * Math.sqrt(1 + tx * tx), ry = rad * Math.sqrt(1 + ty * ty);
+  const m = margin || 0;
+  const outMain = x < -tx * z - rx - m || x > tx * z + rx + m ||
+    y > ty * z + ry + m || y < -ty * z - ry - m || z < mmRuntime.NEAR - rad - m;
+  if (!outMain) return true;
+  if (!mmRuntime.GLR.on) return false;   // Canvas: مفيش مرور انعكاس
+  const d2 = 2 * vy;
+  const mx = x - d2 * cam.r[1], my = y - d2 * cam.u[1], mz = z - d2 * cam.f[1];
+  const outMirror = mx < -tx * mz - rx || mx > tx * mz + rx ||
+    my > ty * mz + ry || my < -ty * mz - ry || mz < mmRuntime.NEAR - rad;
+  return !outMirror;
+}
+
+// scratch معاد استخدامه لبناء الأشكال: pushFace بيستهلك النقاط فورًا
+// (نسخ للإسقاط في Canvas وللـbuffer في WebGL) فمفيش احتفاظ بالمرجع.
+const _V8 = Array.from({length:8},()=>[0,0,0]);
+const _pts4 = [[0,0,0],[0,0,0],[0,0,0],[0,0,0]];
+const _wn = [0,0,0];
+const _ring = Array.from({length:32},()=>[0,0,0]);
+const _grid = [];
+const _BLACK = [0, 0, 0], _ONE3 = [1, 1, 1];
+function _gp(i){ while(_grid.length<=i) _grid.push([0,0,0]); return _grid[i]; }
 
 function rgbOf(c) {
   if (typeof c !== 'string') return c;
@@ -47,35 +99,26 @@ function pushFace(wp, nrm, col, L, opt) {
     mmRuntime._qx[i] = vx * rr[0] + vy * rr[1] + vz * rr[2];
     mmRuntime._qy[i] = vx * uu[0] + vy * uu[1] + vz * uu[2];
     const z = vx * fr[0] + vy * fr[1] + vz * fr[2];
-    mmRuntime._qz[i] = z; depth += z; if (z > maxz) maxz = z;
+    mmRuntime._qz[i] = z; mmRuntime._vy[i] = vy; depth += z; if (z > maxz) maxz = z;
   }
   depth /= n;
   if (mmRuntime.GLR.on ? maxz <= mmRuntime.NEAR : depth <= mmRuntime.NEAR) return;
   let flat = true;
   for (let i = 0; i < n; i++) if (wp[i][1] >= 0.03) { flat = false; break; }
   const base = mmRuntime.baseMode || opt.base || flat;
+  const tx = (mmRuntime.W / 2 + 8) / mmRuntime.cam.focal, ty = (mmRuntime.H / 2 + 8) / mmRuntime.cam.focal;
   if (mmRuntime.GLR.on) {
-    // قصّ frustum للمرور الرئيسي فقط: نفس الـbuffer بيترسم في مرور الظل (dyn) والانعكاس
-    // (base+dyn) بكاميرات مختلفة، فالقصّ هنا مقصور على فئات المرور الرئيسي وحده
-    // (flat، وalpha غير-base — نفس تصنيف pushF). الوجه يترفض بس لو كل رؤوسه قدام
-    // الـnear وإسقاطها كله برة الكادر بهامش 8px، فالصورة مطابقة حرفيًا.
+    // قصّ frustum لكل الفئات مع احترام المرورات التانية (نفس تصنيف pushF):
+    // flat وalpha غير-base للرئيسي بس؛ base للرئيسي+الانعكاس؛ dyn للظل+
+    // الانعكاس+الرئيسي، فهامش 2.6م بيغطي إلقاء ظل جسم برة الكادر لجوه.
     if (flat || (!base && opt.alpha !== undefined && opt.alpha < 1)) {
-      const tx = (mmRuntime.W / 2 + 8) / mmRuntime.cam.focal, ty = (mmRuntime.H / 2 + 8) / mmRuntime.cam.focal;
-      let lf = true, rt = true, ab = true, bl = true, ok = true;
-      for (let i = 0; i < n; i++) {
-        const z = mmRuntime._qz[i];
-        if (z <= mmRuntime.NEAR) { ok = false; break; }
-        const sx = mmRuntime._qx[i] / z, sy = mmRuntime._qy[i] / z;
-        if (sx >= -tx) lf = false;
-        if (sx <= tx) rt = false;
-        if (sy <= ty) ab = false;
-        if (sy >= -ty) bl = false;
-        if (!lf && !rt && !ab && !bl) break;
-      }
-      if (ok && (lf || rt || ab || bl)) return;
-    }
+      if (outsidePlanes(n, tx, ty, 0, false)) return;
+    } else if (outsidePlanes(n, tx, ty, base ? 0.02 : 2.6, false) &&
+               outsidePlanes(n, tx, ty, 0.02, true)) return;
     mmRuntime.GLR.pushF(wp, nrm, col, L, opt, base, flat, depth); return;
   }
+  // Canvas: مرور واحد، فالقصّ قبل القصّ عند الـnear والإسقاط بيوفّر بناء الوجه كله.
+  if (outsidePlanes(n, tx, ty, 0.02, false)) return;
   let m = 0;
   for (let i = 0; i < n; i++) {
     const j = i + 1 === n ? 0 : i + 1;
@@ -131,16 +174,17 @@ function box(cx, cy, cz, sx, sy, sz, yaw, col, opt) {
   if (mmRuntime.TF) { const _q = tfp(cx, cz); cx = _q[0]; cz = _q[1]; yaw = tfa(yaw); }
   opt = opt || {};
   const c = Math.cos(yaw || 0), s = Math.sin(yaw || 0);
-  const hx = sx / 2, hy = sy / 2, hz = sz / 2, V = [];
+  const hx = sx / 2, hy = sy / 2, hz = sz / 2, V = _V8;
   for (let i = 0; i < 8; i++) {
     const lx = (i & 1 ? hx : -hx), ly = (i & 2 ? hy : -hy), lz = (i & 4 ? hz : -hz);
-    V.push([cx + lx * c + lz * s, cy + ly, cz - lx * s + lz * c]);
+    V[i][0] = cx + lx * c + lz * s; V[i][1] = cy + ly; V[i][2] = cz - lx * s + lz * c;
   }
   const region = opt.region === undefined ? regionLight(cx) : opt.region;
   for (const f of mmRuntime.BOX_FACES) {
     if (f.n[1] < 0 && !opt.bottom) continue;
-    const wn = [f.n[0] * c + f.n[2] * s, f.n[1], -f.n[0] * s + f.n[2] * c];
-    pushFace([V[f.i[0]], V[f.i[1]], V[f.i[2]], V[f.i[3]]], wn, col, lightAt(wn, region), { grad: opt.grad && f.n[1] === 0, stroke: opt.stroke, alpha: opt.alpha, emis: opt.emis, bias: opt.bias, noedge: opt.noedge });
+    _wn[0] = f.n[0] * c + f.n[2] * s; _wn[1] = f.n[1]; _wn[2] = -f.n[0] * s + f.n[2] * c;
+    _pts4[0] = V[f.i[0]]; _pts4[1] = V[f.i[1]]; _pts4[2] = V[f.i[2]]; _pts4[3] = V[f.i[3]];
+    pushFace(_pts4, _wn, col, lightAt(_wn, region), { grad: opt.grad && f.n[1] === 0, stroke: opt.stroke, alpha: opt.alpha, emis: opt.emis, bias: opt.bias, noedge: opt.noedge });
   }
 }
 
@@ -151,22 +195,28 @@ function frustum(cx, cy, cz, sxB, szB, sxT, szT, sy, yaw, col, opt) {
   opt = opt || {};
   const c = Math.cos(yaw || 0), s = Math.sin(yaw || 0);
   const yb = cy - sy / 2, yt = cy + sy / 2;
-  const V = [];
+  const V = _V8;
   const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-  for (const [ux, uz] of corners) V.push([cx + ux * sxB / 2 * c + uz * szB / 2 * s, yb, cz - ux * sxB / 2 * s + uz * szB / 2 * c]);
-  for (const [ux, uz] of corners) V.push([cx + ux * sxT / 2 * c + uz * szT / 2 * s, yt, cz - ux * sxT / 2 * s + uz * szT / 2 * c]);
+  corners.forEach(([ux, uz], i) => { V[i][0] = cx + ux * sxB / 2 * c + uz * szB / 2 * s; V[i][1] = yb; V[i][2] = cz - ux * sxB / 2 * s + uz * szB / 2 * c; });
+  corners.forEach(([ux, uz], i) => { V[i + 4][0] = cx + ux * sxT / 2 * c + uz * szT / 2 * s; V[i + 4][1] = yt; V[i + 4][2] = cz - ux * sxT / 2 * s + uz * szT / 2 * c; });
   const region = opt.region === undefined ? regionLight(cx) : opt.region;
   const sides = [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]];
   for (const q of sides) {
-    const pts = [V[q[0]], V[q[1]], V[q[2]], V[q[3]]];
-    const nn = mmRuntime.norm(mmRuntime.cross(mmRuntime.sub(pts[1], pts[0]), mmRuntime.sub(pts[2], pts[0])));
-    const mid = [(pts[0][0] + pts[2][0]) / 2, (pts[0][1] + pts[2][1]) / 2, (pts[0][2] + pts[2][2]) / 2];
-    const outward = mmRuntime.dot(nn, mmRuntime.sub(mid, [cx, cy, cz])) > 0 ? nn : [-nn[0], -nn[1], -nn[2]];
-    pushFace(pts, outward, col, lightAt(outward, region), { grad: opt.grad, stroke: opt.stroke });
+    _pts4[0] = V[q[0]]; _pts4[1] = V[q[1]]; _pts4[2] = V[q[2]]; _pts4[3] = V[q[3]];
+    const a = _pts4[0], b = _pts4[1], d = _pts4[2];
+    const e1x = b[0] - a[0], e1y = b[1] - a[1], e1z = b[2] - a[2];
+    const e2x = d[0] - a[0], e2y = d[1] - a[1], e2z = d[2] - a[2];
+    let nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+    const il = 1 / (Math.hypot(nx, ny, nz) || 1); nx *= il; ny *= il; nz *= il;
+    const mx = (a[0] + d[0]) / 2 - cx, my = (a[1] + d[1]) / 2 - cy, mz = (a[2] + d[2]) / 2 - cz;
+    const sg = (nx * mx + ny * my + nz * mz) > 0 ? 1 : -1;
+    _wn[0] = nx * sg; _wn[1] = ny * sg; _wn[2] = nz * sg;
+    pushFace(_pts4, _wn, col, lightAt(_wn, region), { grad: opt.grad, stroke: opt.stroke });
   }
-  const top = [V[4], V[5], V[6], V[7]];
-  pushFace(top, [0, 1, 0], col, lightAt([0, 1, 0], region), {});
-  if (opt.bottom) pushFace([V[3], V[2], V[1], V[0]], [0, -1, 0], col, lightAt([0, -1, 0], region), {});
+  _pts4[0] = V[4]; _pts4[1] = V[5]; _pts4[2] = V[6]; _pts4[3] = V[7];
+  _wn[0] = 0; _wn[1] = 1; _wn[2] = 0;
+  pushFace(_pts4, _wn, col, lightAt(_wn, region), {});
+  if (opt.bottom) { _pts4[0] = V[3]; _pts4[1] = V[2]; _pts4[2] = V[1]; _pts4[3] = V[0]; _wn[1] = -1; pushFace(_pts4, _wn, col, lightAt(_wn, region), {}); }
 }
 
 // كورة/بيضة مبسطة
@@ -178,17 +228,24 @@ function ball(cx, cy, cz, rx, ry, rz, col, opt) {
   const lat0 = opt.lat0 === undefined ? -Math.PI / 2 : opt.lat0;
   const lat1 = opt.lat1 === undefined ? Math.PI / 2 : opt.lat1;
   const region = opt.region === undefined ? regionLight(cx) : opt.region;
-  const pt = (i, j) => {
-    const lon = (i / seg) * Math.PI * 2, lat = lat0 + (lat1 - lat0) * (j / rings);
-    const cl = Math.cos(lat), sl = Math.sin(lat);
-    return [cx + Math.cos(lon) * cl * rx, cy + sl * ry, cz + Math.sin(lon) * cl * rz];
-  };
+  const W1 = seg + 1;
+  for (let j = 0; j <= rings; j++) {
+    const lat = lat0 + (lat1 - lat0) * (j / rings), cl = Math.cos(lat), sl = Math.sin(lat);
+    for (let i = 0; i <= seg; i++) {
+      const lon = (i / seg) * Math.PI * 2, p = _gp(j * W1 + i);
+      p[0] = cx + Math.cos(lon) * cl * rx; p[1] = cy + sl * ry; p[2] = cz + Math.sin(lon) * cl * rz;
+    }
+  }
   for (let j = 0; j < rings; j++) {
     for (let i = 0; i < seg; i++) {
-      const a = pt(i, j), b = pt(i + 1, j), c = pt(i + 1, j + 1), d = pt(i, j + 1);
-      const mid = [(a[0] + b[0] + c[0] + d[0]) / 4 - cx, (a[1] + b[1] + c[1] + d[1]) / 4 - cy, (a[2] + b[2] + c[2] + d[2]) / 4 - cz];
-      const nn = mmRuntime.norm([mid[0] / (rx * rx), mid[1] / (ry * ry), mid[2] / (rz * rz)]);
-      pushFace([a, b, c, d], nn, col, lightAt(nn, region), { grad: opt.grad, stroke: opt.stroke, emis: opt.emis, bias: opt.bias, noedge: opt.noedge });
+      const a = _gp(j * W1 + i), b = _gp(j * W1 + i + 1), c = _gp((j + 1) * W1 + i + 1), d = _gp((j + 1) * W1 + i);
+      let nx = ((a[0] + b[0] + c[0] + d[0]) / 4 - cx) / (rx * rx);
+      let ny = ((a[1] + b[1] + c[1] + d[1]) / 4 - cy) / (ry * ry);
+      let nz = ((a[2] + b[2] + c[2] + d[2]) / 4 - cz) / (rz * rz);
+      const il = 1 / (Math.hypot(nx, ny, nz) || 1);
+      _wn[0] = nx * il; _wn[1] = ny * il; _wn[2] = nz * il;
+      _pts4[0] = a; _pts4[1] = b; _pts4[2] = c; _pts4[3] = d;
+      pushFace(_pts4, _wn, col, lightAt(_wn, region), { grad: opt.grad, stroke: opt.stroke, emis: opt.emis, bias: opt.bias, noedge: opt.noedge });
     }
   }
 }
@@ -198,11 +255,11 @@ function shadowEllipse(cx, cz, rx, rz, alpha) {
     const { tfp } = mmRuntime;
   if (mmRuntime.TF) { const _q = tfp(cx, cz); cx = _q[0]; cz = _q[1]; }
   const n = 20, ring = (k, a) => {
-    const pts = [];
-    for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; pts.push([cx + Math.cos(t) * rx * k, 0.012, cz + Math.sin(t) * rz * k]); }
-    pushFace(pts, null, [0, 0, 0], [1, 1, 1], { alpha: a });
+    for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2, p = _ring[i]; p[0] = cx + Math.cos(t) * rx * k; p[1] = 0.012; p[2] = cz + Math.sin(t) * rz * k; }
+    pushFace(_ring.slice(0, n), null, _BLACK, _ONE3, { alpha: a });
   };
   if (mmRuntime.GLR.on) { ring(1.2, alpha * 0.30); ring(0.8, alpha * 0.55); return; }
+  if ((mmRuntime.qLevel || 0) >= 2) { ring(1.14, alpha * 0.32); ring(0.82, alpha * 0.5); ring(0.5, alpha * 0.65); return; }
   ring(1.30, alpha * 0.22);
   ring(1.14, alpha * 0.32);
   ring(0.98, alpha * 0.42);
@@ -216,16 +273,23 @@ function boxR(cx, cy, cz, sx, sy, sz, yaw, pitch, roll, col, opt) {
     const { tfp, tfa, regionLight, lightAt } = mmRuntime;
   if (mmRuntime.TF) { const _q = tfp(cx, cz); cx = _q[0]; cz = _q[1]; yaw = tfa(yaw); }
   opt = opt || {};
-  const hx = sx / 2, hy = sy / 2, hz = sz / 2, V = [];
+  const hx = sx / 2, hy = sy / 2, hz = sz / 2, V = _V8;
+  const rotInto = (x, y, z, out) => {
+    if (roll) { const c = Math.cos(roll), s2 = Math.sin(roll), nx = x * c - y * s2; y = x * s2 + y * c; x = nx; }
+    if (pitch) { const c = Math.cos(pitch), s2 = Math.sin(pitch), ny = y * c - z * s2; z = y * s2 + z * c; y = ny; }
+    if (yaw) { const c = Math.cos(yaw), s2 = Math.sin(yaw), nx = x * c + z * s2; z = -x * s2 + z * c; x = nx; }
+    out[0] = x; out[1] = y; out[2] = z;
+  };
   for (let i = 0; i < 8; i++) {
-    const r = mmRuntime.rot([(i & 1 ? hx : -hx), (i & 2 ? hy : -hy), (i & 4 ? hz : -hz)], yaw || 0, pitch || 0, roll || 0);
-    V.push([cx + r[0], cy + r[1], cz + r[2]]);
+    rotInto((i & 1 ? hx : -hx), (i & 2 ? hy : -hy), (i & 4 ? hz : -hz), V[i]);
+    V[i][0] += cx; V[i][1] += cy; V[i][2] += cz;
   }
   const region = opt.region === undefined ? regionLight(cx) : opt.region;
   for (const f of mmRuntime.BOX_FACES) {
     if (f.n[1] < 0 && !opt.bottom) continue;
-    const wn = mmRuntime.rot(f.n, yaw || 0, pitch || 0, roll || 0);
-    pushFace([V[f.i[0]], V[f.i[1]], V[f.i[2]], V[f.i[3]]], wn, col, lightAt(wn, region), { grad: opt.grad && Math.abs(f.n[1]) > 0.5, stroke: opt.stroke, alpha: opt.alpha, emis: opt.emis, bias: opt.bias, noedge: opt.noedge });
+    rotInto(f.n[0], f.n[1], f.n[2], _wn);
+    _pts4[0] = V[f.i[0]]; _pts4[1] = V[f.i[1]]; _pts4[2] = V[f.i[2]]; _pts4[3] = V[f.i[3]];
+    pushFace(_pts4, _wn, col, lightAt(_wn, region), { grad: opt.grad && Math.abs(f.n[1]) > 0.5, stroke: opt.stroke, alpha: opt.alpha, emis: opt.emis, bias: opt.bias, noedge: opt.noedge });
   }
 }
 
@@ -236,12 +300,24 @@ function cylY(cx, cy, cz, rb, rt, h, col, opt) {
   opt = opt || {};
   const seg = opt.seg || 24, region = opt.region === undefined ? regionLight(cx) : opt.region;
   const yb = cy, yt = cy + h;
-  const P = (i, r, y) => { const a = i / seg * Math.PI * 2; return [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r]; };
-  for (let i = 0; i < seg; i++) {
-    const am = (i + 0.5) / seg * Math.PI * 2, nn = [Math.cos(am), 0.15 * (rb - rt) / Math.max(h, 1e-3) * 4, Math.sin(am)];
-    pushFace([P(i, rb, yb), P(i + 1, rb, yb), P(i + 1, rt, yt), P(i, rt, yt)], nn, col, lightAt(nn, region), { grad: opt.grad, noedge: true, bias: opt.bias });
+  for (let i = 0; i <= seg; i++) {
+    const a = i / seg * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+    const pb = _gp(i * 2), pt2 = _gp(i * 2 + 1);
+    pb[0] = cx + ca * rb; pb[1] = yb; pb[2] = cz + sa * rb;
+    pt2[0] = cx + ca * rt; pt2[1] = yt; pt2[2] = cz + sa * rt;
   }
-  if (!opt.notop) { const top = []; for (let i = 0; i < seg; i++) top.push(P(i, rt, yt)); pushFace(top.reverse(), [0, 1, 0], opt.topCol || col, lightAt([0, 1, 0], region), { bias: opt.bias }); }
+  for (let i = 0; i < seg; i++) {
+    const am = (i + 0.5) / seg * Math.PI * 2;
+    _wn[0] = Math.cos(am); _wn[1] = 0.15 * (rb - rt) / Math.max(h, 1e-3) * 4; _wn[2] = Math.sin(am);
+    _pts4[0] = _gp(i * 2); _pts4[1] = _gp(i * 2 + 2); _pts4[2] = _gp(i * 2 + 3); _pts4[3] = _gp(i * 2 + 1);
+    pushFace(_pts4, _wn, col, lightAt(_wn, region), { grad: opt.grad, noedge: true, bias: opt.bias });
+  }
+  if (!opt.notop) {
+    const top = [];
+    for (let i = seg - 1; i >= 0; i--) top.push(_gp(i * 2 + 1));
+    _wn[0] = 0; _wn[1] = 1; _wn[2] = 0;
+    pushFace(top, _wn, opt.topCol || col, lightAt(_wn, region), { bias: opt.bias });
+  }
 }
 
   return {
@@ -261,6 +337,7 @@ mmRuntime._oz = new Float64Array(40);
 mmRuntime._qx = new Float64Array(40);
 mmRuntime._qy = new Float64Array(40);
 mmRuntime._qz = new Float64Array(40);
+mmRuntime._vy = new Float64Array(40);
 mmRuntime.hexCache = Object.create(null);
 // نجف المحل: كل لمبة بتنور اللي حواليها
 mmRuntime.LAMPS = [];

@@ -299,6 +299,10 @@ function updateClock() {
     const label = (closed ? '🔒 ' : '') + txt;
     if (label !== mmRuntime.lastClockTxt) { mmRuntime.clockEl.textContent = label; mmRuntime.lastClockTxt = label; }
     if (mmRuntime._clockClosed !== closed) { mmRuntime._clockClosed = closed; mmRuntime.clockEl.parentNode.classList.toggle('closed', closed); }
+    // إعادة رسم وجه الساعة بس لما العقرب يتحرك فعلًا (ربع دقيقة لعبة)
+    const clkKey = Math.floor(total * 4) + '|' + closed;
+    if (mmRuntime._clkKey === clkKey) return;
+    mmRuntime._clkKey = clkKey;
     const c = mmRuntime.clkCtx, R = 30;
     c.clearRect(0, 0, 64, 64);
     c.fillStyle = '#fff6e0'; c.strokeStyle = closed ? '#ff9a86' : '#ffd166'; c.lineWidth = 4;

@@ -21,7 +21,7 @@ function v2AddDirt(force) {
 
 function v2Clean(d) {
     const { ensureV2, v2Review, addFloat, snd } = mmRuntime;
-    const v = ensureV2(mmRuntime.g); if (!d) return false;
+    const v = ensureV2(mmRuntime.g); if (!d || !v.dirt.some((x) => x.id === d.id)) return false;   // G16: بقعة مش موجودة/اتنضفت ما تزودش إحصاء/سمعة
     v.dirt = v.dirt.filter((x) => x.id !== d.id); v.stats.cleaned++; v2Review(0.018, '');
     addFloat(d.x, 1.2, d.z, 'نضيف ✓', '#7ee0c0'); snd('shelf', 0.7); return true;
   }

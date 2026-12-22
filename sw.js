@@ -2,7 +2,7 @@
 // so the game works at a domain root OR any subpath (e.g. /market-mania/).
 // Bump CACHE on every release that changes ANY precached file (index, css, js, icons):
 // cache-first serving means an unbumped release would keep serving the old code.
-const CACHE = 'market-mania-v2-26-supermarket-model';
+const CACHE = 'market-mania-v2-27-uploaded-characters';
 const PRECACHE = [
   './index.html',
   './manifest.webmanifest',

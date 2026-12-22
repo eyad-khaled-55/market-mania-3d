@@ -27,7 +27,7 @@ export function validateManifest(manifest) {
       gender: c.gender || null, age: c.age || 'adult',
       heightM: Number.isFinite(+c.heightM) && +c.heightM > 0.5 ? +c.heightM : 1.7,
       facing: c.facing === '-Z' ? '-Z' : '+Z',
-      clips: (c.clips && typeof c.clips === 'object') ? c.clips : {},
+      clips: (c.clips && typeof c.clips === 'object') ? c.clips : {}, walkOnly: !!c.walkOnly,
     });
   }
   // Team-provided models win over fallback for the same role.

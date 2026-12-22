@@ -1,377 +1,372 @@
 {
- "version": 2,
- "notes": "14 Ara/MakeHuman CC0 characters designed for Market Mania. No hijabi character (owner decision 2026-12-22). Shoppers never run. GLBs runtime-cached by service worker, not precached, to keep install light.",
+ "version": 3,
+ "notes": "20 owner-uploaded characters (characters.zip 2026-12-22), distributed by visual inspection ignoring original file labels. 5 hijabi models excluded per owner decision 2026-12-22. Walk clip only; idle/pick/scan use neutral pose plus arm overlays. Shoppers never run.",
  "characters": [
   {
-   "id": "man-tee-01",
-   "file": "man-tee-01.glb",
+   "id": "person-01",
+   "file": "person-01.glb",
    "source": "team",
-   "gender": "male",
    "age": "adult",
-   "heightM": 1.72,
+   "heightM": 1.92,
    "facing": "+Z",
    "roles": [
     "customer"
    ],
+   "walkOnly": true,
    "clips": {
+    "walk": "Walk",
     "carry": "Walk",
-    "idle": "Idle",
-    "pay": "Talk",
-    "pick": "Pick up",
-    "pushCart": "Walk",
-    "scan": "Talk",
-    "stock": "Pick up",
-    "talk": "Talk",
-    "wait": "Idle",
-    "walk": "Walk"
+    "pushCart": "Walk"
    },
-   "clothing": "oversized t-shirt + baggy jeans",
-   "triangles": 25872
+   "triangles": 14284
   },
   {
-   "id": "man-shirt-01",
-   "file": "man-shirt-01.glb",
+   "id": "person-02",
+   "file": "person-02.glb",
    "source": "team",
-   "gender": "male",
    "age": "adult",
-   "heightM": 1.72,
-   "facing": "+Z",
-   "roles": [
-    "cashier-main",
-    "customer"
-   ],
-   "clips": {
-    "carry": "Walk",
-    "idle": "Idle",
-    "pay": "Talk",
-    "pick": "Pick up",
-    "pushCart": "Walk",
-    "scan": "Talk",
-    "stock": "Pick up",
-    "talk": "Talk",
-    "wait": "Idle",
-    "walk": "Walk"
-   },
-   "clothing": "camp shirt + trousers",
-   "triangles": 22266
-  },
-  {
-   "id": "man-hoodie-01",
-   "file": "man-hoodie-01.glb",
-   "source": "team",
-   "gender": "male",
-   "age": "adult",
-   "heightM": 1.72,
+   "heightM": 1.92,
    "facing": "+Z",
    "roles": [
     "customer"
    ],
+   "walkOnly": true,
    "clips": {
+    "walk": "Walk",
     "carry": "Walk",
-    "idle": "Idle",
-    "pay": "Talk",
-    "pick": "Pick up",
-    "pushCart": "Walk",
-    "scan": "Talk",
-    "stock": "Pick up",
-    "talk": "Talk",
-    "wait": "Idle",
-    "walk": "Walk"
+    "pushCart": "Walk"
    },
-   "clothing": "hoodie (oversized tee + resting hood) + cargo pants",
-   "triangles": 19348
+   "triangles": 11880
   },
   {
-   "id": "man-jacket-01",
-   "file": "man-jacket-01.glb",
+   "id": "person-03",
+   "file": "person-03.glb",
    "source": "team",
-   "gender": "male",
    "age": "adult",
-   "heightM": 1.72,
+   "heightM": 1.92,
+   "facing": "+Z",
+   "roles": [
+    "customer"
+   ],
+   "walkOnly": true,
+   "clips": {
+    "walk": "Walk",
+    "carry": "Walk",
+    "pushCart": "Walk"
+   },
+   "triangles": 12336
+  },
+  {
+   "id": "person-04",
+   "file": "person-04.glb",
+   "source": "team",
+   "age": "elder",
+   "heightM": 1.92,
    "facing": "+Z",
    "roles": [
     "customer",
-    "worker"
+    "customer-elder"
    ],
+   "walkOnly": true,
    "clips": {
+    "walk": "Walk",
     "carry": "Walk",
-    "idle": "Idle",
-    "pay": "Talk",
-    "pick": "Pick up",
-    "pushCart": "Walk",
-    "scan": "Talk",
-    "stock": "Pick up",
-    "talk": "Talk",
-    "wait": "Idle",
-    "walk": "Walk"
+    "pushCart": "Walk"
    },
-   "clothing": "techwear jacket + cargo pants",
-   "triangles": 18122
+   "triangles": 13344
   },
   {
-   "id": "man-shirt-02",
-   "file": "man-shirt-02.glb",
+   "id": "person-05",
+   "file": "person-05.glb",
    "source": "team",
-   "gender": "male",
-   "age": "adult",
-   "heightM": 1.72,
-   "facing": "+Z",
-   "roles": [
-    "cashier-main",
-    "customer",
-    "worker"
-   ],
-   "clips": {
-    "carry": "Walk",
-    "idle": "Idle",
-    "pay": "Talk",
-    "pick": "Pick up",
-    "pushCart": "Walk",
-    "scan": "Talk",
-    "stock": "Pick up",
-    "talk": "Talk",
-    "wait": "Idle",
-    "walk": "Walk"
-   },
-   "clothing": "uniform shirt + trousers",
-   "triangles": 21374
-  },
-  {
-   "id": "woman-dress-01",
-   "file": "woman-dress-01.glb",
-   "source": "team",
-   "gender": "female",
-   "age": "adult",
-   "heightM": 1.66,
-   "facing": "+Z",
-   "roles": [
-    "customer"
-   ],
-   "clips": {
-    "carry": "Walk",
-    "idle": "Idle",
-    "pay": "Talk",
-    "pick": "Pick up",
-    "pushCart": "Walk",
-    "scan": "Talk",
-    "stock": "Pick up",
-    "talk": "Talk",
-    "wait": "Idle",
-    "walk": "Walk"
-   },
-   "clothing": "halter dress",
-   "triangles": 14616
-  },
-  {
-   "id": "woman-blouse-01",
-   "file": "woman-blouse-01.glb",
-   "source": "team",
-   "gender": "female",
-   "age": "adult",
-   "heightM": 1.66,
-   "facing": "+Z",
-   "roles": [
-    "cashier-second",
-    "customer"
-   ],
-   "clips": {
-    "carry": "Walk",
-    "idle": "Idle",
-    "pay": "Talk",
-    "pick": "Pick up",
-    "pushCart": "Walk",
-    "scan": "Talk",
-    "stock": "Pick up",
-    "talk": "Talk",
-    "wait": "Idle",
-    "walk": "Walk"
-   },
-   "clothing": "silk blouse + trousers + handbag",
-   "triangles": 21714
-  },
-  {
-   "id": "woman-hoodie-01",
-   "file": "woman-hoodie-01.glb",
-   "source": "team",
-   "gender": "female",
-   "age": "adult",
-   "heightM": 1.66,
-   "facing": "+Z",
-   "roles": [
-    "customer"
-   ],
-   "clips": {
-    "carry": "Walk",
-    "idle": "Idle",
-    "pay": "Talk",
-    "pick": "Pick up",
-    "pushCart": "Walk",
-    "scan": "Talk",
-    "stock": "Pick up",
-    "talk": "Talk",
-    "wait": "Idle",
-    "walk": "Walk"
-   },
-   "clothing": "hoodie (oversized tee + resting hood) + baggy jeans",
-   "triangles": 25536
-  },
-  {
-   "id": "woman-tee-01",
-   "file": "woman-tee-01.glb",
-   "source": "team",
-   "gender": "female",
-   "age": "adult",
-   "heightM": 1.66,
-   "facing": "+Z",
-   "roles": [
-    "customer"
-   ],
-   "clips": {
-    "carry": "Walk",
-    "idle": "Idle",
-    "pay": "Talk",
-    "pick": "Pick up",
-    "pushCart": "Walk",
-    "scan": "Talk",
-    "stock": "Pick up",
-    "talk": "Talk",
-    "wait": "Idle",
-    "walk": "Walk"
-   },
-   "clothing": "oversized t-shirt + midi skirt",
-   "triangles": 19106
-  },
-  {
-   "id": "woman-dress-02",
-   "file": "woman-dress-02.glb",
-   "source": "team",
-   "gender": "female",
-   "age": "adult",
-   "heightM": 1.66,
-   "facing": "+Z",
-   "roles": [
-    "customer"
-   ],
-   "clips": {
-    "carry": "Walk",
-    "idle": "Idle",
-    "pay": "Talk",
-    "pick": "Pick up",
-    "pushCart": "Walk",
-    "scan": "Talk",
-    "stock": "Pick up",
-    "talk": "Talk",
-    "wait": "Idle",
-    "walk": "Walk"
-   },
-   "clothing": "tiered dress",
-   "triangles": 27904
-  },
-  {
-   "id": "teen-boy-01",
-   "file": "teen-boy-01.glb",
-   "source": "team",
-   "gender": "male",
    "age": "teen",
-   "heightM": 1.55,
+   "heightM": 1.92,
    "facing": "+Z",
    "roles": [
     "customer",
     "customer-kid"
    ],
+   "walkOnly": true,
    "clips": {
+    "walk": "Walk",
     "carry": "Walk",
-    "idle": "Idle",
-    "pay": "Talk",
-    "pick": "Pick up",
-    "pushCart": "Walk",
-    "scan": "Talk",
-    "stock": "Pick up",
-    "talk": "Talk",
-    "wait": "Idle",
-    "walk": "Walk"
+    "pushCart": "Walk"
    },
-   "clothing": "oversized t-shirt + cargo shorts + backpack",
-   "triangles": 20508
+   "triangles": 11184
   },
   {
-   "id": "teen-girl-01",
-   "file": "teen-girl-01.glb",
+   "id": "person-06",
+   "file": "person-06.glb",
    "source": "team",
-   "gender": "female",
-   "age": "teen",
-   "heightM": 1.55,
+   "age": "adult",
+   "heightM": 1.92,
+   "facing": "+Z",
+   "roles": [
+    "customer"
+   ],
+   "walkOnly": true,
+   "clips": {
+    "walk": "Walk",
+    "carry": "Walk",
+    "pushCart": "Walk"
+   },
+   "triangles": 11552
+  },
+  {
+   "id": "person-07",
+   "file": "person-07.glb",
+   "source": "team",
+   "age": "adult",
+   "heightM": 1.92,
+   "facing": "+Z",
+   "roles": [
+    "customer"
+   ],
+   "walkOnly": true,
+   "clips": {
+    "walk": "Walk",
+    "carry": "Walk",
+    "pushCart": "Walk"
+   },
+   "triangles": 14064
+  },
+  {
+   "id": "person-08",
+   "file": "person-08.glb",
+   "source": "team",
+   "age": "adult",
+   "heightM": 1.92,
+   "facing": "+Z",
+   "roles": [
+    "customer"
+   ],
+   "walkOnly": true,
+   "clips": {
+    "walk": "Walk",
+    "carry": "Walk",
+    "pushCart": "Walk"
+   },
+   "triangles": 11184
+  },
+  {
+   "id": "person-09",
+   "file": "person-09.glb",
+   "source": "team",
+   "age": "adult",
+   "heightM": 1.92,
+   "facing": "+Z",
+   "roles": [
+    "customer"
+   ],
+   "walkOnly": true,
+   "clips": {
+    "walk": "Walk",
+    "carry": "Walk",
+    "pushCart": "Walk"
+   },
+   "triangles": 14860
+  },
+  {
+   "id": "person-10",
+   "file": "person-10.glb",
+   "source": "team",
+   "age": "adult",
+   "heightM": 1.92,
+   "facing": "+Z",
+   "roles": [
+    "worker",
+    "cashier-main"
+   ],
+   "walkOnly": true,
+   "clips": {
+    "walk": "Walk",
+    "carry": "Walk",
+    "pushCart": "Walk"
+   },
+   "triangles": 11184
+  },
+  {
+   "id": "person-11",
+   "file": "person-11.glb",
+   "source": "team",
+   "age": "adult",
+   "heightM": 1.92,
+   "facing": "+Z",
+   "roles": [
+    "customer"
+   ],
+   "walkOnly": true,
+   "clips": {
+    "walk": "Walk",
+    "carry": "Walk",
+    "pushCart": "Walk"
+   },
+   "triangles": 11960
+  },
+  {
+   "id": "person-12",
+   "file": "person-12.glb",
+   "source": "team",
+   "age": "adult",
+   "heightM": 1.92,
+   "facing": "+Z",
+   "roles": [
+    "customer"
+   ],
+   "walkOnly": true,
+   "clips": {
+    "walk": "Walk",
+    "carry": "Walk",
+    "pushCart": "Walk"
+   },
+   "triangles": 15436
+  },
+  {
+   "id": "person-13",
+   "file": "person-13.glb",
+   "source": "team",
+   "age": "adult",
+   "heightM": 1.92,
+   "facing": "+Z",
+   "roles": [
+    "worker"
+   ],
+   "walkOnly": true,
+   "clips": {
+    "walk": "Walk",
+    "carry": "Walk",
+    "pushCart": "Walk"
+   },
+   "triangles": 12352
+  },
+  {
+   "id": "person-14",
+   "file": "person-14.glb",
+   "source": "team",
+   "age": "elder",
+   "heightM": 1.92,
    "facing": "+Z",
    "roles": [
     "customer",
-    "customer-kid"
-   ],
-   "clips": {
-    "carry": "Walk",
-    "idle": "Idle",
-    "pay": "Talk",
-    "pick": "Pick up",
-    "pushCart": "Walk",
-    "scan": "Talk",
-    "stock": "Pick up",
-    "talk": "Talk",
-    "wait": "Idle",
-    "walk": "Walk"
-   },
-   "clothing": "school shirt + midi skirt + backpack",
-   "triangles": 22798
-  },
-  {
-   "id": "elder-man-01",
-   "file": "elder-man-01.glb",
-   "source": "team",
-   "gender": "male",
-   "age": "elder",
-   "heightM": 1.72,
-   "facing": "+Z",
-   "roles": [
     "customer-elder"
    ],
+   "walkOnly": true,
    "clips": {
+    "walk": "Walk",
     "carry": "Walk",
-    "idle": "Idle",
-    "pay": "Talk",
-    "pick": "Pick up",
-    "pushCart": "Walk",
-    "scan": "Talk",
-    "stock": "Pick up",
-    "talk": "Talk",
-    "wait": "Idle",
-    "walk": "Walk"
+    "pushCart": "Walk"
    },
-   "clothing": "camp shirt + trousers",
-   "triangles": 22214
+   "triangles": 14064
   },
   {
-   "id": "elder-woman-01",
-   "file": "elder-woman-01.glb",
+   "id": "person-15",
+   "file": "person-15.glb",
    "source": "team",
-   "gender": "female",
-   "age": "elder",
-   "heightM": 1.66,
+   "age": "adult",
+   "heightM": 1.92,
    "facing": "+Z",
    "roles": [
-    "customer-elder"
+    "customer",
+    "cashier-second"
    ],
+   "walkOnly": true,
    "clips": {
+    "walk": "Walk",
     "carry": "Walk",
-    "idle": "Idle",
-    "pay": "Talk",
-    "pick": "Pick up",
-    "pushCart": "Walk",
-    "scan": "Talk",
-    "stock": "Pick up",
-    "talk": "Talk",
-    "wait": "Idle",
-    "walk": "Walk"
+    "pushCart": "Walk"
    },
-   "clothing": "silk blouse + maxi skirt",
-   "triangles": 18172
+   "triangles": 13776
+  },
+  {
+   "id": "person-16",
+   "file": "person-16.glb",
+   "source": "team",
+   "age": "adult",
+   "heightM": 1.92,
+   "facing": "+Z",
+   "roles": [
+    "worker"
+   ],
+   "walkOnly": true,
+   "clips": {
+    "walk": "Walk",
+    "carry": "Walk",
+    "pushCart": "Walk"
+   },
+   "triangles": 14732
+  },
+  {
+   "id": "person-17",
+   "file": "person-17.glb",
+   "source": "team",
+   "age": "adult",
+   "heightM": 1.92,
+   "facing": "+Z",
+   "roles": [
+    "worker"
+   ],
+   "walkOnly": true,
+   "clips": {
+    "walk": "Walk",
+    "carry": "Walk",
+    "pushCart": "Walk"
+   },
+   "triangles": 12480
+  },
+  {
+   "id": "person-18",
+   "file": "person-18.glb",
+   "source": "team",
+   "age": "adult",
+   "heightM": 1.92,
+   "facing": "+Z",
+   "roles": [
+    "worker"
+   ],
+   "walkOnly": true,
+   "clips": {
+    "walk": "Walk",
+    "carry": "Walk",
+    "pushCart": "Walk"
+   },
+   "triangles": 12208
+  },
+  {
+   "id": "person-19",
+   "file": "person-19.glb",
+   "source": "team",
+   "age": "adult",
+   "heightM": 1.92,
+   "facing": "+Z",
+   "roles": [
+    "worker"
+   ],
+   "walkOnly": true,
+   "clips": {
+    "walk": "Walk",
+    "carry": "Walk",
+    "pushCart": "Walk"
+   },
+   "triangles": 11904
+  },
+  {
+   "id": "person-20",
+   "file": "person-20.glb",
+   "source": "team",
+   "age": "adult",
+   "heightM": 1.92,
+   "facing": "+Z",
+   "roles": [
+    "worker",
+    "cashier-second"
+   ],
+   "walkOnly": true,
+   "clips": {
+    "walk": "Walk",
+    "carry": "Walk",
+    "pushCart": "Walk"
+   },
+   "triangles": 11304
   }
  ]
 }

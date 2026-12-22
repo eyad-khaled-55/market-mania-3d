@@ -369,6 +369,13 @@ export class CharacterPool {
         }
         const act = inner.actions[target];
         const walking = target === 'walk';
+        if (inner.def.walkOnly && !walking && inner.actions.walk) {
+          // Uploaded set has a Walk clip only: hold its neutral first frame
+          // for idle/wait/pay/talk/pick/scan instead of walking in place.
+          for (const a of Object.values(inner.actions)) a.setEffectiveWeight(a === inner.actions.walk ? 1 : 0);
+          inner.actions.walk.time = 0;
+          inner.mixer.update(0);
+        } else
         if (act && walking && spec.phase != null) {
           // scrub walk by game phase so feet match ground speed; calm pace
           const dur = act.getClip().duration || 1;
@@ -378,8 +385,10 @@ export class CharacterPool {
           inner.mixer.update(dt * (spec.anim === 'pick' || spec.anim === 'stock' ? 0.8 : 1));
         }
         // modest arm overlay for scan / cart pushing (clip has no such state)
-        const ra = inner.bones.RightArm, la = inner.bones.LeftArm;
+        const ra = inner.bones.RightArm || inner.bones.RArm, la = inner.bones.LeftArm || inner.bones.LArm;
         if (ra && spec.anim === 'scan') ra.rotation.x += -0.55 + Math.sin(t * 3.4 + (spec.seed || 0)) * 0.18;
+        if (ra && (spec.anim === 'pick' || spec.anim === 'stock')) ra.rotation.x += -0.85 + Math.sin(t * 2.2 + (spec.seed || 0)) * 0.25;
+        if (ra && spec.anim === 'pay') ra.rotation.x += -0.65 + Math.sin(t * 2.6 + (spec.seed || 0)) * 0.15;
         if (ra && la && (spec.anim === 'pushCart' || spec.anim === 'carry')) {
           ra.rotation.x += -0.55; la.rotation.x += -0.55;
         }

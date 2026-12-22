@@ -13,6 +13,7 @@ import { CheckoutView } from './checkout3d.js';
 import { CharacterPool } from './characters3d.js';
 import { mat, box, cyl, setTextureQuality, setPbrEnabled } from './materials.js';
 import { productMesh } from './products3d.js';
+import { loadSupermarketModel } from './supermarket-model.js';
 
 export function install_threeView(mm) {
   const view = {
@@ -64,6 +65,7 @@ export function install_threeView(mm) {
       const charsGroup = new THREE.Group(); scene.add(charsGroup);
       const chars = new CharacterPool(charsGroup, mm);
       chars.loadManifest();
+      loadSupermarketModel(scene);
       const dynGroup = new THREE.Group(); scene.add(dynGroup);
 
       Object.assign(view, {

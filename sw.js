@@ -2,7 +2,7 @@
 // so the game works at a domain root OR any subpath (e.g. /market-mania/).
 // Bump CACHE on every release that changes ANY precached file (index, css, js, icons):
 // cache-first serving means an unbumped release would keep serving the old code.
-const CACHE = 'market-mania-v2-25-photoreal'; // local dev build, not published
+const CACHE = 'market-mania-v2-26-supermarket-model';
 const PRECACHE = [
   './index.html',
   './manifest.webmanifest',
@@ -88,6 +88,8 @@ const PRECACHE = [
   './js/three/bays3d.js',
   './js/three/checkout3d.js',
   './js/three/view.js',
+  './js/three/supermarket-model.js',
+  './assets/supermarket-facade.glb',
   './vendor/three.module.js',
   './vendor/three.core.js',
   './vendor/THREE-LICENSE-MIT.txt',

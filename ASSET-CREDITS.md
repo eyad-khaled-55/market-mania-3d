@@ -41,3 +41,11 @@ redistributed and are not part of this repository.
   included or loadable (rejected in the adapter, owner decision).
 - Product labels, signs, price tags, carton art: generated locally at
   runtime with canvas textures (Arabic text + item colour/emoji).
+
+## v2-26 owner-supplied supermarket model (2026-12-22)
+
+- `assets/supermarket-facade.glb` — extracted and optimized (3.2 MB source
+  to ~115 KB, 1,415 triangles) from `supermarket.glb` supplied by the game
+  owner for use in this game. Used parts: glass facade with gate opening,
+  striped awning, produce crate, trees, street lamps, two parked cars.
+  The source fixed interior/ground were not imported.

@@ -47,10 +47,90 @@ function drawBeltUnits(layout, box) {
     const px = q.x + slide;
     // علامة المسح قاعدة خضراء رفيعة تحت المنتج، من غير ما تغطي شكله الحقيقي.
     if (q.unit.scanned) mmRuntime.boxShape(px, q.baseY + 0.004, q.z, q.w * 0.94, 0.008, q.d * 0.94, 0, '#2f9e5f', { emis: 0.22, noedge: true });
+    else if (coDetail() && q.i === (box ? nextI : layout.findIndex((x) => !x.unit.scanned))) {
+      const pulse = 0.35 + 0.25 * Math.sin((mmRuntime.clock || 0) * 6);
+      mmRuntime.boxShape(px, q.baseY + 0.004, q.z, q.w * 1.02, 0.006, q.d * 1.02, 0, '#ffb703', { emis: pulse, noedge: true, alpha: 0.55 });
+    }
     tfOn(px, q.z, Math.PI, 0, 0);
     drawProduct(mmRuntime.IDX[q.unit.id], px, q.baseY, q.z, q.scale, 1);
     tfOff();
   }
+}
+
+
+// v2-25 phase6: visual-only checkout detail. No sale/belt/payment logic here.
+// Detail tiers follow the graphics preset: low keeps the essentials only
+// (shadow/reflection already off there), medium/auto add trim, high/ultra
+// add fine detail. Canvas consumes the same stream as flat color.
+function coDetail() {
+  const pr = mmRuntime.gfx && mmRuntime.gfx.preset;
+  return pr === 'low' ? 0 : (pr === 'high' || pr === 'ultra') ? 2 : 1;
+}
+const CO_METAL = { rough: 0.35, metal: 0.85 };
+const CO_PLASTIC = { rough: 0.55, metal: 0.05 };
+const CO_GLASS = { rough: 0.12, metal: 0.4 };
+// Counter dressing shared by both tills: front = customer side sign (+1/-1).
+function coCounterTrim(g, tx, tz, front, open) {
+  const d = coDetail(), accent = mmRuntime.v2Theme(g).accent;
+  const fz = tz + front * (mmRuntime.TILL_D / 2);
+  // kick plate + countertop metal edge (all tiers: identity of the counter)
+  mmRuntime.boxShape(tx, 0.07, fz + front * 0.012, mmRuntime.TILL_W * 0.98, 0.14, 0.025, 0, '#3a4048', CO_METAL);
+  mmRuntime.boxShape(tx, 1.035, tz, mmRuntime.TILL_W + 0.16, 0.035, mmRuntime.TILL_D + 0.16, 0, '#c8ccd2', CO_METAL);
+  if (!d) return;
+  // front service panels with accent inlay + under-counter LED strip
+  for (let i = 0; i < 4; i++) {
+    const px = tx - mmRuntime.TILL_W / 2 + (i + 0.5) * mmRuntime.TILL_W / 4;
+    mmRuntime.boxShape(px, 0.52, fz + front * 0.016, mmRuntime.TILL_W / 4 - 0.09, 0.62, 0.03, 0, '#e8e6df', { grad: true, rough: 0.6 });
+    mmRuntime.boxShape(px, 0.80, fz + front * 0.034, mmRuntime.TILL_W / 4 - 0.20, 0.045, 0.012, 0, accent, { noedge: true, emis: 0.12 });
+  }
+  mmRuntime.boxShape(tx, 0.965, fz + front * 0.03, mmRuntime.TILL_W * 0.96, 0.022, 0.014, 0, accent, { noedge: true, emis: 0.55 });
+  // side end caps + bag rack with hanging bags at the bagging end
+  for (const sx of [-1, 1])
+    mmRuntime.boxShape(tx + sx * (mmRuntime.TILL_W / 2 + 0.03), 0.52, tz, 0.06, 0.96, mmRuntime.TILL_D * 0.94, 0, '#d9d7cf', { grad: true, rough: 0.6 });
+  const bx = tx + mmRuntime.TILL_W / 2 - 0.28;
+  mmRuntime.boxShape(bx, 1.22, tz - front * 0.34, 0.035, 0.36, 0.035, 0, '#8a929c', CO_METAL);
+  mmRuntime.boxShape(bx, 1.40, tz - front * 0.34, 0.34, 0.03, 0.035, 0, '#8a929c', CO_METAL);
+  for (let i = 0; i < 3; i++)
+    mmRuntime.boxShape(bx - 0.11 + i * 0.11, 1.24, tz - front * 0.34, 0.085, 0.30, 0.018, 0,
+      i === 1 ? accent : '#f4f1e6', { alpha: 0.92, rough: 0.8 });
+  // lane status light: green when serving, amber when free
+  const lx = tx - mmRuntime.TILL_W / 2 + 0.16;
+  mmRuntime.boxShape(lx, 1.62, tz - front * 0.42, 0.035, 1.15, 0.035, 0, '#4a5158', CO_METAL);
+  mmRuntime.boxShape(lx, 2.24, tz - front * 0.42, 0.13, 0.13, 0.13, 0, open ? '#2fbf71' : '#ffb703',
+    { emis: 0.85, noedge: true });
+  if (d < 2) return;
+  // fine detail: panel screws, price-check shelf lip, divider bar on counter
+  for (let i = 0; i < 8; i++)
+    mmRuntime.boxShape(tx - mmRuntime.TILL_W / 2 + 0.18 + i * (mmRuntime.TILL_W - 0.36) / 7,
+      0.24, fz + front * 0.036, 0.022, 0.022, 0.01, 0, '#9aa2ab', { ...CO_METAL, noedge: true });
+  mmRuntime.boxShape(tx - 0.9, 1.09, tz + front * 0.44, 0.62, 0.035, 0.05, 0, accent, CO_PLASTIC);
+  mmRuntime.boxShape(tx - 0.9, 1.16, tz + front * 0.44, 0.05, 0.10, 0.05, 0, '#f7f6f2', CO_PLASTIC);
+}
+// Belt dressing: metal rails, animated slats while serving (visual only,
+// belt speed/logic untouched), end roller plate and hazard stripe.
+function coBeltTrim(bcx, beltZ, bl, active) {
+  const d = coDetail();
+  for (const sz of [-1, 1])
+    mmRuntime.boxShape(bcx, 1.135, beltZ + sz * 0.50, bl + 0.1, 0.03, 0.045, 0, '#aeb6bf', CO_METAL);
+  if (!d) return;
+  const step = bl / 12;
+  const off = active ? ((mmRuntime.clock || 0) * 0.30) % step : 0;
+  for (let k = 0; k < 12; k++)
+    mmRuntime.boxShape(bcx - bl / 2 + ((k + 0.5) * step + off) % bl, 1.096, beltZ, 0.03, 0.006, 0.86, 0, '#454e58', { noedge: true, rough: 0.7 });
+  mmRuntime.boxShape(bcx + bl / 2 + 0.045, 1.06, beltZ, 0.05, 0.10, 0.94, 0, '#59626c', CO_METAL);
+  if (d < 2) return;
+  for (let k = 0; k < 6; k++)
+    mmRuntime.boxShape(bcx - bl / 2 + 0.08 + k * 0.09, 1.115, beltZ + 0.50, 0.045, 0.012, 0.05, 0,
+      k % 2 ? '#20242a' : '#f4c430', { noedge: true });
+}
+// Customer-facing total display on a pole (visual; value mirrors till total).
+function coCustomerDisplay(g, x, tz, front, total, label) {
+  if (!coDetail()) return;
+  mmRuntime.boxShape(x, 1.38, tz + front * 0.30, 0.04, 0.62, 0.04, 0, '#4a5158', CO_METAL);
+  mmRuntime.boxShape(x, 1.78, tz + front * 0.30, 0.56, 0.30, 0.05, 0, '#20262e', { grad: true, ...CO_PLASTIC });
+  mmRuntime.boxShape(x, 1.78, tz + front * 0.332, 0.48, 0.22, 0.012, 0, '#0d2b26', { emis: 0.35, noedge: true, ...CO_GLASS });
+  if (total != null) mmRuntime.label3([x, 1.78, tz + front * 0.345], label + ' ' + total, 0.13, '#7dffc4',
+    { plane: true, yaw: front > 0 ? 0 : Math.PI, w: 0.46, h: 0.18 });
 }
 
 function posButtons(g) {   // مستطيلات منطقية ٣٢٠×٢٠٠ واحدة لرسم الشاشة الفيزيائية ولمسها
@@ -119,6 +199,7 @@ function drawTill(g) {
     mmRuntime.boxShape(tx, 0.92, tz, mmRuntime.TILL_W + 0.16, 0.03, mmRuntime.TILL_D + 0.16, 0, '#d5d4ce', {});
   }
   shadowEllipse(tx, tz, mmRuntime.TILL_W * 0.62, 0.72, 0.18);
+  coCounterTrim(g, tx, tz, 1, !!(T.cust || (g.c1 && g.c1.cust)));
   // سير المنتجات غرب جهاز القراءة
   const bl = mmRuntime.BELT_X1 - mmRuntime.BELT_X0, bcx = (mmRuntime.BELT_X0 + mmRuntime.BELT_X1) / 2, beltZ = tz + 0.02;
   mmRuntime.boxShape(bcx, 1.045, beltZ, bl + 0.1, 0.06, 1.02, 0, '#3b4148', { grad: true });
@@ -131,7 +212,9 @@ function drawTill(g) {
   const emp1 = !T.cust && g.c1 && g.c1.cust ? g.c1 : null;
   const beltLayout = T.cust && ['scan', 'pay', 'change', 'paying'].includes(T.state) ? tillUnitLayout(g)
     : emp1 ? unitLayout(autoBoxUnits(emp1), mmRuntime.BELT_X0 + 0.08, mmRuntime.BELT_X1 - 0.08, beltZ) : [];
+  coBeltTrim(bcx, beltZ, bl, beltLayout.length > 0);
   if (beltLayout.length) drawBeltUnits(beltLayout, emp1);
+  coCustomerDisplay(g, xr + 0.95, tz, 1, T.cust ? T.total : null, 'الإجمالي');
   const beamOn = T.beam > 0 || (emp1 && emp1.beam > 0), beamI = emp1 ? emp1.lastScan : T.lastScan;
   // جهاز QR/باركود ثابت على قاعدة + قارئ يدوي في حامل، وكلاهما على الكاونتر
   mmRuntime.boxShape(mmRuntime.SCAN_X, 1.06, beltZ, 0.34, 0.07, 0.36, 0, '#252b32', { grad: true });
@@ -152,6 +235,11 @@ function drawTill(g) {
   mmRuntime.boxShape(xr, 1.17, tz + 0.18, 0.18, 0.20, 0.14, 0, '#39424c', {});
   mmRuntime.boxShape(xr, 1.075, tz + 0.20, 0.52, 0.045, 0.32, 0, '#39424c', {});
   pushFace(regQuad(), [0, 0, -1], [10, 20, 30], [1, 1, 1], {});
+  if (coDetail()) {
+    mmRuntime.boxShape(xr, 2.16, tz + 0.16, 1.46, 0.05, 0.11, 0, '#39424c', CO_PLASTIC);
+    mmRuntime.boxShape(xr, 1.19, tz + 0.16, 1.46, 0.05, 0.11, 0, '#39424c', CO_PLASTIC);
+    mmRuntime.boxShape(xr + 0.58, 2.02, tz + 0.10, 0.05, 0.05, 0.02, 0, '#4ade80', { emis: 0.8, noedge: true });
+  }
   mmRuntime.boxShape(xr, 1.06, tz - 0.28, 0.72, 0.04, 0.24, 0, '#252b32', {});
   for (let r2 = 0; r2 < 3; r2++) for (let k = 0; k < 8; k++) mmRuntime.boxShape(xr - 0.31 + k * 0.088, 1.09, tz - 0.35 + r2 * 0.07, 0.065, 0.014, 0.05, 0, k === 7 ? '#2a9d8f' : '#4b5662', { noedge: true });
   const ledCol = T.led === 'red' ? '#ff5a5a' : T.led === 'amber' ? '#ffb703' : '#4ade80';
@@ -163,7 +251,9 @@ function drawTill(g) {
   if (T.receipt > 0.02) mmRuntime.boxShape(-7.22, 1.29 + T.receipt * 0.18, tz - 0.22, 0.20, T.receipt * 0.36, 0.018, 0, '#fbf7ee', {});
   const dr = T.drawer || 0;
   mmRuntime.boxShape(xr, 0.88, bz - 0.02 - dr * 0.30, 0.82, 0.10, 0.38, 0, '#d9d9d2', { grad: true });
-  if (dr > 0.15) for (let n = 0; n < 5; n++) mmRuntime.boxShape(xr - 0.32 + n * 0.16, 0.945, bz - 0.02 - dr * 0.30, 0.12, 0.02, 0.26, 0, n % 2 ? '#8ecae6' : '#c9a227', {});
+  if (dr > 0.15) for (let n = 0; n < 5; n++) mmRuntime.boxShape(xr - 0.32 + n * 0.16, 0.945, bz - 0.02 - dr * 0.30, 0.12, 0.02, 0.26, 0, n % 2 ? '#8ecae6' : '#c9a227', { rough: 0.85 });
+  if (dr > 0.15 && coDetail() === 2) for (let n = 0; n < 6; n++)
+    mmRuntime.cylY(xr - 0.30 + (n % 3) * 0.09, 0.962, bz - 0.10 - dr * 0.30 + Math.floor(n / 3) * 0.12, 0.032, 0.032, 0.012, '#d8b13a', { ...CO_METAL, seg: 10 });
   // لافتة معلقة بأسلاك، والكتابة على وجهي اللوحة فقط
   mmRuntime.boxShape(tx - 0.72, 3.35, tz, 0.035, 1.25, 0.035, 0, '#555b62', { noedge: true });
   mmRuntime.boxShape(tx + 0.72, 3.35, tz, 0.035, 1.25, 0.035, 0, '#555b62', { noedge: true });
@@ -188,6 +278,7 @@ function drawTill2(g) {
     mmRuntime.boxShape(tx, 0.98, tz, mmRuntime.TILL_W + 0.14, 0.09, mmRuntime.TILL_D + 0.14, 0, '#f7f6f2', { grad: true });
   }
   shadowEllipse(tx, tz, 1.05, 0.72, 0.18);
+  coCounterTrim(g, tx, tz, -1, !!(c2 && c2.cust));
   mmRuntime.boxShape(tx, 1.5, tz + 0.05, 0.9, 0.62, 0.08, 0, '#262d35', { grad: true });
   mmRuntime.boxShape(tx, 1.5, tz + 0.0, 0.8, 0.52, 0.02, 0, c2 && c2.cust ? '#2f7d4f' : '#14365a', {});
   mmRuntime.boxShape(tx, 1.15, tz + 0.05, 0.16, 0.3, 0.16, 0, '#39424c', {});
@@ -198,7 +289,25 @@ function drawTill2(g) {
   for (let k = 0; k < 6; k++) mmRuntime.boxShape(b2x0 + (k + 0.5) * (b2x1 - b2x0) / 6, 1.093, b2z, 0.025, 0.005, 0.88, 0, '#343b44', { noedge: true });
   mmRuntime.boxShape(b2cx, 1.10, b2z - 0.50, (b2x1 - b2x0) + 0.08, 0.11, 0.035, 0, '#d8dde2', {});
   mmRuntime.boxShape(b2cx, 1.10, b2z + 0.50, (b2x1 - b2x0) + 0.08, 0.11, 0.035, 0, '#d8dde2', {});
+  coBeltTrim(b2cx, b2z, b2x1 - b2x0, !!(c2 && c2.cust));
   if (c2 && c2.cust) drawBeltUnits(unitLayout(autoBoxUnits(c2), b2x0 + 0.06, b2x1 - 0.06, b2z), c2);
+  coCustomerDisplay(g, tx + 0.95, tz, -1, c2 && c2.cust ? c2.total : null, 'الإجمالي');
+  if (coDetail()) {
+    // keyboard, cash drawer front, receipt printer, card terminal (till2 parity)
+    mmRuntime.boxShape(tx, 1.06, tz + 0.34, 0.66, 0.04, 0.22, 0, '#252b32', CO_PLASTIC);
+    for (let r2 = 0; r2 < 3; r2++) for (let k = 0; k < 7; k++)
+      mmRuntime.boxShape(tx - 0.27 + k * 0.09, 1.09, tz + 0.28 + r2 * 0.06, 0.065, 0.014, 0.045, 0,
+        k === 6 ? '#2a9d8f' : '#4b5662', { noedge: true });
+    mmRuntime.boxShape(tx, 0.88, bz + 0.02, 0.78, 0.10, 0.04, 0, '#d9d9d2', { grad: true, rough: 0.5 });
+    mmRuntime.boxShape(tx, 0.88, bz + 0.045, 0.30, 0.025, 0.012, 0, '#8a929c', CO_METAL);
+    mmRuntime.boxShape(tx + 0.72, 1.14, tz + 0.30, 0.28, 0.20, 0.26, 0, '#4a5560', { grad: true, ...CO_PLASTIC });
+    mmRuntime.boxShape(tx + 0.72, 1.26, tz + 0.30, 0.20, 0.02, 0.08, 0, '#dfe6ec', {});
+    if (c2 && c2.cust) mmRuntime.boxShape(tx + 0.72, 1.36, tz + 0.30, 0.18, 0.20, 0.016, 0, '#fbf7ee', { rough: 0.9 });
+    mmRuntime.boxShape(tx - 0.62, 1.10, tz - 0.34, 0.07, 0.16, 0.07, 0, '#39424c', CO_PLASTIC);
+    mmRuntime.boxShape(tx - 0.62, 1.26, tz - 0.34, 0.20, 0.05, 0.28, 0, '#20262e', { grad: true, ...CO_PLASTIC });
+    mmRuntime.boxShape(tx - 0.62, 1.30, tz - 0.40, 0.13, 0.02, 0.16, 0,
+      c2 && c2.cust ? '#7dffc4' : '#3a6ea5', { emis: 0.5, noedge: true, ...CO_GLASS });
+  }
   mmRuntime.boxShape(tx - 0.5, 1.06, bz - 0.22, 0.26, 0.1, 0.2, 0, '#39424c', { grad: true });
   mmRuntime.boxShape(tx - 0.5, 1.12, bz - 0.22, 0.2, 0.02, 0.14, 0, c2 && c2.beam > 0 ? '#ff4d4d' : '#8fe3c8', { emis: c2 && c2.beam > 0 ? 0.8 : 0.2 });
   mmRuntime.boxShape(tx, 2.62, tz - 0.22, 1.9, 0.36, 0.06, 0, mmRuntime.v2Theme(g).accent, {});

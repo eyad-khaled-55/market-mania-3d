@@ -22,12 +22,12 @@ function uni(p, names) { const o = {}; names.forEach((n) => { o[n] = glRuntime.g
     init() {
 glRuntime.VS = `#version 300 es
 precision highp float;
-layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC; layout(location=3) in vec4 aM;
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC; layout(location=3) in vec4 aM; layout(location=4) in vec2 aUV;
 uniform vec3 uCam, uR, uU, uF; uniform vec4 uProj; uniform float uMirror;
 uniform vec3 uLr, uLu, uLf, uLmin, uLinv;
-out vec3 vP; out vec3 vN; out vec4 vC; out vec4 vM;
+out vec3 vP; out vec3 vN; out vec4 vC; out vec4 vM; out vec2 vUv;
 void main(){
-  vP = aP; vN = aN; vC = aC; vM = aM;
+  vP = aP; vN = aN; vC = aC; vM = aM; vUv = aUV;
 #ifdef SHADOW
   gl_Position = vec4((dot(aP,uLr)-uLmin.x)*uLinv.x-1.0, (dot(aP,uLu)-uLmin.y)*uLinv.y-1.0, (dot(aP,uLf)-uLmin.z)*uLinv.z-1.0, 1.0);
 #else
@@ -39,9 +39,9 @@ void main(){
 }`;
 glRuntime.FS = `#version 300 es
 precision highp float; precision highp sampler2DShadow;
-in vec3 vP; in vec3 vN; in vec4 vC; in vec4 vM;
+in vec3 vP; in vec3 vN; in vec4 vC; in vec4 vM; in vec2 vUv;
 uniform vec3 uCam; uniform vec4 uLamp[12]; uniform int uNL;
-uniform sampler2DShadow uSh; uniform sampler2D uRef;
+uniform sampler2DShadow uSh; uniform sampler2D uRef; uniform sampler2D uAtlas; uniform vec4 uFeat;
 uniform vec3 uLr, uLu, uLf, uLmin, uLinv, uToL;
 uniform vec4 uBox; uniform vec2 uRes; uniform float uMirror; uniform float uExp;
 uniform vec3 uFog; uniform float uTime; uniform float uDay; uniform vec2 uShTexel;
@@ -68,7 +68,7 @@ void main(){
   vec3 alb = lin(vC.rgb);
   bool indoor = vP.x>uBox.x-0.45 && vP.x<uBox.y+0.45 && vP.z>uBox.z-0.45 && vP.z<uBox.w+0.45 && vP.y<5.2;
   vec3 col;
-  if (mat>3.5) {
+  if (mat>3.5 && mat<4.5) {
     // سماء حية: تدرج وشمس وسحاب متحرك ونجوم آخر اليوم، من غير صور أو مكتبات
     vec3 dir = normalize(vec3(vP.x-uCam.x, max(vP.y,0.0)+2.0, vP.z-uCam.z));
     float h = clamp(dir.y*1.65, 0.0, 1.0);
@@ -94,12 +94,24 @@ void main(){
     col += vec3(star*0.8);
     o = vec4(col, al); return;
   }
-  if (mat>2.5) {
+  if (mat>2.5 && mat<3.5) {
     col = vC.rgb;
     o = vec4(col, al); return;
   }
   float refl = 0.0; float spec = 0.0; float shin = 40.0;
   float floorM = 0.0;
+  if (mat > 4.5) {
+    // v2-25 atlas tile (floor/wall/label): luminance-first art tinted by
+    // vertex color, so palette recolor/theme colors keep working.
+    float tile = floor(mat - 5.0 + 0.5);
+    vec2 cell = vec2(mod(tile, 8.0), floor(tile / 8.0));
+    vec2 tuv = (cell + fract(vUv)) / 8.0;
+    tuv = clamp(tuv, (cell + 0.02) / 8.0, (cell + 0.98) / 8.0);
+    vec3 tx = texture(uAtlas, tuv).rgb;
+    alb = lin(tx) * lin(vC.rgb) * 1.65;
+    spec = 0.10; shin = 60.0;
+    if (tile < 0.5) { floorM = 1.0; refl = 0.14; spec = 0.9; shin = 140.0; }
+  } else
   if (mat>0.5 && mat<1.5) {
     floorM = 1.0;
     vec2 p = vP.xz; vec2 tid = floor(p / 1.5); vec2 f = fract(p / 1.5);
@@ -128,10 +140,11 @@ void main(){
     alb *= 0.991 + vn2(mp*2.7+7.0)*0.018;
     spec = 0.035; shin = 28.0;
   }
+  if (vM.x >= 0.0) { shin = mix(150.0, 6.0, clamp(vM.x,0.0,1.0)); spec *= mix(1.0, 0.25, clamp(vM.x,0.0,1.0)); }
   vec3 Lk = normalize(uToL);
   float sh = 1.0;
   float ndk = max(dot(N,Lk),0.0);
-  if (ndk>0.0 && uMirror>0.0) sh = shadowAt(vP, N); 
+  if (ndk>0.0 && uMirror>0.0 && uFeat.x>0.5) sh = shadowAt(vP, N);
   if (uMirror<0.0 && ndk>0.0) sh = 1.0;
   float dusk = smoothstep(0.50, 0.92, uDay);
   vec3 skyC = mix(vec3(0.95,0.97,1.0)*0.46, vec3(0.28,0.34,0.58)*0.36, dusk), grdC = mix(vec3(0.50,0.46,0.40)*0.28, vec3(0.34,0.25,0.24)*0.24, dusk);
@@ -165,7 +178,7 @@ void main(){
   col = alb*lit;
   float rim = pow(1.0-max(dot(N,Vv),0.0), 3.0);
   col += alb*rim*(indoor ? 0.09 : 0.15)*vec3(0.66,0.79,1.0);
-  if (floorM>0.5 || refl>0.0) {
+  if (uFeat.y>0.5 && (floorM>0.5 || refl>0.0)) {
     float fr = pow(1.0-max(dot(N,Vv),0.0), 3.0);
     float k = refl*(0.35+0.65*fr);
     if (floorM>0.5) k = min(k, 0.085);
@@ -183,7 +196,7 @@ void main(){
     }
     col = mix(col, rc, clamp(k,0.0,0.9));
   }
-  col += sp;
+  col += sp * mix(vec3(1.0), alb*2.2, clamp(vM.w,0.0,1.0));
   col += alb*emis*1.65 + vec3(emis*0.16); // الانبعاث يحتفظ بلون الخامة بدل ما يبقى أبيض دايمًا
   if (!indoor) col *= 1.0;
   // ضباب خفيف

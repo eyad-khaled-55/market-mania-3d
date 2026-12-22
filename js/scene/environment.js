@@ -14,6 +14,8 @@ function drawEnvironment(g, carrying) {
   const LU = lightAt([0, 1, 0], 1);
   mmRuntime.baseMode = true;
   const quadF = (p0, p1, p2, p3, n, col, L, o) => pushFace([p0, p1, p2, p3], n, col, L, o || {});
+  const _gfx = mmRuntime.gfx || {}, _det = _gfx.preset === 'low' ? 0 : (_gfx.preset === 'medium' || _gfx.preset === 'auto') ? 1 : 2;
+  const _tile = mmRuntime.GFX_TILE || {};
   const sstep = (e0, e1, x) => { const t = mmRuntime.clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
   // الأرضية: بلاط بفواصل وتظليل عند الحيطان
   if (mmRuntime.GLR.on) {
@@ -24,7 +26,8 @@ function drawEnvironment(g, carrying) {
       for (let fz0 = mmRuntime.Z0; fz0 < mmRuntime.Z1 - 0.001; fz0 += 4) {
         const fz1 = Math.min(mmRuntime.Z1, fz0 + 4);
         if (!mmRuntime.sphereVisible((fx0 + fx1) / 2, 0, (fz0 + fz1) / 2, 2.9, 0)) continue;
-        quadF([fx0, 0, fz0], [fx1, 0, fz0], [fx1, 0, fz1], [fx0, 0, fz1], [0, 1, 0], mmRuntime.hex(mmRuntime.v2Floor(g).a), LU, { mat: 1, noedge: true });
+        const _alt = ((Math.round((fx0 - mmRuntime.LX0) / 4) + Math.round((fz0 - mmRuntime.Z0) / 4)) & 1) === 1;
+        quadF([fx0, 0, fz0], [fx1, 0, fz0], [fx1, 0, fz1], [fx0, 0, fz1], [0, 1, 0], mmRuntime.hex(_alt ? mmRuntime.v2Floor(g).b : mmRuntime.v2Floor(g).a), LU, { tex: _alt ? _tile.floorB : _tile.floor, uvWorld: 1 / 1.5, rough: _det === 2 ? 0.24 : _det === 1 ? 0.32 : 0.6, noedge: true });
       }
     }
   }
@@ -68,7 +71,7 @@ function drawEnvironment(g, carrying) {
   mmRuntime.baseMode = false;
   northWallPieces().forEach((pc, pi) => {
     const wall = mmRuntime.hex(pi & 1 ? '#f6f4ee' : '#efede5');
-    const segI = (y0, y1, col, zz, o) => quadF([pc.a, y0, zz == null ? mmRuntime.Z0 : zz], [pc.b, y0, zz == null ? mmRuntime.Z0 : zz], [pc.b, y1, zz == null ? mmRuntime.Z0 : zz], [pc.a, y1, zz == null ? mmRuntime.Z0 : zz], nBack, col, lb, o || { grad: true, noedge: true });
+    const segI = (y0, y1, col, zz, o) => quadF([pc.a, y0, zz == null ? mmRuntime.Z0 : zz], [pc.b, y0, zz == null ? mmRuntime.Z0 : zz], [pc.b, y1, zz == null ? mmRuntime.Z0 : zz], [pc.a, y1, zz == null ? mmRuntime.Z0 : zz], nBack, col, lb, o || { grad: true, noedge: true, tex: mmRuntime.GFX_TILE ? mmRuntime.GFX_TILE.wall : undefined, uvWorld: 1 / 1.2, rough: 0.9 });
     if (pc.kind === 'gate') segI(mmRuntime.GATE.h, mmRuntime.WALL_H, wall);
     else if (pc.kind === 'window') { segI(0, mmRuntime.NORTH_WIN_Y[0], wall); segI(mmRuntime.NORTH_WIN_Y[1], mmRuntime.WALL_H, wall); segI(0, mmRuntime.NORTH_WIN_Y[0], mmRuntime.hex(mmRuntime.C_WAIN), mmRuntime.Z0 + 0.01); }
     else {
@@ -83,7 +86,7 @@ function drawEnvironment(g, carrying) {
   // الحيطة الغربية فيها باب المخزن الداخلي
   const nL = [1, 0, 0], ll = lightAt(nL, 1);
   const DZ0 = mmRuntime.FD0, DZ1 = mmRuntime.FD1, DH = mmRuntime.FDH;
-  const wseg = (za, zb, y0, y1, col, xx) => { const n = Math.max(1, Math.ceil(Math.abs(zb - za) / 0.8)); for (let k = 0; k < n; k++) { const u = za + (zb - za) * k / n, v = za + (zb - za) * (k + 1) / n; quadF([xx == null ? mmRuntime.LX0 : xx, y0, u], [xx == null ? mmRuntime.LX0 : xx, y0, v], [xx == null ? mmRuntime.LX0 : xx, y1, v], [xx == null ? mmRuntime.LX0 : xx, y1, u], nL, col, ll, { grad: true, noedge: true }); } };
+  const wseg = (za, zb, y0, y1, col, xx) => { const n = Math.max(1, Math.ceil(Math.abs(zb - za) / 0.8)); for (let k = 0; k < n; k++) { const u = za + (zb - za) * k / n, v = za + (zb - za) * (k + 1) / n; quadF([xx == null ? mmRuntime.LX0 : xx, y0, u], [xx == null ? mmRuntime.LX0 : xx, y0, v], [xx == null ? mmRuntime.LX0 : xx, y1, v], [xx == null ? mmRuntime.LX0 : xx, y1, u], nL, col, ll, { grad: true, noedge: true, tex: y1 <= 0.96 ? _tile.wainscot : _tile.wallPanel, uvWorld: 1 / 1.2, rough: 0.9 }); } };
   wseg(mmRuntime.Z0, DZ0, 0, mmRuntime.WALL_H, mmRuntime.hex(mmRuntime.C_WALL2)); wseg(DZ1, mmRuntime.Z1, 0, mmRuntime.WALL_H, mmRuntime.hex(mmRuntime.C_WALL2)); wseg(DZ0, DZ1, DH, mmRuntime.WALL_H, mmRuntime.hex(mmRuntime.C_WALL2));
   wseg(mmRuntime.Z0, DZ0, 0, 0.95, mmRuntime.hex(mmRuntime.C_WAIN), mmRuntime.LX0 + 0.012); wseg(DZ1, mmRuntime.Z1, 0, 0.95, mmRuntime.hex(mmRuntime.C_WAIN), mmRuntime.LX0 + 0.012);
   wseg(mmRuntime.Z0, DZ0, 0.95, 1.06, mmRuntime.hex(mmRuntime.v2Theme(g).accent), mmRuntime.LX0 + 0.014); wseg(DZ1, mmRuntime.Z1, 0.95, 1.06, mmRuntime.hex(mmRuntime.v2Theme(g).accent), mmRuntime.LX0 + 0.014);
@@ -101,17 +104,29 @@ function drawEnvironment(g, carrying) {
   mmRuntime.baseMode = true;
   // حيطة اليمين
   const nR = [-1, 0, 0], lr = lightAt(nR, 0.85);
-  quadF([mmRuntime.X1, 0, mmRuntime.Z0], [mmRuntime.X1, 0, mmRuntime.Z1], [mmRuntime.X1, mmRuntime.WALL_H, mmRuntime.Z1], [mmRuntime.X1, mmRuntime.WALL_H, mmRuntime.Z0], nR, mmRuntime.hex('#eeece4'), lr, { grad: true, noedge: true });
-  quadF([mmRuntime.X1, 0, mmRuntime.Z0], [mmRuntime.X1, 0, mmRuntime.Z1], [mmRuntime.X1, 0.95, mmRuntime.Z1], [mmRuntime.X1, 0.95, mmRuntime.Z0], nR, mmRuntime.hex('#d9d9d2'), lr, { noedge: true });
+  quadF([mmRuntime.X1, 0, mmRuntime.Z0], [mmRuntime.X1, 0, mmRuntime.Z1], [mmRuntime.X1, mmRuntime.WALL_H, mmRuntime.Z1], [mmRuntime.X1, mmRuntime.WALL_H, mmRuntime.Z0], nR, mmRuntime.hex('#eeece4'), lr, { grad: true, noedge: true, tex: mmRuntime.GFX_TILE ? mmRuntime.GFX_TILE.wall : undefined, uvWorld: 1 / 1.2, rough: 0.9 });
+  quadF([mmRuntime.X1, 0, mmRuntime.Z0], [mmRuntime.X1, 0, mmRuntime.Z1], [mmRuntime.X1, 0.95, mmRuntime.Z1], [mmRuntime.X1, 0.95, mmRuntime.Z0], nR, mmRuntime.hex('#d9d9d2'), lr, { noedge: true, tex: _tile.wainscot, uvWorld: 1 / 1.2, rough: 0.85 });
   quadF([mmRuntime.X1, 0.95, mmRuntime.Z0], [mmRuntime.X1, 0.95, mmRuntime.Z1], [mmRuntime.X1, 1.06, mmRuntime.Z1], [mmRuntime.X1, 1.06, mmRuntime.Z0], nR, mmRuntime.hex(mmRuntime.v2Theme(g).accent), lr, { noedge: true });
 
+  { // وزرات (skirting) وحماية زوايا وأعمدة حائط خفيفة
+    const sk = mmRuntime.hex('#4c4f52'), skO = { noedge: true, rough: 0.7 };
+    quadF([mmRuntime.LX0, 0, mmRuntime.Z0 + 0.02], [mmRuntime.X1, 0, mmRuntime.Z0 + 0.02], [mmRuntime.X1, 0.12, mmRuntime.Z0 + 0.02], [mmRuntime.LX0, 0.12, mmRuntime.Z0 + 0.02], nBack, sk, lb, skO);
+    quadF([mmRuntime.X1 - 0.02, 0, mmRuntime.Z0], [mmRuntime.X1 - 0.02, 0, mmRuntime.Z1], [mmRuntime.X1 - 0.02, 0.12, mmRuntime.Z1], [mmRuntime.X1 - 0.02, 0.12, mmRuntime.Z0], nR, sk, lr, skO);
+    quadF([mmRuntime.X1, 0, mmRuntime.Z1 - 0.03], [mmRuntime.LX0, 0, mmRuntime.Z1 - 0.03], [mmRuntime.LX0, 0.12, mmRuntime.Z1 - 0.03], [mmRuntime.X1, 0.12, mmRuntime.Z1 - 0.03], [0, 0, -1], sk, ll, skO);
+    if (_det >= 1) for (let px3 = Math.ceil(mmRuntime.LX0 / 4.8) * 4.8; px3 < mmRuntime.X1 - 0.4; px3 += 4.8) {
+      mmRuntime.boxShape(px3, mmRuntime.WALL_H / 2, mmRuntime.Z1 - 0.07, 0.34, mmRuntime.WALL_H, 0.12, 0, '#e6e3d8', { grad: true, rough: 0.9 });
+      mmRuntime.boxShape(px3, 0.5, mmRuntime.Z1 - 0.14, 0.38, 1.0, 0.03, 0, '#8f9296', { noedge: true, rough: 0.6, metal: 0.4 });
+    }
+    for (const [cx3, cz3] of [[mmRuntime.X1 - 0.05, mmRuntime.Z0 + 0.05], [mmRuntime.X1 - 0.05, mmRuntime.Z1 - 0.05], [mmRuntime.LX0 + 0.05, mmRuntime.Z1 - 0.05]])
+      mmRuntime.boxShape(cx3, 0.65, cz3, 0.09, 1.3, 0.09, 0, '#6d7074', { rough: 0.55, metal: 0.5 });
+  }
   // شريط أحمر على الحيطة اليمين + لافتة قسم
   quadF([mmRuntime.X1 - 0.012, 2.58, mmRuntime.Z0], [mmRuntime.X1 - 0.012, 2.58, mmRuntime.Z1], [mmRuntime.X1 - 0.012, 2.74, mmRuntime.Z1], [mmRuntime.X1 - 0.012, 2.74, mmRuntime.Z0], nR, mmRuntime.hex(mmRuntime.v2Theme(g).accent), lr, { noedge: true });
   quadF([mmRuntime.X1 - 0.02, 1.7, 4.6], [mmRuntime.X1 - 0.02, 1.7, 2.6], [mmRuntime.X1 - 0.02, 2.3, 2.6], [mmRuntime.X1 - 0.02, 2.3, 4.6], nR, mmRuntime.hex(mmRuntime.v2Theme(g).accent), lr, { noedge: true });
   // شريط أقسام ملوّن أعلى الحيطة اللي ورا (ستايل هايبر)
   const PEND_LBL = [];
   {
-    const cats = [['#2e9e5b', 'خضار وفواكه'], ['#2a6fb0', 'ألبان وبيض'], ['#d64541', 'بقالة معلبة'], ['#e8a13c', 'وجبات خفيفة'], ['#c06b2e', 'لحوم ودواجن'], ['#8e44ad', 'مجمدات'], ['#3f86b8', 'مشروبات']];
+    const cats = [['#d64541', 'بقالة جافة'], ['#3f86b8', 'مشروبات وألبان'], ['#a8423c', 'لحوم وجبن']]; // أقسام التخزين الفعلية dry/drink/meat
     const gap = 0.22, m0 = 0.75, m1 = 0.75;
     const bw = ((mmRuntime.X1 - mmRuntime.LX0) - m0 - m1 - gap * (cats.length - 1)) / cats.length;
     const y0 = 3.95, y1 = 4.68, padX = 0.15, padY = 0.15;
@@ -137,7 +152,7 @@ function drawEnvironment(g, carrying) {
   // لوحات فوق الباب الداخلي للمخزن
   // السقف والحيطة اللي ورا اللاعب
   const LC = [0.98, 0.95, 0.88];
-  quadF([mmRuntime.LX0, mmRuntime.WALL_H, mmRuntime.Z0], [mmRuntime.X1, mmRuntime.WALL_H, mmRuntime.Z0], [mmRuntime.X1, mmRuntime.WALL_H, mmRuntime.Z1], [mmRuntime.LX0, mmRuntime.WALL_H, mmRuntime.Z1], [0, -1, 0], mmRuntime.hex('#e2e3de'), LC, { noedge: true });
+  quadF([mmRuntime.LX0, mmRuntime.WALL_H, mmRuntime.Z0], [mmRuntime.X1, mmRuntime.WALL_H, mmRuntime.Z0], [mmRuntime.X1, mmRuntime.WALL_H, mmRuntime.Z1], [mmRuntime.LX0, mmRuntime.WALL_H, mmRuntime.Z1], [0, -1, 0], mmRuntime.hex('#e2e3de'), LC, { noedge: true, tex: _tile.ceiling, uvWorld: 1 / 1.2, rough: 0.95 });
   // شبكة السقف المعلّق (خطوط رمادية خفيفة)
   for (let gx = Math.ceil(mmRuntime.LX0); gx < mmRuntime.X1; gx += 1.2) quadF([gx - 0.015, mmRuntime.WALL_H - 0.005, mmRuntime.Z0], [gx + 0.015, mmRuntime.WALL_H - 0.005, mmRuntime.Z0], [gx + 0.015, mmRuntime.WALL_H - 0.005, mmRuntime.Z1], [gx - 0.015, mmRuntime.WALL_H - 0.005, mmRuntime.Z1], [0, -1, 0], mmRuntime.hex('#b9bab2'), [0.82, 0.82, 0.8], { noedge: true });
   for (let gz = mmRuntime.Z0 + 1.1; gz < mmRuntime.Z1; gz += 1.1) quadF([mmRuntime.LX0, mmRuntime.WALL_H - 0.005, gz - 0.015], [mmRuntime.X1, mmRuntime.WALL_H - 0.005, gz - 0.015], [mmRuntime.X1, mmRuntime.WALL_H - 0.005, gz + 0.015], [mmRuntime.LX0, mmRuntime.WALL_H - 0.005, gz + 0.015], [0, -1, 0], mmRuntime.hex('#b9bab2'), [0.82, 0.82, 0.8], { noedge: true });
@@ -161,15 +176,28 @@ function drawEnvironment(g, carrying) {
     }
     for (let tx2 = mmRuntime.LX0 + 2.4; tx2 < mmRuntime.X1 - 0.4; tx2 += 3.6) mmRuntime.boxShape(tx2, mmRuntime.WALL_H - 0.3, (mmRuntime.Z0 + mmRuntime.Z1) / 2, 0.15, 0.24, mmRuntime.Z1 - mmRuntime.Z0 - 0.2, 0, '#a9b1b9', {});
   }
+  if (_det >= 1) { // فتحات تكييف بشرائح + خط رشاشات حريق
+    for (const ax of [-3.4, 1.8, 6.4, 11.6]) for (let k = 0; k < 5; k++)
+      quadF([ax - 0.32, mmRuntime.WALL_H - 0.085, 2.36 + k * 0.07], [ax + 0.32, mmRuntime.WALL_H - 0.085, 2.36 + k * 0.07], [ax + 0.32, mmRuntime.WALL_H - 0.085, 2.40 + k * 0.07], [ax - 0.32, mmRuntime.WALL_H - 0.085, 2.40 + k * 0.07], [0, -1, 0], mmRuntime.hex('#6e767c'), [0.75, 0.75, 0.74], { noedge: true, rough: 0.6, metal: 0.4 });
+    mmRuntime.boxShape((mmRuntime.LX0 + mmRuntime.X1) / 2, mmRuntime.WALL_H - 0.34, 3.8, mmRuntime.X1 - mmRuntime.LX0 - 0.4, 0.06, 0.06, 0, '#b03a30', { rough: 0.5, metal: 0.3 });
+    if (_det >= 2) for (let sx3 = mmRuntime.LX0 + 1.8; sx3 < mmRuntime.X1 - 0.6; sx3 += 3.6) {
+      mmRuntime.boxShape(sx3, mmRuntime.WALL_H - 0.42, 3.8, 0.035, 0.12, 0.035, 0, '#8a8f94', { noedge: true, metal: 0.6, rough: 0.4 });
+      mmRuntime.boxShape(sx3, mmRuntime.WALL_H - 0.50, 3.8, 0.11, 0.025, 0.11, 0, '#c8ccd0', { noedge: true, metal: 0.7, rough: 0.35 });
+    }
+  }
   // ألواح إضاءة في السقف
   mmRuntime.LAMPS.forEach((lp, li) => {
     const broken = g.maint && g.maint.lamp === li, flick = broken && Math.sin(clockNow() * 2.2 + li) > 0.86;
     quadF([lp[0] - 0.95, mmRuntime.WALL_H - 0.14, lp[2] - 0.42], [lp[0] + 0.95, mmRuntime.WALL_H - 0.14, lp[2] - 0.42], [lp[0] + 0.95, mmRuntime.WALL_H - 0.14, lp[2] + 0.42], [lp[0] - 0.95, mmRuntime.WALL_H - 0.14, lp[2] + 0.42], [0, -1, 0], broken ? (flick ? [120, 105, 80] : [52, 52, 58]) : [255, 252, 238], broken ? [0.7, 0.7, 0.7] : [1.35, 1.35, 1.3], { noedge: true });
+    mmRuntime.boxShape(lp[0], mmRuntime.WALL_H - 0.115, lp[2] - 0.46, 2.0, 0.05, 0.07, 0, '#c9cbc9', { rough: 0.5, metal: 0.45 });
+    mmRuntime.boxShape(lp[0], mmRuntime.WALL_H - 0.115, lp[2] + 0.46, 2.0, 0.05, 0.07, 0, '#c9cbc9', { rough: 0.5, metal: 0.45 });
+    mmRuntime.boxShape(lp[0] - 0.99, mmRuntime.WALL_H - 0.115, lp[2], 0.07, 0.05, 0.92, 0, '#c9cbc9', { rough: 0.5, metal: 0.45 });
+    mmRuntime.boxShape(lp[0] + 0.99, mmRuntime.WALL_H - 0.115, lp[2], 0.07, 0.05, 0.92, 0, '#c9cbc9', { rough: 0.5, metal: 0.45 });
     if (broken) { mmRuntime.boxShape(lp[0], mmRuntime.WALL_H - 0.28, lp[2], 0.5, 0.08, 0.18, 0, '#3a3a40', {}); }
   });
   const nF = [0, 0, -1], lfk = [0.97, 0.94, 0.9];
-  quadF([mmRuntime.X1, 0, mmRuntime.Z1], [mmRuntime.LX0, 0, mmRuntime.Z1], [mmRuntime.LX0, mmRuntime.WALL_H, mmRuntime.Z1], [mmRuntime.X1, mmRuntime.WALL_H, mmRuntime.Z1], nF, mmRuntime.hex(mmRuntime.C_WALL2), lfk, { grad: true, noedge: true });
-  quadF([mmRuntime.X1, 0, mmRuntime.Z1 - 0.01], [mmRuntime.LX0, 0, mmRuntime.Z1 - 0.01], [mmRuntime.LX0, 0.95, mmRuntime.Z1 - 0.01], [mmRuntime.X1, 0.95, mmRuntime.Z1 - 0.01], nF, mmRuntime.hex(mmRuntime.C_WAIN), lfk, { noedge: true });
+  quadF([mmRuntime.X1, 0, mmRuntime.Z1], [mmRuntime.LX0, 0, mmRuntime.Z1], [mmRuntime.LX0, mmRuntime.WALL_H, mmRuntime.Z1], [mmRuntime.X1, mmRuntime.WALL_H, mmRuntime.Z1], nF, mmRuntime.hex(mmRuntime.C_WALL2), lfk, { grad: true, noedge: true, tex: mmRuntime.GFX_TILE ? mmRuntime.GFX_TILE.wall : undefined, uvWorld: 1 / 1.2, rough: 0.9 });
+  quadF([mmRuntime.X1, 0, mmRuntime.Z1 - 0.01], [mmRuntime.LX0, 0, mmRuntime.Z1 - 0.01], [mmRuntime.LX0, 0.95, mmRuntime.Z1 - 0.01], [mmRuntime.X1, 0.95, mmRuntime.Z1 - 0.01], nF, mmRuntime.hex(mmRuntime.C_WAIN), lfk, { noedge: true, tex: _tile.wainscot, uvWorld: 1 / 1.2, rough: 0.85 });
   quadF([mmRuntime.X1, 0.95, mmRuntime.Z1 - 0.01], [mmRuntime.LX0, 0.95, mmRuntime.Z1 - 0.01], [mmRuntime.LX0, 1.06, mmRuntime.Z1 - 0.01], [mmRuntime.X1, 1.06, mmRuntime.Z1 - 0.01], nF, mmRuntime.hex(mmRuntime.v2Theme(g).accent), lfk, { noedge: true });
   // لافتة اسم المحل: لوحة على الحيطة الجنوبية (بعد حيطة الجنوب عشان تترسم فوقها)
   {
@@ -219,6 +247,15 @@ function drawEnvironment(g, carrying) {
     if (fr && useModel) {
       mmRuntime.drawModel('fridge_frame', sx, 0, 0.54, 0, 0.67, 1.02, 1,
         { region: 1, cacheId: 'fridge:' + bt, glassAlpha: 0.18, recolor: { '33,89,185': fcol } });
+      // إطارات أبواب زجاج ومقابض ولمعة حسب الجودة فوق هيكل الموديل
+      const _ga = _det === 2 ? 0.13 : _det === 1 ? 0.18 : 0.24;
+      mmRuntime.boxShape(sx, 1.04, 0.975, 1.14, 1.78, 0.012, 0, '#d6ecf7', { alpha: _ga, noedge: true, rough: 0.08, metal: 0.1 });
+      if (_det >= 1) quadF([sx - 0.42, 0.35, 0.985], [sx - 0.05, 0.35, 0.985], [sx + 0.30, 1.78, 0.985], [sx - 0.07, 1.78, 0.985], [0, 0, 1], [255, 255, 255], [1, 1, 1], { alpha: _det === 2 ? 0.10 : 0.06, noedge: true });
+      mmRuntime.boxShape(sx, 1.04, 0.99, 0.05, 1.84, 0.04, 0, '#5d6d78', { rough: 0.35, metal: 0.65 });
+      mmRuntime.boxShape(sx - 0.10, 1.05, 1.03, 0.04, 0.8, 0.05, 0, '#e2ebf0', { rough: 0.25, metal: 0.75 });
+      mmRuntime.boxShape(sx + 0.10, 1.05, 1.03, 0.04, 0.8, 0.05, 0, '#e2ebf0', { rough: 0.25, metal: 0.75 });
+      mmRuntime.boxShape(sx, 0.09, 0.96, 1.24, 0.18, 0.05, 0, '#46525c', { rough: 0.5, metal: 0.5 });
+      mmRuntime.boxShape(sx, 1.99, 0.90, 1.08, 0.03, 0.03, 0, '#eaf7ff', { emis: 0.6, noedge: true });
       mmRuntime.boxShape(sx + 0.42, 2.12, 0.965, 0.34, 0.16, 0.025, 0, '#101820', {});
       label3([sx + 0.42, 2.12, 0.985], (g.maint && g.maint.fridge) ? '9°C !' : '3°C', 0.11, (g.maint && g.maint.fridge) ? '#ff9a86' : '#7ee0ff', { plane: true, yaw: 0, w: 0.30, h: 0.13 });
       label3([sx - 0.28, 2.12, 0.965], bt === 'juice' ? '❄ عصاير' : '❄ لحوم وجبن', 0.12, '#ffffff', { plane: true, yaw: 0, w: 0.72, h: 0.16 });
@@ -247,6 +284,16 @@ function drawEnvironment(g, carrying) {
     } else if (useModel) {
       mmRuntime.drawModel('shelf_frame', sx, 0, 0.55, 0, 0.82, 1.14, 1.55,
         { region: 1, cacheId: 'shelf_frame', recolor: { '218,218,225': '#c9b18c' } });
+      for (const ex of [-0.64, 0.64]) {
+        mmRuntime.boxShape(sx + ex, 1.04, 0.92, 0.07, 2.08, 0.07, 0, '#7d838a', { rough: 0.35, metal: 0.7 });
+        mmRuntime.boxShape(sx + ex, 1.04, 0.18, 0.07, 2.08, 0.07, 0, '#7d838a', { rough: 0.35, metal: 0.7 });
+        mmRuntime.boxShape(sx + ex, 0.06, 0.55, 0.10, 0.12, 0.86, 0, '#5d6166', { rough: 0.5, metal: 0.55 });
+      }
+      for (const ry of [0.20, 0.83, 1.45]) {
+        mmRuntime.boxShape(sx, ry, 0.94, 1.24, 0.055, 0.03, 0, '#e8e4d8', { rough: 0.45, metal: 0.3, bias: 0.1 });
+        mmRuntime.boxShape(sx, ry + 0.035, 0.945, 1.24, 0.018, 0.032, 0, mmRuntime.v2Theme(g).accent, { noedge: true, bias: 0.1 });
+      }
+      mmRuntime.boxShape(sx, 2.14, 0.55, 1.34, 0.07, 0.88, 0, '#8a5a2b', { grad: true, rough: 0.65 });
     } else {
     for (let k = 0; k < 6; k++) {
       mmRuntime.boxShape(sx - 0.51 + k * 0.204, 1.02, 0.16, 0.19, 2.04, 0.07, 0, k % 2 ? '#a9713d' : '#96622f', { grad: true });
@@ -322,9 +369,8 @@ function drawEnvironment(g, carrying) {
       label3([x, 3.02, z + 0.042], txt, 0.28, '#ffffff', { plane:true, yaw:0, w:1.58, h:0.50 }); label3([x, 3.02, z - 0.042], txt, 0.28, '#ffffff', { plane:true, yaw:Math.PI, w:1.58, h:0.50 });
     };
     const _R = stageRect(g), hangIn = (x, z, t, c) => { if (x < _R.x1 - 0.5 && z < _R.z1 - 0.5 && mmRuntime.sphereVisible(x, 3.4, z, 1.15, 2.6)) hang(x, z, t, c); };
-    hangIn(-12.5, -8, 'خضار وفواكه', '#2e9e5b'); hangIn(12.5, -12, 'ألبان وبيض', '#2a6fb0');
-    hangIn(-12.5, 12, 'لحوم ودواجن', '#d64541'); hangIn(-4, 6, 'بقالة معلبة', '#e8a13c');
-    hangIn(6.5, 6, 'وجبات خفيفة', '#8e44ad'); hangIn(9, 12, 'مجمدات', '#3f86b8'); hangIn(18, 4, 'مشروبات', '#2e9e5b');
+    hangIn(-4, 6, 'بقالة جافة', '#d64541'); hangIn(6.5, 6, 'مشروبات وألبان', '#3f86b8');
+    hangIn(-12.5, 12, 'لحوم وجبن', '#a8423c');
   }
   drawNorthGlass(g);
   // ------- بوابة المدخل الشمالي -------

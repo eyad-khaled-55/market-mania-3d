@@ -358,3 +358,114 @@ html,body{margin:0;padding:0;height:100%;width:100%;background:#0b0908;overflow:
 }
 .mm-desk-sum{grid-column:1/-1}
 .mm-app.mm-posfixed{flex-wrap:wrap}
+
+/* ===== v2-25 مرحلة 7: UI/UX Overhaul (واجهة بس) =====
+   هوية واحدة فوق متغيرات v2-24: حالات أزرار كاملة، HUD أوضح، بطاقات
+   حوارات/إعدادات، لمس ≥44px بره الإدارة و≥48px جواها، تجاوب بلا قص
+   ولا تمرير أفقي، تباين أوضح، انتقالات هادية تحترم تقليل الحركة. */
+.mm{--mm-focus:#7ee0c0;--mm-danger:#ff9a86;--mm-danger-bg:rgba(95,25,18,.55)}
+/* دخول هادي للقوائم والتنبيهات */
+@keyframes mm-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.mm-panel.mm-in>*{animation:mm-in .22s ease-out}
+.mm-toast{animation:mm-in .2s ease-out;box-shadow:0 10px 28px rgba(0,0,0,.4)}
+.mm-sp{animation:mm-in .18s ease-out}
+/* حالات الأزرار: عادي/تحويم/ضغط/تعطيل/تركيز — كل الأزرار */
+.mm button{transition:transform .12s ease,box-shadow .12s ease,border-color .12s ease,background .12s ease,filter .12s ease}
+.mm button:not(:disabled):hover{filter:brightness(1.08)}
+.mm button:not(:disabled):active{transform:translateY(1px) scale(.99)}
+.mm button:disabled{opacity:.55;cursor:not-allowed;filter:grayscale(.4)}
+.mm button:focus-visible,.mm input:focus-visible,.mm summary:focus-visible,.mm [tabindex]:focus-visible{outline:3px solid var(--mm-focus);outline-offset:2px}
+.mm-btn2:not(:disabled):active,.mm-tab:not(:disabled):active,.mm-app:active .ic{transform:translateY(1px)}
+.mm-danger{border-color:var(--mm-danger)!important;color:#ffb3a3!important;background:var(--mm-danger-bg)!important}
+.mm-danger:not(:disabled):hover{background:rgba(140,35,25,.7)!important}
+/* HUD: فلوس ومبيعات اليوم وغاضبين من غير حجب المتجر */
+.mm-hud{padding:max(7px,env(safe-area-inset-top)) max(9px,env(safe-area-inset-right)) 7px max(9px,env(safe-area-inset-left))}
+.mm-hud-side{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.mm-pill{min-height:28px;background:rgba(18,13,10,.62)}
+.mm-coins{font-size:15px;color:#ffd166;border-color:rgba(255,209,102,.55)}
+.mm-coins.neg{color:#ffb3a3;border-color:var(--mm-danger)}
+.mm-today{color:#bff5d8;border-color:rgba(126,224,192,.45);font-size:12px}
+.mm-mid{background:rgba(18,13,10,.62)}
+.mm-hint{top:78px;line-height:1.45}
+.mm-goal{top:86px}
+.mm-gear{top:44px}
+.mm-phonebtn{min-height:48px;padding:8px 18px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.mm-actbtn{bottom:max(76px,calc(env(safe-area-inset-bottom) + 64px))}
+/* بطاقات الحوارات والإعدادات والاستراحة */
+.mm-dialog{width:100%;max-width:460px;background:linear-gradient(160deg,rgba(38,26,18,.97),rgba(20,14,10,.97));border:1.5px solid rgba(255,209,102,.45);border-radius:20px;padding:18px;box-shadow:0 18px 45px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:12px;text-align:center}
+.mm-dialog h2{margin:0;font-size:21px;color:#fff7ea}
+.mm-dialog p{margin:0;font-size:14.5px;line-height:1.6;color:rgba(255,247,234,.88)}
+.mm-dialog .mm-row2{gap:9px}
+.mm-dialog .mm-btn,.mm-dialog .mm-btn2{min-height:50px;font-size:15px}
+.mm-settings{text-align:right}
+.mm-settings .mm-set{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:8px 12px;max-width:none;min-height:56px}
+.mm-settings .mm-note{margin:-4px 4px 0;line-height:1.5}
+.mm-toggle{min-width:96px;min-height:44px;font-size:14px}
+.mm-toggle[aria-pressed="true"]{border-color:#7ee0c0;background:rgba(42,157,143,.35);color:#dff7ec}
+.mm-set input[type=range]{min-height:44px;cursor:pointer}
+.mm-menu-b{gap:9px;min-width:min(320px,88vw)}
+.mm-menu-b .mm-btn,.mm-menu-b .mm-btn2{min-height:50px}
+/* شاشة البداية: أزرار أكبر وتباين أوضح */
+.mm-side .mm-btn{min-height:52px;font-size:16.5px}
+.mm-side .mm-btn2{min-height:48px}
+.mm-keys{line-height:1.6;color:#f3e7d3}
+.mm-savecard{line-height:1.55}
+/* كمبيوتر الإدارة: رأس ثابت وتبويبات قابلة للتمرير بلا قص */
+.mm-sp{padding:max(6px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.mm-sp-head{position:sticky;top:0;z-index:4;background:linear-gradient(180deg,rgba(10,26,48,.96),rgba(10,26,48,.88));border-radius:14px;padding:4px}
+.mm-tabs{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.mm-tabs::-webkit-scrollbar{display:none}
+.mm-tab{flex:1 0 auto;min-width:74px}
+.mm-sp-body{scrollbar-width:thin;scrollbar-color:rgba(255,209,102,.6) transparent}
+.mm-sp-body::-webkit-scrollbar{width:8px}
+.mm-sp-body::-webkit-scrollbar-thumb{background:rgba(255,209,102,.55);border-radius:99px}
+.mm-sp input[type=text],.mm-sp input[type=search],.mm-sp input[type=number]{font-size:16px} /* يمنع زوم iOS عند التركيز */
+.mm-search{min-height:48px}
+.mm-grp-b .mm-app{min-height:84px}
+.mm-app:active{transform:scale(.98)}
+/* جداول/صفوف الحساب: أرقام بمحاذاة ثابتة */
+.mm-pr b,.mm-sumcard b,.mm-bank,.mm-coins,.mm-today{font-variant-numeric:tabular-nums}
+.mm-pr{padding:2px 0}
+.mm-pr.net{font-size:18px}
+/* نهاية اليوم/التقارير داخل اللوحة */
+.mm-panel .mm-pnl{text-align:right;width:100%;max-width:560px}
+.mm-big{font-variant-numeric:tabular-nums}
+/* شاشات صغيرة/قصيرة: لا تداخل ولا خروج */
+@media (max-width:640px){
+  .mm-hud{gap:4px}
+  .mm-pill{padding:2px 8px;font-size:11.5px;min-height:25px}
+  .mm-coins{font-size:13px}
+  .mm-today{display:none} /* مبيعات اليوم في الإدارة؛ HUD الأساسي بس على الضيق */
+  .mm-mid{max-width:52vw;padding:2px 8px;gap:5px}
+  .mm-mid #mm-clock{font-size:14px;min-width:56px}
+  .mm-mid canvas{width:20px;height:20px}
+  .mm-hint{top:70px;font-size:11.5px;padding:4px 10px}
+  .mm-goal{top:104px;max-width:150px;font-size:10.5px}
+  .mm-gear{top:40px;width:42px;height:42px}
+  .mm-dialog{padding:14px;border-radius:17px}
+  .mm-home{flex-direction:column;overflow-y:auto;justify-content:flex-start}
+  .mm-hero{width:100%}
+  .mm-side{width:100%;max-width:none;min-width:0}
+  .mm-hero .goods{margin-bottom:44px}
+  .mm-tut{top:70px;font-size:12px}
+  .mm-evb{top:104px;max-width:92%;font-size:13.5px}
+  .mm-evc{top:104px;max-width:170px}
+}
+@media (max-height:460px){
+  .mm-hint{display:none}
+  .mm-goal{top:44px}
+  .mm-dialog{gap:8px;padding:12px 14px}
+  .mm-dialog .mm-btn,.mm-dialog .mm-btn2{min-height:46px}
+  .mm-settings .mm-set{min-height:48px;padding:5px 10px}
+  .mm-menu-b .mm-btn,.mm-menu-b .mm-btn2{min-height:44px}
+  .mm-panel{overflow-y:auto}
+}
+@media (min-width:1100px){
+  .mm-hud{font-size:14px}
+  .mm-dialog{max-width:520px}
+  .mm-home{max-width:1020px}
+}
+@media (prefers-reduced-motion:reduce){
+  .mm-panel.mm-in>*,.mm-toast,.mm-sp{animation:none}
+  .mm button{transition:none}
+}

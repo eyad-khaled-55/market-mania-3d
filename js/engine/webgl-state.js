@@ -15,7 +15,7 @@ glRuntime.progShadow = null;
 glRuntime.vao = null;
 glRuntime.vbo = null;
 glRuntime.ebo = null;
-glRuntime.V = new Float32Array(14 * 60000);
+glRuntime.V = new Float32Array(16 * 60000); // v2-25: +aUV vec2
 glRuntime.vn = 0;
 // vertices (13 floats)
 glRuntime.iFlat = new Uint32Array(30000);

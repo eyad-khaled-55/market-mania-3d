@@ -90,14 +90,21 @@ function drawOutsideBase(g, cz) {
   const lRoom = 0.95, wl = (n, reg) => lightAt(n, reg);
   for (let ix = 0; ix < Math.ceil(SR.w); ix++) for (let iz = 0; iz < Math.ceil(D - A); iz++) {
     const x0 = R0 + ix, x1 = Math.min(L, x0 + 1), z0 = A + iz, z1 = Math.min(D, z0 + 1), j = (0.96 + mmRuntime.hash(ix * 5 + iz * 11) * 0.06) * lRoom;
-    Q([x0 + 0.02, 0.004, z0 + 0.02], [x1 - 0.02, 0.004, z0 + 0.02], [x1 - 0.02, 0.004, z1 - 0.02], [x0 + 0.02, 0.004, z1 - 0.02], [0, 1, 0], ((ix + iz) & 1) ? [188, 194, 199] : [176, 183, 190], [LU[0] * j, LU[1] * j, LU[2] * j]);
+    Q([x0 + 0.02, 0.004, z0 + 0.02], [x1 - 0.02, 0.004, z0 + 0.02], [x1 - 0.02, 0.004, z1 - 0.02], [x0 + 0.02, 0.004, z1 - 0.02], [0, 1, 0], ((ix + iz) & 1) ? [188, 194, 199] : [176, 183, 190], [LU[0] * j, LU[1] * j, LU[2] * j], { noedge: true, tex: mmRuntime.GFX_TILE ? mmRuntime.GFX_TILE.concrete : undefined, uvWorld: 1 / 1.5, rough: 0.55 });
   }
   mmRuntime.baseMode = false;   // كل حيطان المخزن معتمة بعمق حقيقي (WebGL) وقطع صغيرة لفرز Canvas
-  Q([R0, H, A], [L, H, A], [L, H, D], [R0, H, D], [0, -1, 0], [240, 238, 230], [1.0, 1.0, 0.97]);
+  Q([R0, H, A], [L, H, A], [L, H, D], [R0, H, D], [0, -1, 0], [240, 238, 230], [1.0, 1.0, 0.97], { noedge: true, tex: mmRuntime.GFX_TILE ? mmRuntime.GFX_TILE.ceiling : undefined, uvWorld: 1 / 1.2, rough: 0.95 });
+  for (const lz of [A + 1.8, (A + D) / 2, D - 1.8]) {
+    mmRuntime.boxShape((R0 + L) / 2, H - 0.035, lz - 0.54, L - R0 - 2.3, 0.05, 0.07, 0, '#c9cbc9', { rough: 0.5, metal: 0.45 });
+    mmRuntime.boxShape((R0 + L) / 2, H - 0.035, lz + 0.54, L - R0 - 2.3, 0.05, 0.07, 0, '#c9cbc9', { rough: 0.5, metal: 0.45 });
+  }
+  for (let lx = R0 + 0.6; lx < L - 0.4; lx += 1.6)
+    Q([lx, 0.008, (A + D) / 2 - 0.55], [lx + 0.8, 0.008, (A + D) / 2 - 0.55], [lx + 0.8, 0.008, (A + D) / 2 - 0.43], [lx, 0.008, (A + D) / 2 - 0.43], [0, 1, 0], [244, 196, 48], [0.95, 0.95, 0.9], { noedge: true, alpha: 0.75 });
   for (const lz of [A + 1.8, (A + D) / 2, D - 1.8]) Q([R0 + 1.2, H - 0.02, lz - 0.5], [L - 1.2, H - 0.02, lz - 0.5], [L - 1.2, H - 0.02, lz + 0.5], [R0 + 1.2, H - 0.02, lz + 0.5], [0, -1, 0], [255, 252, 238], [1.25, 1.25, 1.2]);
   const segX = (xa, xb, fn) => { const n = Math.max(1, Math.ceil(Math.abs(xb - xa) / 0.8)); for (let k = 0; k < n; k++) fn(xa + (xb - xa) * k / n, xa + (xb - xa) * (k + 1) / n); };
-  const wallZ = (zz, n, xa, xb, y0, y1, col) => segX(xa, xb, (u, v) => Q(n[2] > 0 ? [u, y0, zz] : [v, y0, zz], n[2] > 0 ? [v, y0, zz] : [u, y0, zz], n[2] > 0 ? [v, y1, zz] : [u, y1, zz], n[2] > 0 ? [u, y1, zz] : [v, y1, zz], n, col, wl(n, 1.0), { noedge: true, grad: true }));
-  const wallX = (xx, n, za, zb, y0, y1, col) => segX(za, zb, (u, v) => Q(n[0] > 0 ? [xx, y0, u] : [xx, y0, v], n[0] > 0 ? [xx, y0, v] : [xx, y0, u], n[0] > 0 ? [xx, y1, v] : [xx, y1, u], n[0] > 0 ? [xx, y1, u] : [xx, y1, v], n, col, wl(n, 1.0), { noedge: true, grad: true }));
+  const _wt = (y1) => mmRuntime.GFX_TILE ? (y1 <= 0.96 ? mmRuntime.GFX_TILE.wainscot : mmRuntime.GFX_TILE.wallPanel) : undefined;
+  const wallZ = (zz, n, xa, xb, y0, y1, col) => segX(xa, xb, (u, v) => Q(n[2] > 0 ? [u, y0, zz] : [v, y0, zz], n[2] > 0 ? [v, y0, zz] : [u, y0, zz], n[2] > 0 ? [v, y1, zz] : [u, y1, zz], n[2] > 0 ? [u, y1, zz] : [v, y1, zz], n, col, wl(n, 1.0), { noedge: true, grad: true, tex: _wt(y1), uvWorld: 1 / 1.2, rough: 0.9 }));
+  const wallX = (xx, n, za, zb, y0, y1, col) => segX(za, zb, (u, v) => Q(n[0] > 0 ? [xx, y0, u] : [xx, y0, v], n[0] > 0 ? [xx, y0, v] : [xx, y0, u], n[0] > 0 ? [xx, y1, v] : [xx, y1, u], n[0] > 0 ? [xx, y1, u] : [xx, y1, v], n, col, wl(n, 1.0), { noedge: true, grad: true, tex: _wt(y1), uvWorld: 1 / 1.2, rough: 0.9 }));
   // جوه: شمال وجنوب وغرب مصمتة، والشرقية المشتركة فيها فتحة الباب الداخلي بس
   wallZ(A, np, R0, L, 0, H, [231, 226, 212]); wallZ(A + 0.012, np, R0, L, 0, 0.95, [138, 150, 162]); wallZ(A + 0.014, np, R0, L, 0.95, 1.03, [42, 157, 143]);
   wallZ(D, nz, R0, L, 0, H, [231, 226, 212]); wallZ(D - 0.012, nz, R0, L, 0, 0.95, [138, 150, 162]); wallZ(D - 0.014, nz, R0, L, 0.95, 1.03, [42, 157, 143]);
@@ -166,10 +173,15 @@ function drawOutsideDyn(g, cz, ov) {
       // المستوى التاني فوق الأول، واللافتة بالأيقونة والعدد من الناحيتين
       const pp = pileP(g, it.id), px = pp[0], pz = pp[1], Y = pp[2], n = Math.ceil((g.store[it.id] || 0) / mmRuntime.E.cartonSize);
       if (!mmRuntime.sphereVisible(px, Y, pz, 0.7, 2.0)) continue;
-      mmRuntime.boxShape(px, Y - 0.30, pz, 0.46, 0.04, 0.62, 0, '#a9b4bf', { region: region2, grad: true });
-      for (const dx2 of [-0.21, 0.21]) for (const dz2 of [-0.28, 0.28]) mmRuntime.boxShape(px + dx2, Y, pz + dz2, 0.045, 0.92, 0.045, 0, '#8d99a6', { region: region2 });
+      mmRuntime.boxShape(px, Y - 0.30, pz, 0.46, 0.04, 0.62, 0, '#a9b4bf', { region: region2, grad: true, rough: 0.45, metal: 0.55 });
+      mmRuntime.boxShape(px, Y - 0.335, pz + 0.30, 0.48, 0.07, 0.045, 0, '#d96c1e', { region: region2, rough: 0.5, metal: 0.35 });
+      mmRuntime.boxShape(px, Y - 0.335, pz - 0.30, 0.48, 0.07, 0.045, 0, '#d96c1e', { region: region2, rough: 0.5, metal: 0.35 });
+      for (const dx2 of [-0.21, 0.21]) for (const dz2 of [-0.28, 0.28]) mmRuntime.boxShape(px + dx2, Y, pz + dz2, 0.045, 0.92, 0.045, 0, '#3f6d8e', { region: region2, rough: 0.45, metal: 0.5 });
       if (n > 0) {
-        mmRuntime.boxShape(px, Y - 0.05, pz, 0.36, 0.40, 0.50, 0, '#c8955a', { region: region2, grad: true });
+        mmRuntime.boxShape(px, Y - 0.05, pz, 0.36, 0.40, 0.50, 0, '#c8955a', { region: region2, grad: true, rough: 0.9 });
+        mmRuntime.boxShape(px, Y + 0.16, pz, 0.37, 0.03, 0.10, 0, '#e3d3ae', { region: region2, noedge: true }); // شريط لاصق
+        mmRuntime.boxShape(px, Y - 0.05, pz + 0.255, 0.30, 0.03, 0.012, 0, '#a9743d', { region: region2, noedge: true });
+        mmRuntime.boxShape(px, Y - 0.05, pz - 0.255, 0.30, 0.03, 0.012, '#a9743d', { region: region2, noedge: true });
         mmRuntime.boxShape(px, Y - 0.05, pz + 0.26, 0.22, 0.22, 0.02, 0, it.color, { region: region2 });
         mmRuntime.boxShape(px, Y - 0.05, pz - 0.26, 0.22, 0.22, 0.02, 0, it.color, { region: region2 });
         if (n >= 2) mmRuntime.boxShape(px, Y + 0.28, pz, 0.32, 0.22, 0.44, 0, '#d6a56a', { region: region2, grad: true });

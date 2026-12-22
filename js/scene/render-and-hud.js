@@ -19,13 +19,55 @@ function draw() {
     const { viewPose, fitCam, computeAim, drawEnvironment, drawV2World, drawHoldGhost, shadowEllipse, slotItem, bayP, pushRing, pileP, doorP, guideTarget, holdPose, holdSpotFree, cashierAssignments, drawPerson, smoothTo, projPt, drawProduct, drawTillFx, drawTillScreen, drawFaces, drawTexts, drawAim, drawHands, drawGuide, drawV2Rain } = mmRuntime;
     _hudFrame++; mmRuntime._gtCache = undefined;
     mmRuntime.faces.length = 0; mmRuntime.fpN = 0; mmRuntime.texts.length = 0; mmRuntime.bgStrokes.length = 0;
-    if (mmRuntime.GLR.on) mmRuntime.GLR.begin();
+    const _threeOn = !!(mmRuntime.threeView && mmRuntime.threeView.active);
+    if (mmRuntime.GLR.on && !_threeOn) mmRuntime.GLR.begin();
     viewPose(); fitCam(); mmRuntime._clk = mmRuntime.clock;
     { const cy0 = mmRuntime.cam.p[1]; mmRuntime.ENV.ov = cy0 > 5; mmRuntime.ENV.cz = (mmRuntime.ENV.ov || cy0 > 2.6) ? 0 : mmRuntime.zoneOf(mmRuntime.cam.p[0], mmRuntime.cam.p[2]); }
     computeAim();
     mmRuntime.ctx.setTransform(mmRuntime.dpr, 0, 0, mmRuntime.dpr, 0, 0);
-    if (mmRuntime.GLR.on) mmRuntime.ctx.clearRect(0, 0, mmRuntime.W, mmRuntime.H); else { mmRuntime.ctx.fillStyle = mmRuntime.bgGrad; mmRuntime.ctx.fillRect(0, 0, mmRuntime.W, mmRuntime.H); }
+    if (mmRuntime.GLR.on || _threeOn) mmRuntime.ctx.clearRect(0, 0, mmRuntime.W, mmRuntime.H); else { mmRuntime.ctx.fillStyle = mmRuntime.bgGrad; mmRuntime.ctx.fillRect(0, 0, mmRuntime.W, mmRuntime.H); }
     mmRuntime.curList = mmRuntime.faces;
+    // v2-25 photoreal: Three.js draws the 3D world under this transparent
+    // overlay; bubbles/floats/aim/hands/guide/HUD stay the original 2D code
+    // and all input (tillClick/scanUnit/payWith, touch, keyboard) is unchanged.
+    if (mmRuntime.threeView && mmRuntime.threeView.active) {
+      if (mmRuntime.holdBay >= 0 && (mmRuntime.g.phase !== 'playing' || !mmRuntime.g.bays[mmRuntime.holdBay])) { mmRuntime.holdBay = -1; mmRuntime.g.hold = null; }
+      mmRuntime._gtCache = guideTarget();
+      mmRuntime.threeView.render();
+      for (const a of mmRuntime.actors) {
+        if (!mmRuntime.zoneVisible(mmRuntime.zoneOf(a.x, a.z))) continue;
+        if ((mmRuntime.ENV.ov || mmRuntime.zoneOf(a.x, a.z) === mmRuntime.ENV.cz) && a.state !== 'leave') {
+          const q = projPt([a.x, 1.92 * a.scale, a.z]);
+          if (q.d > mmRuntime.NEAR && q.x > -90 && q.x < mmRuntime.W + 90 && q.y > -90 && q.y < mmRuntime.H + 90) {
+            if (a.kind && a.kind !== 'normal') {
+              const tg = mmRuntime.KIND_TAG[a.kind];
+              mmRuntime.texts.push({ x: q.x, y: q.y - 0.34 * q.s * 1.05 - 9, text: tg[0], size: Math.max(11, 0.19 * q.s), color: a.state === 'flee' && Math.floor(mmRuntime.clock * 5) % 2 ? '#ffffff' : tg[1], kind: 'text', bold: true, alpha: 1 });
+            }
+            mmRuntime.texts.push({ x: q.x, y: q.y, item: a.itemId, qty: a.basket[0] ? a.basket[0].qty : a.qty, size: 0.34 * q.s, kind: 'bubble', pat: a.patience });
+          }
+        }
+      }
+      for (const f of mmRuntime.floats) {
+        if (!mmRuntime.ENV.ov && mmRuntime.zoneOf(f.x, f.z) !== mmRuntime.ENV.cz) continue;
+        const q = projPt([f.x, f.y + f.t * 0.9, f.z]);
+        if (q.d < mmRuntime.NEAR) continue;
+        mmRuntime.texts.push({ x: q.x, y: q.y, text: f.text, size: Math.max(11, 0.32 * q.s), color: f.color, kind: 'text', bold: true, alpha: 1 - f.t / 1.1 });
+      }
+      if (!mmRuntime.photoMode) drawTexts();
+      if (!mmRuntime.photoMode) { drawAim(); if (!window.__nohands) drawHands(); drawGuide(); }
+      if (mmRuntime.stick && mmRuntime.g.phase === 'playing' && !mmRuntime.photoMode) {
+        mmRuntime.ctx.strokeStyle = 'rgba(255,255,255,.45)'; mmRuntime.ctx.lineWidth = 2.5;
+        mmRuntime.ctx.beginPath(); mmRuntime.ctx.arc(mmRuntime.stick.ox, mmRuntime.stick.oy, 40, 0, 7); mmRuntime.ctx.stroke();
+        const dx = mmRuntime.stick.x - mmRuntime.stick.ox, dy = mmRuntime.stick.y - mmRuntime.stick.oy, l = Math.min(40, Math.hypot(dx, dy)), an = Math.atan2(dy, dx);
+        mmRuntime.ctx.fillStyle = 'rgba(255,255,255,.6)';
+        mmRuntime.ctx.beginPath(); mmRuntime.ctx.arc(mmRuntime.stick.ox + Math.cos(an) * l, mmRuntime.stick.oy + Math.sin(an) * l, 15, 0, 7); mmRuntime.ctx.fill();
+      }
+      drawV2Rain();
+      if (mmRuntime.vignette) { mmRuntime.ctx.fillStyle = mmRuntime.vignette; mmRuntime.ctx.fillRect(0, 0, mmRuntime.W, mmRuntime.H); }
+      updateHud();
+      return;
+    }
+
     if (mmRuntime.holdBay >= 0 && (mmRuntime.g.phase !== 'playing' || !mmRuntime.g.bays[mmRuntime.holdBay])) { mmRuntime.holdBay = -1; mmRuntime.g.hold = null; }
     drawEnvironment(mmRuntime.g, mmRuntime.player.carry); drawV2World();
     if (mmRuntime.holdBay >= 0 && mmRuntime.g.phase === 'playing') drawHoldGhost();
@@ -50,7 +92,7 @@ function draw() {
       if (asg.second) drawPerson({
         x:mmRuntime.TILL2_SPOT[0],z:mmRuntime.TILL2_SPOT[1],yaw:faceYaw(mmRuntime.TILL2_SPOT, mmRuntime.SERVICE2),scale:1.04,phase:mmRuntime.clock*6,moving:false,hop:mmRuntime.g.c2.cust?Math.abs(Math.sin(mmRuntime.clock*10))*.04:0,
         skin:'#c98a5f',shirt:'#2a9d8f',pants:'#26324a',hair:'#1b1b1b',shoe:'#2a2a30',lash:1,style:'tee',tag:1,
-        modelKind:'cashier',staff:1,animHint:mmRuntime.g.c2.cust?'Scan':'Idle',w:{off:mmRuntime.g.c2.cust?1:0},offerPulse:mmRuntime.g.c2.cust?.5+.5*Math.sin(mmRuntime.clock*6):0,hairStyle:'hijab',veil:'#e06c9f',apron:'#f4efe2',longSleeve:true,mood:'happy',t:mmRuntime.clock,seed:2.2+asg.second.uid });
+        modelKind:'cashier',staff:1,animHint:mmRuntime.g.c2.cust?'Scan':'Idle',w:{off:mmRuntime.g.c2.cust?1:0},offerPulse:mmRuntime.g.c2.cust?.5+.5*Math.sin(mmRuntime.clock*6):0,hairStyle:'long',apron:'#f4efe2',longSleeve:true,mood:'happy',t:mmRuntime.clock,seed:2.2+asg.second.uid });
       if (asg.main && !mmRuntime.tillMode) drawPerson({   // القرب بس ما يخفيش الموظف وهو بيخدم
         x:mmRuntime.TILL_SPOT[0],z:mmRuntime.TILL_SPOT[1],yaw:faceYaw(mmRuntime.TILL_SPOT, mmRuntime.SERVICE_SPOT),scale:1.02,phase:mmRuntime.clock*6,moving:false,hop:mmRuntime.g.c1.cust?Math.abs(Math.sin(mmRuntime.clock*10))*.04:0,
         skin:'#dda173',shirt:'#457b9d',pants:'#26324a',hair:'#1b1b1b',shoe:'#2a2a30',style:'tee',tag:1,
@@ -61,11 +103,15 @@ function draw() {
       if (w.role === 'cashier') continue;
       wi++;
       const a=mmRuntime.g.agents[w.uid]; if(!a) continue;
+      // phase4: staff keep role identity colours, but faces/hair/skin/build
+      // vary per worker instead of one cloned look per role.
+      const wHair = ['short','buzz','sidepart','curly'][wi%4];
+      const wSkin = ['#dda173','#c98a5f','#eab68d','#ad6f45'][wi%4];
       const look = w.role==='door' ? {skin:'#c98a5f',shirt:'#1d3557',pants:'#14213d',cap:'#14213d',style:'vest',apron:'#f2c200',beard:'stache',scale:1.06,build:1.12}
-        : w.role==='organizer' ? {skin:'#c98a5f',shirt:['#2a9d8f','#457b9d','#6a994e','#9d4edd'][wi%4],pants:'#39424e',apron:'#f4efe2',scale:.98}
-        : {skin:'#dda173',shirt:['#f3a712','#e4572e','#ffd166','#90be6d'][wi%4],pants:'#3b4a6b',cap:'#2a9d8f',apron:'#f4efe2',scale:1};
+        : w.role==='organizer' ? {skin:wSkin,shirt:['#2a9d8f','#457b9d','#6a994e','#9d4edd'][wi%4],pants:'#39424e',apron:'#f4efe2',scale:.98,hairStyle:wHair,glasses:wi%3===1,build:.96+(wi%3)*.05}
+        : {skin:wSkin,shirt:['#f3a712','#e4572e','#ffd166','#90be6d'][wi%4],pants:'#3b4a6b',cap:wi%2?'#2a9d8f':null,apron:'#f4efe2',scale:1,hairStyle:wHair,beard:wi%3===2?'stache':null,build:.98+(wi%4)*.04};
       drawPerson(Object.assign({animHint:a.st==='place'?'Stock':a.st==='pick'?'Pick':(a.qty>0&&a.moving)?'Carry':undefined,w:a.w,x:a.x,z:a.z,yaw:a.yaw,phase:a.phase,moving:a.moving,hop:a.st==='place'?Math.abs(Math.sin(mmRuntime.clock*9))*.03:0,stride:.6,
-        hair:'#2b1b12',shoe:'#26262b',hairStyle:'short',longSleeve:true,carry:a.qty>0?a.id:null,mood:w.role==='door'?'ok':'happy',t:mmRuntime.clock,seed:3.1+w.uid*1.37},look));
+        hair:['#2b1b12','#1b1b1b','#3d2413','#211a14'][wi%4],shoe:'#26262b',hairStyle:'short',longSleeve:true,carry:a.qty>0?a.id:null,mood:w.role==='door'?'ok':'happy',t:mmRuntime.clock,seed:3.1+w.uid*1.37},look));
     } }
     if (mmRuntime.g.courier) { const c = mmRuntime.g.courier; const cw = c.w || (c.w = { mv: 1 }); smoothTo(cw, 'mv', c.moving ? 1 : 0, 1 / 60, 9 * 1); smoothTo(cw, 'car', c.st === 'in' ? 1 : 0, 1 / 60, 6); drawPerson({
       animHint:c.st==='in'?'Carry':undefined, w: cw, style: 'vest', apron: '#f2c200', stride: 0.62, x: c.x, z: c.z, yaw: c.yaw, scale: 1.0, phase: c.phase, moving: c.moving, hop: 0,
@@ -85,7 +131,7 @@ function draw() {
           : (a.state === 'atCounter' || a.state === 'atCounter2') ? 'Pay' : undefined,
         x: a.x, z: a.z, yaw: drawYaw,
         scale: a.scale, phase: a.phase, moving: a.moving, hop: Math.abs(Math.sin(mmRuntime.clock * 12)) * a.hop * 0.3,
-        skin: a.skin, shirt: a.shirt, pants: a.pants, hair: a.hair, shoe: a.shoe, veil: a.veil,
+        skin: a.skin, shirt: a.shirt, pants: a.pants, hair: a.hair, shoe: a.shoe,
         hairStyle: a.hairStyle, glasses: a.glasses, bag: a.bag, mood: a.mood || 'ok', cap: a.cap, carry: a.state === 'flee' && a.stolen ? a.stolen.id : null,
         lod: q0.d > 9 ? 2 : q0.d > 5.2 ? 1 : 0, w: a.w, headS: a.headS, build: a.build, stride: a.stride, style: a.style, elder: a.elder, cane: a.cane, beard: a.beard, lash: a.lash,
         inner: a.inner, stripe: a.stripe, skirt: a.skirt, pack: a.pack, eye: a.eye, offerPulse: a.offerPulse, offerItem: a.offerItem,
@@ -119,7 +165,7 @@ function draw() {
     if (mmRuntime.GLR.on) {
       if (!_lampArr) _lampArr = mmRuntime.LAMPS.map((l) => [l[0], mmRuntime.WALL_H - 0.5, l[2], l[3] * 0.46]);
       for (let li = 0; li < _lampArr.length; li++) _lampArr[li][3] = (mmRuntime.g.maint && mmRuntime.g.maint.lamp === li) ? 0 : mmRuntime.LAMPS[li][3] * 0.46;
-      mmRuntime.GLR.render({ cam: mmRuntime.cam, W: mmRuntime.W, H: mmRuntime.H, LX0: mmRuntime.LX0, X1: mmRuntime.X1, Z0: mmRuntime.Z0, Z1: mmRuntime.Z1, time: mmRuntime.clock, q: mmRuntime.qLevel || 0, day: mmRuntime.clamp(1 - mmRuntime.g.timeLeft / mmRuntime.CONFIG.daySeconds, 0, 1), lamps: _lampArr });
+      if (mmRuntime.gfxSync) mmRuntime.gfxSync(); mmRuntime.GLR.render({ gfx: mmRuntime.gfx, cam: mmRuntime.cam, W: mmRuntime.W, H: mmRuntime.H, LX0: mmRuntime.LX0, X1: mmRuntime.X1, Z0: mmRuntime.Z0, Z1: mmRuntime.Z1, time: mmRuntime.clock, q: mmRuntime.qLevel || 0, day: mmRuntime.clamp(1 - mmRuntime.g.timeLeft / mmRuntime.CONFIG.daySeconds, 0, 1), lamps: _lampArr });
     } else {
     mmRuntime.faces.sort((x, y) => y.d - x.d);
     let nb = 0;
@@ -167,6 +213,8 @@ function makeVignette() {
 function updateHud() {
     const { ensureV2, updateClock, holdSpotFree, poseProblem, holdPose, renderShop, freeRoam, pointerLocked, goalProg, goalText } = mmRuntime;
     setText(hudEl('mm-coins'), mmRuntime.runMode === 'sandbox' ? '🪙 ∞' : '🪙 ' + mmRuntime.g.coins);
+    { const ce = hudEl('mm-coins'); if (ce) ce.classList.toggle('neg', mmRuntime.runMode !== 'sandbox' && mmRuntime.g.coins < 0);
+      setText(hudEl('mm-today'), mmRuntime.runMode === 'sandbox' ? '📈 تجربة حرة' : '📈 +' + (mmRuntime.g.dayCoins || 0) + ' ج · 🧾 ' + (mmRuntime.g.served || 0)); }
     { const v = ensureV2(mmRuntime.g); setText(hudEl('mm-day'), (mmRuntime.runMode === 'sandbox' ? '🧪 تجربة' : mmRuntime.runMode === 'daily' ? '📅 التحدي' : 'اليوم ' + mmRuntime.g.day) + ' · ⭐' + v.rep.toFixed(1) + ' ' + mmRuntime.V2_WEATHER[v.weather].ico); }
     setText(hudEl('mm-angry'), mmRuntime.runMode === 'sandbox' ? '😡 ' + mmRuntime.sbAngry + ' · حر بلا غرامة' : '😡 ' + mmRuntime.g.walkouts + ' · ' + (mmRuntime.g.walkouts % mmRuntime.CONFIG.walkoutGroup) + '/' + mmRuntime.CONFIG.walkoutGroup + ' للخصم');
     updateClock();

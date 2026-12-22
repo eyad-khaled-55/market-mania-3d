@@ -184,7 +184,7 @@ function box(cx, cy, cz, sx, sy, sz, yaw, col, opt) {
     if (f.n[1] < 0 && !opt.bottom) continue;
     _wn[0] = f.n[0] * c + f.n[2] * s; _wn[1] = f.n[1]; _wn[2] = -f.n[0] * s + f.n[2] * c;
     _pts4[0] = V[f.i[0]]; _pts4[1] = V[f.i[1]]; _pts4[2] = V[f.i[2]]; _pts4[3] = V[f.i[3]];
-    pushFace(_pts4, _wn, col, lightAt(_wn, region), { grad: opt.grad && f.n[1] === 0, stroke: opt.stroke, alpha: opt.alpha, emis: opt.emis, bias: opt.bias, noedge: opt.noedge });
+    pushFace(_pts4, _wn, col, lightAt(_wn, region), { grad: opt.grad && f.n[1] === 0, stroke: opt.stroke, alpha: opt.alpha, emis: opt.emis, bias: opt.bias, noedge: opt.noedge, mat: opt.mat, rough: opt.rough, metal: opt.metal, tex: opt.tex, uvWorld: opt.uvWorld });
   }
 }
 
@@ -211,7 +211,7 @@ function frustum(cx, cy, cz, sxB, szB, sxT, szT, sy, yaw, col, opt) {
     const mx = (a[0] + d[0]) / 2 - cx, my = (a[1] + d[1]) / 2 - cy, mz = (a[2] + d[2]) / 2 - cz;
     const sg = (nx * mx + ny * my + nz * mz) > 0 ? 1 : -1;
     _wn[0] = nx * sg; _wn[1] = ny * sg; _wn[2] = nz * sg;
-    pushFace(_pts4, _wn, col, lightAt(_wn, region), { grad: opt.grad, stroke: opt.stroke });
+    pushFace(_pts4, _wn, col, lightAt(_wn, region), { grad: opt.grad, stroke: opt.stroke, alpha: opt.alpha, emis: opt.emis, mat: opt.mat, rough: opt.rough, metal: opt.metal, tex: opt.tex, uvWorld: opt.uvWorld });
   }
   _pts4[0] = V[4]; _pts4[1] = V[5]; _pts4[2] = V[6]; _pts4[3] = V[7];
   _wn[0] = 0; _wn[1] = 1; _wn[2] = 0;
@@ -245,7 +245,7 @@ function ball(cx, cy, cz, rx, ry, rz, col, opt) {
       const il = 1 / (Math.hypot(nx, ny, nz) || 1);
       _wn[0] = nx * il; _wn[1] = ny * il; _wn[2] = nz * il;
       _pts4[0] = a; _pts4[1] = b; _pts4[2] = c; _pts4[3] = d;
-      pushFace(_pts4, _wn, col, lightAt(_wn, region), { grad: opt.grad, stroke: opt.stroke, emis: opt.emis, bias: opt.bias, noedge: opt.noedge });
+      pushFace(_pts4, _wn, col, lightAt(_wn, region), { grad: opt.grad, stroke: opt.stroke, alpha: opt.alpha, emis: opt.emis, bias: opt.bias, noedge: opt.noedge, mat: opt.mat, rough: opt.rough, metal: opt.metal, tex: opt.tex, uv: opt.tex !== undefined ? [[i/seg, j/rings],[(i+1)/seg, j/rings],[(i+1)/seg,(j+1)/rings],[i/seg,(j+1)/rings]] : undefined });
     }
   }
 }
@@ -289,7 +289,7 @@ function boxR(cx, cy, cz, sx, sy, sz, yaw, pitch, roll, col, opt) {
     if (f.n[1] < 0 && !opt.bottom) continue;
     rotInto(f.n[0], f.n[1], f.n[2], _wn);
     _pts4[0] = V[f.i[0]]; _pts4[1] = V[f.i[1]]; _pts4[2] = V[f.i[2]]; _pts4[3] = V[f.i[3]];
-    pushFace(_pts4, _wn, col, lightAt(_wn, region), { grad: opt.grad && Math.abs(f.n[1]) > 0.5, stroke: opt.stroke, alpha: opt.alpha, emis: opt.emis, bias: opt.bias, noedge: opt.noedge });
+    pushFace(_pts4, _wn, col, lightAt(_wn, region), { grad: opt.grad && Math.abs(f.n[1]) > 0.5, stroke: opt.stroke, alpha: opt.alpha, emis: opt.emis, bias: opt.bias, noedge: opt.noedge, mat: opt.mat, rough: opt.rough, metal: opt.metal, tex: opt.tex, uvWorld: opt.uvWorld });
   }
 }
 
@@ -310,13 +310,13 @@ function cylY(cx, cy, cz, rb, rt, h, col, opt) {
     const am = (i + 0.5) / seg * Math.PI * 2;
     _wn[0] = Math.cos(am); _wn[1] = 0.15 * (rb - rt) / Math.max(h, 1e-3) * 4; _wn[2] = Math.sin(am);
     _pts4[0] = _gp(i * 2); _pts4[1] = _gp(i * 2 + 2); _pts4[2] = _gp(i * 2 + 3); _pts4[3] = _gp(i * 2 + 1);
-    pushFace(_pts4, _wn, col, lightAt(_wn, region), { grad: opt.grad, noedge: true, bias: opt.bias });
+    pushFace(_pts4, _wn, col, lightAt(_wn, region), { grad: opt.grad, alpha: opt.alpha, emis: opt.emis, noedge: true, bias: opt.bias, mat: opt.mat, rough: opt.rough, metal: opt.metal, tex: opt.tex, uv: opt.tex !== undefined ? [[i/seg*(opt.uvRepeat||1),0],[(i+1)/seg*(opt.uvRepeat||1),0],[(i+1)/seg*(opt.uvRepeat||1),1],[i/seg*(opt.uvRepeat||1),1]] : undefined });
   }
   if (!opt.notop) {
     const top = [];
     for (let i = seg - 1; i >= 0; i--) top.push(_gp(i * 2 + 1));
     _wn[0] = 0; _wn[1] = 1; _wn[2] = 0;
-    pushFace(top, _wn, opt.topCol || col, lightAt(_wn, region), { bias: opt.bias });
+    pushFace(top, _wn, opt.topCol || col, lightAt(_wn, region), { bias: opt.bias, mat: opt.mat, rough: opt.rough, metal: opt.metal, tex: opt.topTex });
   }
 }
 

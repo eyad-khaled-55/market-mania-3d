@@ -30,7 +30,10 @@ function fresh(day, coins, up) {
   }
 
 function setPanel(html) {
-    const { releasePointerLock } = mmRuntime; releasePointerLock(); mmRuntime.panel.innerHTML = html; mmRuntime.panel.classList.remove('menu'); mmRuntime.panel.classList.add('on'); }
+    const { releasePointerLock } = mmRuntime; releasePointerLock(); mmRuntime.panel.innerHTML = html; mmRuntime.panel.classList.remove('menu');
+    // واجهة بس: كل زر نوعه button صراحة (لا submit ضمني)، ودخول هادي للقائمة
+    mmRuntime.panel.querySelectorAll('button:not([type])').forEach((b) => { b.type = 'button'; });
+    mmRuntime.panel.classList.remove('mm-in'); void mmRuntime.panel.offsetWidth; mmRuntime.panel.classList.add('on', 'mm-in'); }
 
 function hidePanel() { mmRuntime.panel.classList.remove('on'); }
 

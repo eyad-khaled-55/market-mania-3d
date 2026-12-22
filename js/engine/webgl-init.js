@@ -29,7 +29,7 @@ glRuntime.R.init = function (canvas) {
       glRuntime.progMain = glRuntime.prog(glRuntime.VS, glRuntime.FS, '');
       glRuntime.progShadow = glRuntime.prog(glRuntime.VS, '#version 300 es\nprecision lowp float; out vec4 o; void main(){ o=vec4(1.0); }', '#define SHADOW');
       glRuntime.sprProg = glRuntime.prog(glRuntime.SVS, glRuntime.SFS, '');
-      glRuntime.U.m = glRuntime.uni(glRuntime.progMain, ['uCam', 'uR', 'uU', 'uF', 'uProj', 'uMirror', 'uLr', 'uLu', 'uLf', 'uLmin', 'uLinv', 'uToL', 'uLamp', 'uNL', 'uSh', 'uRef', 'uBox', 'uRes', 'uExp', 'uFog', 'uTime', 'uDay', 'uShTexel']);
+      glRuntime.U.m = glRuntime.uni(glRuntime.progMain, ['uCam', 'uR', 'uU', 'uF', 'uProj', 'uMirror', 'uLr', 'uLu', 'uLf', 'uLmin', 'uLinv', 'uToL', 'uLamp', 'uNL', 'uSh', 'uRef', 'uBox', 'uRes', 'uExp', 'uFog', 'uTime', 'uDay', 'uShTexel', 'uAtlas', 'uFeat']);
       glRuntime.U.s = glRuntime.uni(glRuntime.progShadow, ['uLr', 'uLu', 'uLf', 'uLmin', 'uLinv']);
       glRuntime.U.p = glRuntime.uni(glRuntime.sprProg, ['uRect', 'uZ', 'uScr', 'uProj', 'uT', 'uA', 'uPts[0]', 'uDepths[0]', 'uPlanar']);
       glRuntime.dummyTex = glRuntime.gl.createTexture(); glRuntime.gl.bindTexture(glRuntime.gl.TEXTURE_2D, glRuntime.dummyTex); glRuntime.gl.texImage2D(glRuntime.gl.TEXTURE_2D, 0, glRuntime.gl.RGBA, 1, 1, 0, glRuntime.gl.RGBA, glRuntime.gl.UNSIGNED_BYTE, new Uint8Array([80, 80, 84, 0]));
@@ -38,11 +38,12 @@ glRuntime.R.init = function (canvas) {
       glRuntime.vbo = glRuntime.gl.createBuffer(); glRuntime.ebo = glRuntime.gl.createBuffer();
       glRuntime.gl.bindBuffer(glRuntime.gl.ARRAY_BUFFER, glRuntime.vbo);
       glRuntime.gl.bindBuffer(glRuntime.gl.ELEMENT_ARRAY_BUFFER, glRuntime.ebo);
-      const st = 14 * 4;
+      const st = 16 * 4;
       glRuntime.gl.enableVertexAttribArray(0); glRuntime.gl.vertexAttribPointer(0, 3, glRuntime.gl.FLOAT, false, st, 0);
       glRuntime.gl.enableVertexAttribArray(1); glRuntime.gl.vertexAttribPointer(1, 3, glRuntime.gl.FLOAT, false, st, 12);
       glRuntime.gl.enableVertexAttribArray(2); glRuntime.gl.vertexAttribPointer(2, 4, glRuntime.gl.FLOAT, false, st, 24);
       glRuntime.gl.enableVertexAttribArray(3); glRuntime.gl.vertexAttribPointer(3, 4, glRuntime.gl.FLOAT, false, st, 40);
+      glRuntime.gl.enableVertexAttribArray(4); glRuntime.gl.vertexAttribPointer(4, 2, glRuntime.gl.FLOAT, false, st, 56);
       // shadow map
       glRuntime.shTex = glRuntime.gl.createTexture(); glRuntime.gl.bindTexture(glRuntime.gl.TEXTURE_2D, glRuntime.shTex);
       glRuntime.gl.texImage2D(glRuntime.gl.TEXTURE_2D, 0, glRuntime.gl.DEPTH_COMPONENT24, glRuntime.SH_W, glRuntime.SH_H, 0, glRuntime.gl.DEPTH_COMPONENT, glRuntime.gl.UNSIGNED_INT, null);
@@ -56,7 +57,7 @@ glRuntime.R.init = function (canvas) {
       glRuntime.gl.bindFramebuffer(glRuntime.gl.FRAMEBUFFER, null);
       if (!glRuntime.contextListeners) {
         glRuntime.contextListeners = true;
-        glRuntime.cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); glRuntime.R.on = false; glRuntime.R.err = 'context lost'; glRuntime.texCache.clear(); glRuntime.screenTex.clear(); glRuntime.labels.length = 0; glRuntime.rfFbo = glRuntime.rfTex = glRuntime.rfDepth = null; glRuntime.rfW = glRuntime.rfH = 0; glRuntime.vboCap = glRuntime.eboCap = 0; glRuntime._idxHash = null; glRuntime._idxTotal = -1; glRuntime.cv.style.display = 'none'; });
+        glRuntime.cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); glRuntime.R.on = false; glRuntime.R.err = 'context lost'; glRuntime.texCache.clear(); glRuntime.screenTex.clear(); glRuntime.labels.length = 0; glRuntime.rfFbo = glRuntime.rfTex = glRuntime.rfDepth = null; glRuntime.atlasTex = null; glRuntime.rfW = glRuntime.rfH = 0; glRuntime.vboCap = glRuntime.eboCap = 0; glRuntime._idxHash = null; glRuntime._idxTotal = -1; glRuntime.cv.style.display = 'none'; });
         glRuntime.cv.addEventListener('webglcontextrestored', () => {
           if (glRuntime.R.init(glRuntime.cv)) {
             glRuntime.cv.style.display = 'block';

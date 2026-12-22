@@ -21,6 +21,7 @@ function saveMeta(force, keepTut) {
           // إلا لو اللاعب نفسه أعاد تفعيله من الإعدادات في التبويب ده (keepTut).
           if (!keepTut && mp.tutDone) mmRuntime.meta.tutDone = true;
           if (!keepTut && mp.tutSeen) mmRuntime.meta.tutSeen = true;
+          if (!mmRuntime.meta.gfx && mp.gfx && typeof mp.gfx === 'object') mmRuntime.meta.gfx = mp.gfx;
         }
       }
       localStorage.setItem(mmRuntime.CONFIG.metaKey, JSON.stringify(mmRuntime.meta));
@@ -45,18 +46,18 @@ mmRuntime.box = document.createElement('div');
 mmRuntime.box.className = 'mm';
 mmRuntime.box.innerHTML =
     '<canvas></canvas>' +
-    '<div class="mm-hud"><div class="mm-pill" id="mm-angry">😡 0/5</div>' +
+    '<div class="mm-hud"><div class="mm-hud-side"><div class="mm-pill" id="mm-angry" title="زباين زعلانين النهارده">😡 0/5</div><div class="mm-pill mm-today" id="mm-today" title="مبيعات النهارده وعدد اللي اتخدموا">📈 +0 ج</div></div>' +
     '<div class="mm-mid"><b id="mm-day">اليوم 1</b><canvas id="mm-clk" width="64" height="64"></canvas><b id="mm-clock">12:00 ظ</b></div>' +
-    '<div class="mm-pill" id="mm-coins">🪙 0</div></div>' +
+    '<div class="mm-pill mm-coins" id="mm-coins" title="فلوسك الحالية">🪙 0</div></div>' +
     '<div class="mm-hint" id="mm-hint"></div>' +
     '<div class="mm-mousehint" id="mm-mousehint">🖱️ دوس مرة واحدة على اللعبة تمسك الماوس · بعدين حرّكه لوحده للنظر · Esc لتحريره</div>' +
     '<div class="mm-tut" id="mm-tut"><span class="n" id="mm-tutn"></span><span id="mm-tutt"></span><button id="mm-tuts">تخطّي التعليم</button></div>' +
     '<div class="mm-goal" id="mm-goal"></div>' +
     '<button class="mm-gear" id="mm-gear" aria-label="القايمة">⚙️</button>' +
     '<button class="mm-photoexit" id="mm-photo">📸 اخرج من وضع التصوير</button>' +
-    '<div class="mm-toast" id="mm-toast"></div>' +
-    '<div class="mm-evb" id="mm-evb"></div><div class="mm-evc" id="mm-evc"></div>' +
-    '<div class="mm-panel on" id="mm-panel"></div>' +
+    '<div class="mm-toast" id="mm-toast" role="status" aria-live="polite"></div>' +
+    '<div class="mm-evb" id="mm-evb" role="alert"></div><div class="mm-evc" id="mm-evc"></div>' +
+    '<div class="mm-panel on" id="mm-panel" role="dialog" aria-modal="true" aria-label="قائمة اللعبة"></div>' +
     '<button class="mm-phonebtn" id="mm-pb"></button>' +
     '<button class="mm-phonebtn mm-actbtn" id="mm-act"></button>' +
     '<button class="mm-phonebtn" id="mm-rotb" style="top:auto;bottom:128px;right:50%;transform:translateX(110%);font-size:15px;padding:8px 16px">⟳ لف ٩٠° (R)</button>' +
@@ -101,6 +102,7 @@ if (!mmRuntime.meta.ach || typeof mmRuntime.meta.ach !== 'object' || Array.isArr
 if (!mmRuntime.meta.daily || typeof mmRuntime.meta.daily !== 'object' || Array.isArray(mmRuntime.meta.daily)) mmRuntime.meta.daily = {};
 Object.keys(mmRuntime.meta.daily).forEach((k) => { if (!Number.isFinite(+mmRuntime.meta.daily[k])) delete mmRuntime.meta.daily[k]; else mmRuntime.meta.daily[k] = +mmRuntime.meta.daily[k]; });
 mmRuntime.meta.dailyBest = Number.isFinite(+mmRuntime.meta.dailyBest) && mmRuntime.meta.dailyBest != null ? +mmRuntime.meta.dailyBest : null;
+if (!mmRuntime.meta.gfx || typeof mmRuntime.meta.gfx !== 'object' || !['auto','low','medium','high','ultra'].includes(mmRuntime.meta.gfx.preset)) mmRuntime.meta.gfx = { preset: 'auto' };
 mmRuntime.paused = false;
 mmRuntime.toastT = 0;
     },

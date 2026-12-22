@@ -325,11 +325,23 @@ export function install_models(mmRuntime) {
     '118,190,72': P.shirt, '196,140,100': P.skin, '150,70,40': P.hair,
   });
 
+  // v2-25 phase4: crossfade state per person (seed-keyed; P objects are
+  // rebuilt every frame by callers, so identity cannot live on P itself).
+  const _animBlend = new Map();
   function drawModelPerson(P, LOD) {
-    if (!mmRuntime.MODELS_ON || LOD > 0) return false;
+    if (!mmRuntime.MODELS_ON) return false;
+    // LOD by quality preset: low keeps models close-only (weak devices),
+    // medium/high extend the model to LOD1 so the body does not swap
+    // abruptly at 5.2m, ultra keeps the model at every distance.
+    const preset = (mmRuntime.gfx && mmRuntime.gfx.preset) || 'auto';
+    const maxLod = preset === 'ultra' ? 2 : preset === 'low' ? 0 : 1;
+    if (LOD > maxLod) return false;
     ensureDecoded();
-    // هويات بصرية الموديل ما يعرفش يعملها (حجاب/فستان/مسن/عصاية): تفضل إجرائية
-    if (P.hairStyle === 'hijab' || P.style === 'dress' || P.elder || P.cane) return false;
+    // هويات بصرية الموديل ما يعرفش يعملها (فستان/مسن/عصاية): تفضل إجرائية.
+    // phase4 adds kid (head proportion headS) and bald (model has hair):
+    // procedural keeps their identity at every distance, no sudden swap.
+    if (P.style === 'dress' || P.elder || P.cane ||
+        P.hairStyle === 'bald' || (P.headS || 1) > 1.1) return false;
     const w = P.w || {};
     const mv = w.mv !== undefined ? w.mv : (P.moving ? 1 : 0);
     const t = P.t || 0, seed = P.seed || 0;
@@ -342,6 +354,9 @@ export function install_models(mmRuntime) {
       else if ((w.ang || 0) > 0.5 || (w.hold || 0) > 0.5) anim = 'Wait';
       else anim = 'Idle';
     }
+    // Talk (phase4): queue/counter conversation weight from animTick, or a
+    // waiting customer who is not angry; never overrides work animations.
+    if ((anim === 'Wait' || anim === 'Idle') && (w.talk || 0) > 0.5 && P.mood !== 'angry') anim = 'Talk';
     // مزج وقوف/مشي بحسب وزن الحركة الفعلي بدل القفز بين الحركتين
     if ((anim === 'Walk' || anim === 'Idle') && mv > 0.03 && mv < 0.97) {
       animB = anim === 'Walk' ? 'Idle' : 'Walk';
@@ -353,7 +368,26 @@ export function install_models(mmRuntime) {
     };
     const movingAnim = anim === 'Walk' || anim === 'Run' || anim === 'PushCart' || anim === 'Carry';
     const time = movingAnim ? cyc(anim) : t + seed;
-    const timeB = animB === 'Walk' ? cyc('Walk') : t + seed;
+    let timeB = animB === 'Walk' ? cyc('Walk') : t + seed;
+    // Crossfade on any animation change (0.28s) instead of a hard pose jump.
+    // Walk/Idle weight blending above already covers locomotion, so only
+    // blend when that path is not active.
+    if (!animB) {
+      const bkey = (P.modelKind || 'shopper') + '|' + seed;
+      const prev = _animBlend.get(bkey);
+      if (!prev || prev.anim !== anim) {
+        if (prev && prev.anim && MODELS.shopper.anims[prev.anim]) {
+          _animBlend.set(bkey, { anim, from: prev.anim, t0: t });
+        } else _animBlend.set(bkey, { anim, from: null, t0: t });
+        if (_animBlend.size > 256) _animBlend.clear();
+      }
+      const cur = _animBlend.get(bkey);
+      if (cur && cur.from && t - cur.t0 < 0.28) {
+        animB = cur.from; wB = 1 - Math.max(0, (t - cur.t0) / 0.28);
+        timeB = (animB === 'Walk' || animB === 'Run' || animB === 'PushCart' || animB === 'Carry')
+          ? cyc(animB) : t + seed;
+      }
+    }
     P = Object.assign({ x: 0, z: 0, yaw: 0 }, P);
     const s = P.scale || 1, ms = 1.18 * s;   // 1.43م × 1.18 ≈ 1.69م
     const kind = P.modelKind === 'cashier' ? 'cashier' : 'shopper';
@@ -378,6 +412,49 @@ export function install_models(mmRuntime) {
     if (P.glasses) box(0, 1.47, 0.235, 0.3, 0.045, 0.02, '#2c2c34');
     if (P.bag) { box(-0.36, 0.82, 0.02, 0.1, 0.24, 0.22, P.bag); box(0, 1.12, 0.14, 0.025, 0.5, 0.02, '#4a3b2a'); }
     if (P.pack) box(0, 1.14, -0.26, 0.32, 0.38, 0.15, P.pack, { region: mmRuntime.regionLight(P.x), grad: true });
+    // ---- phase4 identity overlays: real variety beyond recolor ----
+    // Hair silhouette per hairStyle (model hair is one shape), clothing
+    // construction per style, beard and face expression at close range.
+    // All procedural boxes over the model; recolor palette untouched.
+    if (LOD === 0) {
+      const hs = P.hairStyle || 'short', hairC = P.hair || '#1b1b1b';
+      if (hs === 'bun') box(0, 1.685, -0.13, 0.13, 0.12, 0.13, hairC);
+      else if (hs === 'pony') { box(0, 1.62, -0.22, 0.13, 0.13, 0.13, hairC);
+        box(0, 1.34, -0.27, 0.11, 0.42, 0.11, hairC); }
+      else if (hs === 'long') { for (const sd of [-1, 1]) box(0.19 * sd, 1.28, -0.05, 0.09, 0.5, 0.2, hairC);
+        box(0, 1.3, -0.19, 0.34, 0.52, 0.08, hairC); }
+      else if (hs === 'bob') { for (const sd of [-1, 1]) box(0.2 * sd, 1.42, -0.02, 0.09, 0.3, 0.24, hairC); }
+      else if (hs === 'curly' || hs === 'afro') {
+        const rr = hs === 'afro' ? 0.24 : 0.19;
+        for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283;
+          box(Math.cos(a) * rr, 1.66 + Math.sin(a * 2) * 0.03, Math.sin(a) * rr - 0.03, 0.15, 0.14, 0.15, hairC); } }
+      else if (hs === 'buzz') box(0, 1.665, -0.02, 0.34, 0.07, 0.34, hairC);
+      else if (hs === 'sidepart') box(-0.07, 1.7, 0.08, 0.24, 0.08, 0.2, hairC);
+      if (P.beard) { box(0, 1.335, 0.17, 0.24, 0.16, 0.1, hairC);
+        box(0, 1.42, 0.225, 0.16, 0.04, 0.04, hairC); }
+      const st = P.style || 'tee';
+      if (st === 'stripe') { for (let k = 0; k < 3; k++)
+        box(0, 0.92 + k * 0.16, 0.165, 0.4, 0.05, 0.03, P.stripe || '#f4efe2'); }
+      else if (st === 'jacket') { box(0, 1.08, 0.17, 0.16, 0.46, 0.03, P.inner || '#f4efe2');
+        box(0, 1.08, 0.19, 0.025, 0.46, 0.02, '#2b2b30');
+        for (const sd of [-1, 1]) box(0.15 * sd, 1.3, 0.13, 0.12, 0.07, 0.12, P.shirt); }
+      else if (st === 'hoodie') { box(0, 1.42, -0.2, 0.3, 0.16, 0.14, P.shirt);
+        box(0, 0.94, 0.17, 0.24, 0.12, 0.03, P.shirt);
+        for (const sd of [-1, 1]) box(0.05 * sd, 1.18, 0.19, 0.02, 0.16, 0.02, '#f4efe2'); }
+      else if (st === 'vest') { for (const sd of [-1, 1])
+        box(0.13 * sd, 1.1, 0.165, 0.14, 0.44, 0.03, P.apron || '#2a9d8f'); }
+      else if (st === 'shorts') { for (const sd of [-1, 1])
+        box(0.11 * sd, 0.42, 0.02, 0.17, 0.3, 0.2, P.skin); }
+      // face expression: brows + mouth (angry / happy / talking)
+      if (P.mood === 'angry' || P.mood === 'happy' || anim === 'Talk') {
+        for (const sd of [-1, 1])
+          box(0.085 * sd, 1.545, 0.235, 0.11, 0.025, 0.02, hairC);
+        const mo = anim === 'Talk' ? 0.035 + 0.03 * Math.abs(Math.sin(t * 9 + seed))
+          : P.mood === 'happy' ? 0.045 : 0.02;
+        box(0, 1.375, 0.24, P.mood === 'happy' ? 0.11 : 0.08, mo, 0.02,
+          P.mood === 'angry' ? '#5b2b2b' : '#8c4a45');
+      }
+    }
     if (P.basketOn && (w.hold || 0) > 0.35) {
       const bp = LP(0, 0.62, 0.36);
       drawModel('basket', bp[0], bp[1], bp[2], yaw, 1.05 * s, 1.05 * s, 1.05 * s,

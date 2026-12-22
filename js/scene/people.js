@@ -24,6 +24,7 @@ function drawPerson(P) {
   const w = P.w || {};
   const mv = w.mv !== undefined ? w.mv : (P.moving ? 1 : 0);
   const wHold = w.hold || 0, wCar = w.car || 0, wOff = w.off || 0, wAng = w.ang || 0, wWave = w.wave || 0;
+  const wTalk = w.talk || 0, wWait = w.wait || 0;   // phase4 visual weights
   const ph = P.phase || 0;
   const bw = P.build || 1, hsc = P.headS || 1, LOD = P.lod === undefined ? autoLod : P.lod;
   const skin = P.skin, shirt = P.shirt, pants = P.pants, shoe = P.shoe, hair = P.hair;
@@ -58,7 +59,7 @@ function drawPerson(P) {
     legs.push({ side, swing, bend, hip, knee, ankle });
   }
   const drop = Math.min(0, 0.10 - minAnkle);
-  const swayX = Math.sin(ph) * 0.013 * mv;
+  const swayX = Math.sin(ph) * 0.013 * mv + Math.sin(t * 1.6 + seed) * 0.016 * wWait * (1 - mv);
   const WP = (l) => [P.x + (l[0] * cy + l[2] * sy) * s, l[1] * s + P.hop, P.z + (-l[0] * sy + l[2] * cy) * s];
   const LP = (l) => WP([l[0] + swayX, l[1] + drop, l[2]]);
   const SZ = (v) => [v[0] * s, v[1] * s, v[2] * s];
@@ -110,7 +111,7 @@ function drawPerson(P) {
     // فستان/عباية: جونلة مخروطية، الرجلين مستخبية، والجزمة بس بتظهر
     const ky = 0.55 + drop * 0.5;
     frustum(...WP([swayX, ky, 0]), 0.46 * s * bw, 0.34 * s, 0.30 * s * bw, 0.21 * s, 0.60 * s, yaw + hipTw * 0.4, P.skirt || shirt, { region, grad: true });
-    boxR(...WP([swayX, 0.14 + drop * 0.3, 0]), ...SZ([0.47 * bw, 0.02, 0.35]), yaw + hipTw * 0.4, 0, 0, P.trim || '#f4efe2', R);
+    boxR(...WP([swayX, 0.17 + drop * 0.3, 0]), ...SZ([0.44 * bw, 0.025, 0.32]), yaw + hipTw * 0.4, 0, 0, P.trim || '#f4efe2', R);
   } else {
     boxR(...WP([swayX, 0.835 + drop, 0]), ...SZ([0.30 * bw, 0.13, 0.205]), yaw + hipTw, 0, 0, pants, R);
   }
@@ -147,6 +148,21 @@ function drawPerson(P) {
     ub(0, 0.88, fz(0.3) + 0.024, 0.16, 0.1, 0.014, 0, 0, '#efe4cf');
   }
   if (P.tag) ub(0.1 * bw, 1.12, fz(0.65) + 0.02, 0.07, 0.04, 0.012, 0, 0, '#fff');
+  // phase4 garment construction (close range): buttons, pockets, seams,
+  // dress hem band, sleeve cuffs — identity detail, no logic change.
+  if (!LOD) {
+    const seam = mmRuntime.mixc(rgbOf(shirt), [0, 0, 0], 0.22);
+    for (let k = 0; k < 3; k++) ub(0, 0.95 + k * 0.13, fz(0.35 + k * 0.28) + 0.012, 0.022, 0.022, 0.012, 0, 0, seam);
+    for (const sd of [-1, 1]) {
+      ub(0.11 * sd * bw, 0.9, fz(0.22) + 0.01, 0.09, 0.07, 0.012, 0, 0, seam);
+      if (!dress) ub(0.085 * sd * bw, 0.62, 0.1, 0.08, 0.1, 0.014, 0, 0,
+        mmRuntime.mixc(rgbOf(pants), [0, 0, 0], 0.18));
+    }
+    if (dress) {
+      ub(0, 0.3, 0.16, 0.4 * bw, 0.035, 0.02, 0, 0, P.trim || '#f4efe2');
+      ub(0, 0.86, fz(0.18) + 0.014, 0.3 * bw, 0.045, 0.016, 0, 0, P.trim || '#f4efe2');
+    }
+  }
 
   // ---- الأذرع ----
   const shY = 1.165;
@@ -231,6 +247,11 @@ function drawPerson(P) {
   } else if (ang) {
     hbf(0, mY - 0.008, 0.163, 0.07, 0.022, 0.02, 0, 0, '#5b2b2b');
     for (const sd of [-1, 1]) hbf(0.034 * sd, mY - 0.02, 0.162, 0.034, 0.016, 0.02, 0, 0.5 * sd, '#5b2b2b');
+  } else if (wTalk > 0.3) {
+    // talking: mouth opens/closes, slight head nod handled by lookP callers
+    const mo = 0.02 + 0.035 * Math.abs(Math.sin(t * 9 + seed)) * wTalk;
+    hbf(0, mY, 0.163, 0.06, mo, 0.02, 0, 0, '#5a1f22');
+    hbf(0, mY + mo / 2, 0.168, 0.05, 0.012, 0.012, 0, 0, '#fdfaf5');
   } else {
     hbf(0, mY, 0.163, 0.065, 0.02, 0.02, 0, 0, '#9a524b');
     for (const sd of [-1, 1]) hbf(0.034 * sd, mY + 0.004, 0.16, 0.024, 0.016, 0.02, 0, -0.35 * sd, '#9a524b');
@@ -244,10 +265,10 @@ function drawPerson(P) {
     }
     hb(0, -0.075, 0.172, 0.12, 0.028, 0.03, 0, 0, bc, { region, bias: -0.035, noedge: 1 });   // شنب
   }
-  // الشعر / الطرحة / الكاب
-  const hs = P.hairStyle || 'short';
+  // الشعر / الكاب
+  const hs = (P.hairStyle && P.hairStyle !== 'hijab') ? P.hairStyle : (P.hairStyle === 'hijab' ? 'long' : 'short'); // v2-25: لا محجبة خالص
   const HB = (rx, ry, rz, cx2, cy2, cz2, o) => ball(...HP(cx2, cy2, cz2), rx * hsc * s, ry * hsc * s, rz * hsc * s, hair, Object.assign({ seg: 10, rings: 4, region }, o));
-  if (LOD > 1 && hs !== 'hijab') { HB(0.2, 0.15, 0.192, 0, 0.055, -0.025, { lat0: 0.12, seg: 8, rings: 3 }); hb(0, -0.02, -0.15, 0.31, 0.26, 0.075, 0, 0, hair); }
+  if (LOD > 1) { HB(0.2, 0.15, 0.192, 0, 0.055, -0.025, { lat0: 0.12, seg: 8, rings: 3 }); hb(0, -0.02, -0.15, 0.31, 0.26, 0.075, 0, 0, hair); }
   else if (hs === 'short' || hs === 'sidepart' || hs === 'bun' || hs === 'long' || hs === 'pony' || hs === 'bob') {
     HB(0.2, 0.15, 0.192, 0, 0.055, -0.025, { lat0: 0.12 });
     hb(0, -0.02, -0.15, 0.31, 0.26, 0.075, 0, 0, hair);
@@ -270,11 +291,6 @@ function drawPerson(P) {
     hb(0, -0.02, -0.15, 0.3, 0.2, 0.07, 0, 0, hair);
     for (const sd of [-1, 1]) hb(0.183 * sd, 0.02, -0.03, 0.04, 0.1, 0.2, 0, 0, hair);
     HB(0.19, 0.08, 0.18, 0, 0.1, -0.06, { lat0: 0.5, seg: 8, rings: 2 });
-  } else if (hs === 'hijab') {
-    ball(...HP(0, 0.0, -0.008), 0.218 * hsc * s, 0.232 * hsc * s, 0.207 * hsc * s, P.veil, { seg: 10, rings: 5, lat0: -0.42, region });
-    for (const sd of [-1, 1]) hb(0.19 * sd, -0.2, -0.04, 0.06, 0.33, 0.21, 0, 0, P.veil);
-    ub(0, 1.07, 0.108, 0.37, 0.28, 0.075, 0, 0, P.veil);
-    hb(0, 0.085, 0.176, 0.25, 0.03, 0.03, 0, 0, mmRuntime.mixc(rgbOf(P.veil), [0, 0, 0], 0.15), { region, bias: -0.02, noedge: 1 });
   }
   if (P.cap) {
     ball(...HP(0, 0.09, -0.02), 0.2 * hsc * s, 0.13 * hsc * s, 0.192 * hsc * s, P.cap, { seg: 10, rings: 3, lat0: 0.14, region });
@@ -299,6 +315,9 @@ function drawPerson(P) {
     ub(-0.205 * bw - 0.05, 0.795, 0.02, 0.105, 0.04, 0.205, 0, 0, mmRuntime.mixc(rgbOf(P.bag), [0, 0, 0], 0.22));
   }
   if (P.pack) {
+    if (!LOD) for (const sd of [-1, 1])   // phase4 backpack shoulder straps
+      ub(0.1 * sd, 1.12, fz(0.62) + 0.012, 0.045, 0.3, 0.014, 0, 0.12 * sd,
+        mmRuntime.mixc(rgbOf(P.pack), [0, 0, 0], 0.25));
     ub(0, 1.04, -0.185, 0.3, 0.36, 0.14, 0, 0, P.pack, { region, grad: true });
     ub(0, 0.96, -0.26, 0.18, 0.12, 0.03, 0, 0, mmRuntime.mixc(rgbOf(P.pack), [0, 0, 0], 0.2));
   }
@@ -346,7 +365,6 @@ mmRuntime.SHIRTS = ['#e4572e', '#17a398', '#f3a712', '#4f6bed', '#a23b72', '#6a9
 mmRuntime.PANTS = ['#2d3047', '#3b4a6b', '#5c4033', '#37474f', '#4a4e69', '#7a5c3e'];
 mmRuntime.HAIRS = ['#1b1b1b', '#3d2413', '#8b5a2b', '#211a14', '#c9a227', '#6b3a1f'];
 mmRuntime.SHOES = ['#26262b', '#4a2f1e', '#e8e8e8', '#6b4a2a', '#2f3e46'];
-mmRuntime.VEILS = ['#e06c9f', '#7a5cc4', '#2f8f83', '#c9a227', '#8d6e63'];
 mmRuntime.INNERS = ['#f4efe2', '#e9d8a6', '#bde0fe', '#ffd6a5', '#cdb4db'];
 mmRuntime._ez = (a, b, k) => a + (b - a) * k;
     },

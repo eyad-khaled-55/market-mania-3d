@@ -2,7 +2,7 @@
 // so the game works at a domain root OR any subpath (e.g. /market-mania/).
 // Bump CACHE on every release that changes ANY precached file (index, css, js, icons):
 // cache-first serving means an unbumped release would keep serving the old code.
-const CACHE = 'market-mania-v2-24-visual-ux';
+const CACHE = 'market-mania-v2-25-photoreal'; // local dev build, not published
 const PRECACHE = [
   './index.html',
   './manifest.webmanifest',
@@ -24,6 +24,7 @@ const PRECACHE = [
   './js/engine/camera.js',
   './js/engine/canvas-fallback.js',
   './js/engine/geometry.js',
+  './js/engine/graphics-foundation.js',
   './js/engine/lighting.js',
   './js/engine/renderer.js',
   './js/engine/shaders.js',
@@ -79,6 +80,29 @@ const PRECACHE = [
   './js/ui/shop-ui.js',
   './js/ui/town-ui.js',
   './js/ui/ui-state.js',
+  './js/three/state-adapter.js',
+  './js/three/materials.js',
+  './js/three/products3d.js',
+  './js/three/characters3d.js',
+  './js/three/environment3d.js',
+  './js/three/bays3d.js',
+  './js/three/checkout3d.js',
+  './js/three/view.js',
+  './vendor/three.module.js',
+  './vendor/three.core.js',
+  './vendor/THREE-LICENSE-MIT.txt',
+  './vendor/addons/loaders/GLTFLoader.js',
+  './vendor/addons/utils/SkeletonUtils.js',
+  './vendor/addons/utils/BufferGeometryUtils.js',
+  './vendor/addons/environments/RoomEnvironment.js',
+  './vendor/addons/objects/Reflector.js',
+  './assets/textures/floor_tiles_06_diff_1k.jpg',
+  './assets/textures/floor_tiles_06_nor_gl_1k.jpg',
+  './assets/textures/floor_tiles_06_arm_1k.jpg',
+  './assets/textures/plastered_wall_02_diff_1k.jpg',
+  './assets/textures/plastered_wall_02_nor_gl_1k.jpg',
+  './assets/textures/plastered_wall_02_arm_1k.jpg',
+  './assets/characters/manifest.json',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
   './icons/icon-512.png',

@@ -50,8 +50,8 @@ function frame(now) {
       mmRuntime.qAvg += (Math.min(raw, 0.1) - mmRuntime.qAvg) * 0.05;
       mmRuntime.qTime += raw;
       if (mmRuntime.qTime > 2.0) {
-        if (mmRuntime.qAvg > 0.034 && mmRuntime.qLevel < mmRuntime.qLevels.length - 1) { mmRuntime.qLevel++; mmRuntime.qTime = 0; resize(); }
-        else if (mmRuntime.qAvg < 0.0185 && mmRuntime.qLevel > 0 && mmRuntime.qTime > 12) { mmRuntime.qLevel--; mmRuntime.qTime = 0; mmRuntime.qAvg = 0.02; resize(); }
+        if (mmRuntime.qAvg > 0.034 && mmRuntime.qLevel < Math.min(mmRuntime.qLevels.length - 1, mmRuntime.gfx ? mmRuntime.gfx.qMax : 3)) { mmRuntime.qLevel++; mmRuntime.qTime = 0; resize(); }
+        else if (mmRuntime.qAvg < 0.0185 && mmRuntime.qLevel > (mmRuntime.gfx ? Math.min(mmRuntime.gfx.qMin, mmRuntime.qLevels.length - 1) : 0) && mmRuntime.qTime > 12) { mmRuntime.qLevel--; mmRuntime.qTime = 0; mmRuntime.qAvg = 0.02; resize(); }
         else if (mmRuntime.qTime > 12) mmRuntime.qTime = 3;
       }
     }

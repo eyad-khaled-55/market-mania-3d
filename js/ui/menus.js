@@ -131,22 +131,27 @@ function showStart() {
 
 function confirmPanel(title, msg, yesTxt, yes, no) {
     const { setPanel } = mmRuntime;
-    setPanel('<h2>' + title + '</h2><p>' + msg + '</p><div class="mm-row2" style="max-width:340px"><button class="mm-btn2" id="mm-no">لأ، رجوع</button><button class="mm-btn2" id="mm-yes" style="border-color:#ff9a86;color:#ffb3a3">' + yesTxt + '</button></div>');
+    setPanel('<section class="mm-dialog" role="alertdialog" aria-label="' + title + '"><h2>' + title + '</h2><p>' + msg + '</p><div class="mm-row2"><button class="mm-btn2" id="mm-no">لأ، رجوع</button><button class="mm-btn2 mm-danger" id="mm-yes">' + yesTxt + '</button></div></section>');
     mmRuntime.box.querySelector('#mm-no').onclick = no; mmRuntime.box.querySelector('#mm-yes').onclick = yes;
+    mmRuntime.box.querySelector('#mm-no').focus();   // الافتراضي الآمن أولًا للكيبورد
   }
 
 function showSettings(back) {
     const { setPanel, saveMeta, sndSetOn, sndInit, snd } = mmRuntime;
-    setPanel('<h2>⚙️ الإعدادات</h2>' +
-      '<div class="mm-set"><span>🔊 الصوت</span><button class="mm-btn2" id="s-snd">' + (mmRuntime.meta.sound ? 'شغال' : 'مقفول') + '</button></div>' +
+    setPanel('<section class="mm-dialog mm-settings"><h2>⚙️ الإعدادات</h2>' +
+      '<div class="mm-set"><span>🔊 الصوت</span><button class="mm-btn2 mm-toggle" id="s-snd" aria-pressed="' + !!mmRuntime.meta.sound + '">' + (mmRuntime.meta.sound ? 'شغال' : 'مقفول') + '</button></div>' +
       '<div class="mm-note">خطوات، كاشير، باب، كراتين، وموسيقى هادية · كلها متولّدة جوه اللعبة</div>' +
-      '<div class="mm-set"><span>👀 حساسية النظر</span><input type="range" id="s-sens" min="40" max="200" value="' + Math.round(mmRuntime.meta.sens * 100) + '"><b id="s-sv">' + mmRuntime.meta.sens.toFixed(1) + '×</b></div>' +
-      '<div class="mm-set"><span>🎓 التعليم في المحل الجديد</span><button class="mm-btn2" id="s-tut">' + (mmRuntime.meta.tutDone ? 'متخطّي' : 'هيشتغل') + '</button></div>' +
-      '<div class="mm-row2" style="max-width:420px"><button class="mm-btn2" id="s-reset" style="border-color:#ff9a86;color:#ffb3a3">🗑️ مسح التقدم</button><button class="mm-btn" id="s-back" style="font-size:15px;padding:8px 20px">رجوع</button></div>');
+      '<div class="mm-set"><span>👀 حساسية النظر</span><input type="range" id="s-sens" aria-label="حساسية النظر" min="40" max="200" value="' + Math.round(mmRuntime.meta.sens * 100) + '"><b id="s-sv">' + mmRuntime.meta.sens.toFixed(1) + '×</b></div>' +
+      '<div class="mm-set"><span>🎨 جودة الجرافيك</span><button class="mm-btn2 mm-toggle" id="s-gfx">' + (mmRuntime.GFX_LABELS && mmRuntime.gfx ? mmRuntime.GFX_LABELS[mmRuntime.gfx.preset] : 'تلقائي') + '</button></div>' +
+      '<div class="mm-note">منخفضة بتطفي الظلال والانعكاسات خالص · فائقة للأجهزة القوية بس · الإعدادات بتتحفظ تلقائيًا</div>' +
+      '<div class="mm-set"><span>🎓 التعليم في المحل الجديد</span><button class="mm-btn2 mm-toggle" id="s-tut" aria-pressed="' + !mmRuntime.meta.tutDone + '">' + (mmRuntime.meta.tutDone ? 'متخطّي' : 'هيشتغل') + '</button></div>' +
+      '<div class="mm-row2"><button class="mm-btn2 mm-danger" id="s-reset">🗑️ مسح التقدم</button><button class="mm-btn" id="s-back">رجوع</button></div></section>');
     mmRuntime.panel.classList.add('menu');
-    mmRuntime.box.querySelector('#s-snd').onclick = (e) => { mmRuntime.meta.sound = !mmRuntime.meta.sound; saveMeta(); sndSetOn(mmRuntime.meta.sound); sndInit(); if (mmRuntime.meta.sound) snd('ding'); e.target.textContent = mmRuntime.meta.sound ? 'شغال' : 'مقفول'; };
+    mmRuntime.box.querySelector('#s-snd').onclick = (e) => { mmRuntime.meta.sound = !mmRuntime.meta.sound; saveMeta(); sndSetOn(mmRuntime.meta.sound); sndInit(); if (mmRuntime.meta.sound) snd('ding'); e.target.textContent = mmRuntime.meta.sound ? 'شغال' : 'مقفول'; e.target.setAttribute('aria-pressed', !!mmRuntime.meta.sound); };
     mmRuntime.box.querySelector('#s-sens').oninput = (e) => { mmRuntime.meta.sens = +e.target.value / 100; mmRuntime.box.querySelector('#s-sv').textContent = mmRuntime.meta.sens.toFixed(1) + '×'; saveMeta(); };
-    mmRuntime.box.querySelector('#s-tut').onclick = (e) => { mmRuntime.meta.tutDone = !mmRuntime.meta.tutDone; if (!mmRuntime.meta.tutDone) mmRuntime.meta.tutSeen = false; saveMeta(false, true); e.target.textContent = mmRuntime.meta.tutDone ? 'متخطّي' : 'هيشتغل'; };
+    mmRuntime.box.querySelector('#s-tut').onclick = (e) => { mmRuntime.meta.tutDone = !mmRuntime.meta.tutDone; if (!mmRuntime.meta.tutDone) mmRuntime.meta.tutSeen = false; saveMeta(false, true); e.target.textContent = mmRuntime.meta.tutDone ? 'متخطّي' : 'هيشتغل'; e.target.setAttribute('aria-pressed', !mmRuntime.meta.tutDone); };
+    const gfxBtn = mmRuntime.box.querySelector('#s-gfx');
+    if (gfxBtn) gfxBtn.onclick = (e) => { const order = mmRuntime.GFX_PRESETS || ['auto']; const cur = mmRuntime.gfx ? mmRuntime.gfx.preset : 'auto'; const next = order[(order.indexOf(cur) + 1) % order.length]; mmRuntime.setGfxPreset(next, true); e.target.textContent = mmRuntime.GFX_LABELS[next]; };
     mmRuntime.box.querySelector('#s-back').onclick = back;
     mmRuntime.box.querySelector('#s-reset').onclick = () => confirmPanel('تمسح كل التقدم؟', 'المحل المحفوظ وأعلى نتيجة والإنجازات ونتايج التحدي والتعليم هيرجعوا من الأول. مش هينفع تتراجع.', 'امسح كله', resetAll, () => showSettings(back));
   }

@@ -1,7 +1,6 @@
 # Market Mania 3D
 
-لعبة إدارة سوبر ماركت بـVanilla JavaScript ES Modules، من غير build step أو مكتبات أو محرك بديل.
-المحرك WebGL2 مخصص، ومعه Canvas fallback وWeb Audio وPWA تعمل offline.
+لعبة إدارة سوبر ماركت. v2-25: طبقة عرض Three.js واقعية (شخصيات Ara/MakeHuman CC0 من تصميمنا، خامات PBR من Poly Haven CC0، منتجات بملصقات عربية) فوق منطق اللعب نفسه دون أي تغيير اقتصاد/حفظ. المحرك السابق WebGL2/Canvas متاح بـ`?three=0` أو عند فشل WebGL. PWA تعمل offline؛ موديلات الشخصيات تُخزَّن عند أول تحميل.
 
 ## التشغيل
 الموديولات تحتاج HTTP: شغّل أي خادم ثابت من جذر المشروع وافتح `index.html`.

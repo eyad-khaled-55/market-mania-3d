@@ -25,6 +25,7 @@ import { install_glBuffers } from './engine/webgl-buffers.js';
 import { install_glTextures } from './engine/webgl-textures.js';
 import { install_glCamera } from './engine/webgl-camera.js';
 import { install_renderer } from './engine/renderer.js';
+import { install_graphics } from './engine/graphics-foundation.js';
 import { install_dom } from './core/dom-and-meta.js';
 import { install_goals } from './systems/goals-and-tutorial.js';
 import { install_state } from './core/game-state.js';
@@ -64,6 +65,7 @@ import { install_firstPerson } from './scene/first-person.js';
 import { install_shelves } from './systems/shelves-and-aim.js';
 import { install_render } from './scene/render-and-hud.js';
 import { install_loop } from './core/loop-and-hooks.js';
+import { install_threeView } from './three/view.js'; // v2-25 photoreal view layer (read-only)
 
 const mmRuntime = createRuntime();
 const glRuntime = createGlRuntime();
@@ -92,6 +94,7 @@ const modules = {
   glTextures: install_glTextures(mmRuntime, glRuntime),
   glCamera: install_glCamera(mmRuntime, glRuntime),
   renderer: install_renderer(mmRuntime, glRuntime),
+  graphics: install_graphics(mmRuntime, glRuntime),
   dom: install_dom(mmRuntime),
   goals: install_goals(mmRuntime),
   state: install_state(mmRuntime),
@@ -130,6 +133,7 @@ const modules = {
   firstPerson: install_firstPerson(mmRuntime),
   shelves: install_shelves(mmRuntime),
   render: install_render(mmRuntime),
+  threeView: install_threeView(mmRuntime),
   loop: install_loop(mmRuntime),
 };
 modules.config.init();
@@ -156,6 +160,7 @@ modules.glBuffers.init();
 modules.glTextures.init();
 modules.glCamera.init();
 modules.renderer.init();
+modules.graphics.init();
 mmRuntime.GLR = glRuntime.R;
 
 function startGame(root, opts) {
@@ -199,6 +204,7 @@ function startGame(root, opts) {
   modules.firstPerson.init();
   modules.shelves.init();
   modules.render.init();
+  modules.threeView.init(); // falls back to previous renderer on failure / ?three=0
   return modules.loop.init();
 }
 

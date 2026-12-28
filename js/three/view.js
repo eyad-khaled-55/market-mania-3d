@@ -14,6 +14,7 @@ import { CharacterPool } from './characters3d.js';
 import { mat, box, cyl, setTextureQuality, setPbrEnabled } from './materials.js';
 import { productMesh } from './products3d.js';
 import { loadSupermarketModel } from './supermarket-model.js';
+import { buildCinematic } from './cinematic.js'; // v2-28 ten cinematic techniques
 
 export function install_threeView(mm) {
   const view = {
@@ -34,12 +35,12 @@ export function install_threeView(mm) {
       const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.08;
+      renderer.toneMappingExposure = 1.12; // v2-28 ACES exposure for golden hour
       renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap; // v2-28 soft shadows
       const scene = new THREE.Scene();
       scene.background = new THREE.Color('#b9d9ee');
-      scene.fog = new THREE.Fog('#c8d6dd', 42, 130);
+      scene.fog = new THREE.FogExp2('#c8d6dd', 0.006); // v2-28 volumetric-fog approx
       const camera = new THREE.PerspectiveCamera(56, 1.6, 0.08, 220);
       const pmrem = new THREE.PMREMGenerator(renderer);
       const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -50,7 +51,8 @@ export function install_threeView(mm) {
       sun.position.set(10, 16, -14);
       sun.castShadow = true;
       sun.shadow.bias = -0.0004;
-      sun.shadow.normalBias = 0.02;
+      sun.shadow.normalBias = 0.03;
+      sun.shadow.radius = 6; // soft shadow penumbra
       scene.add(sun); scene.add(sun.target);
       const fill = new THREE.DirectionalLight('#dfeaf5', 0.35);
       fill.position.set(-12, 10, 12); scene.add(fill);
@@ -66,11 +68,12 @@ export function install_threeView(mm) {
       const chars = new CharacterPool(charsGroup, mm);
       chars.loadManifest();
       loadSupermarketModel(scene);
+      const cinematic = buildCinematic(mm); scene.add(cinematic.group);
       const dynGroup = new THREE.Group(); scene.add(dynGroup);
 
       Object.assign(view, {
         canvas, renderer, scene, camera, envTex, hemi, sun, fill,
-        envGroup, doors, bays, cartonsGroup, checkout, chars, dynGroup,
+        envGroup, doors, bays, cartonsGroup, checkout, chars, dynGroup, cinematic,
         envSig: null, baySig: null, cartonSig: null, dirtSig: null,
         qualityKey: null, reflector: null, reflectorSize: 0,
         glbSet: new Set(), glbSetAt: 0, hoverUnit: null,
@@ -126,6 +129,7 @@ export function install_threeView(mm) {
     view.scene.environmentIntensity = q.env;
     setTextureQuality(q.aniso);
     setPbrEnabled(q.textures);
+    if (view.cinematic) view.cinematic.setQuality(q.tier);
     // floor reflection (real Reflector under a translucent PBR floor)
     if (view.reflector && view.reflectorSize !== q.reflection) {
       view.scene.remove(view.reflector);
@@ -328,11 +332,16 @@ export function install_threeView(mm) {
     // day cycle light/sky
     const dayFrac = Math.min(1, Math.max(0, 1 - snap.g.timeLeft / mm.CONFIG.daySeconds));
     const dusk = Math.min(1, Math.max(0, (dayFrac - 0.55) / 0.35));
-    view.sun.intensity = 2.0 - dusk * 0.9;
-    view.sun.color.setHSL(0.1 - dusk * 0.04, 0.55, 0.72 - dusk * 0.08);
-    view.hemi.intensity = 0.85 - dusk * 0.25;
-    view.scene.background.setHSL(0.58 - dusk * 0.1, 0.45, 0.78 - dusk * 0.3);
+    // v2-28 Golden Hour: warm low sun raking in through the facade as the
+    // day ends; ACES exposure lifts slightly to hold the highlights.
+    view.sun.intensity = 2.1 - dusk * 0.55;
+    view.sun.color.setHSL(0.105 - dusk * 0.045, 0.62 + dusk * 0.3, 0.74 - dusk * 0.13);
+    view.hemi.intensity = 0.85 - dusk * 0.22;
+    view.hemi.color.setHSL(0.09, 0.5 + dusk * 0.25, 0.88 - dusk * 0.1);
+    view.renderer.toneMappingExposure = 1.10 + dusk * 0.10;
+    view.scene.background.setHSL(0.58 - dusk * 0.16, 0.45 + dusk * 0.35, 0.78 - dusk * 0.28);
     view.scene.fog.color.copy(view.scene.background);
+    view.scene.fog.density = (q.tier === 'low' ? 0.0035 : 0.0055) + dusk * 0.0045;
     // shadow frustum follows open stage
     const R = snap.stage, sc = view.sun.shadow.camera;
     const ext = Math.max(R.x1 - R.x0, R.z1 - R.z0) * 0.62;
@@ -341,7 +350,9 @@ export function install_threeView(mm) {
       sc.near = 1; sc.far = 60; sc.updateProjectionMatrix();
     }
     view.sun.target.position.set((R.x0 + R.x1) / 2, 0, (R.z0 + R.z1) / 2);
-    view.sun.position.set((R.x0 + R.x1) / 2 + 12, 18, (R.z0 + R.z1) / 2 - 14);
+    // sun drops toward the facade (north, -z) and west as golden hour comes
+    view.sun.position.set((R.x0 + R.x1) / 2 + 12 - dusk * 16,
+      18 - dusk * 11.5, (R.z0 + R.z1) / 2 - 14 - dusk * 6);
 
     applyQuality(q, snap);
 
@@ -376,6 +387,7 @@ export function install_threeView(mm) {
       view.scene.add(view.dirtGroup);
     }
     view.doors.userData.update();
+    if (view.cinematic) view.cinematic.update(snap.clock, dusk, Math.max(0.001, snap.fdt));
     view.checkout.update(snap);
     dynamicProps(snap);
 

@@ -21,8 +21,12 @@ export function buildEnvironment(mm, snap) {
   // ---- floors ----
   const floorMat = pbrMaterial('floor', snap.floor.a, W / 1.5, D / 1.5, 0.55);
   floorMat.roughness = 0.32; floorMat.envMapIntensity = 0.8;
-  const floor = plane(root, cx, 0, cz, W, D, floorMat, { rx: -Math.PI / 2 });
+  // v2-28: segmented floor so the PBR displacement map has vertices to move
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D, 80, 56), floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(cx, 0, cz);
   floor.receiveShadow = true;
+  root.add(floor);
   root.userData.floorMat = floorMat;
   // storage concrete
   plane(root, (SR.x0 + SR.x1) / 2, 0.004, (SR.z0 + SR.z1) / 2, SR.x1 - SR.x0, SR.z1 - SR.z0,

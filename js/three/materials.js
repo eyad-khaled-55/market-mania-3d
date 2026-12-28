@@ -31,6 +31,8 @@ export function mat(color, rough = 0.8, metal = 0, opts = {}) {
     emissive: opts.emissive || 0x000000, emissiveIntensity: opts.emissiveIntensity ?? 1,
     transparent: (opts.opacity ?? 1) < 1, opacity: opts.opacity ?? 1,
     side: opts.double ? THREE.DoubleSide : THREE.FrontSide,
+    // v2-28 PBR: metals pick up the room environment, dielectrics stay soft
+    envMapIntensity: opts.envMapIntensity ?? (metal > 0.5 ? 1.15 : metal > 0.1 ? 0.8 : 0.55),
   });
   if (!opts.fresh) matCache.set(key, m);
   return m;
@@ -49,6 +51,9 @@ export const MAT = {
   cardboard: () => mat('#c8955a', 0.95, 0),
   glass: () => new THREE.MeshPhysicalMaterial({
     color: '#cfe8f2', roughness: 0.06, metalness: 0, transparent: true, opacity: 0.18,
+    // v2-28 PBR glass: real transmission/thickness/ior (SSS-adjacent approx)
+    transmission: 0.65, thickness: 0.04, ior: 1.5,
+    attenuationColor: new THREE.Color('#bfe3ee'), attenuationDistance: 2.5,
     envMapIntensity: 1.2, side: THREE.DoubleSide, depthWrite: false }),
 };
 
@@ -71,6 +76,11 @@ export function pbrMaterial(kind, tint, rx, ry, roughMul = 1) {
   const m = new THREE.MeshStandardMaterial({
     color: tint, map, normalMap: nor, roughnessMap: arm, metalnessMap: arm,
     aoMap: arm, roughness: roughMul, metalness: 0.0, envMapIntensity: 0.55,
+    // v2-28: normal detail strength + real displacement on segmented floor
+    normalScale: new THREE.Vector2(0.8, 0.8),
+    displacementMap: kind === 'floor' ? arm : null,
+    displacementScale: kind === 'floor' ? 0.014 : 0,
+    displacementBias: kind === 'floor' ? -0.007 : 0,
   });
   m.userData.pbr = { map, nor, arm };
   pbrMats.push(m);
@@ -85,6 +95,7 @@ export function setPbrEnabled(on) {
     m.roughnessMap = on ? p.arm : null;
     m.metalnessMap = on ? p.arm : null;
     m.aoMap = on ? p.arm : null;
+    if (m.displacementScale) m.displacementMap = on ? p.arm : null;
     m.needsUpdate = true;
   }
 }
